@@ -6,7 +6,7 @@ The CrossCrease launcher is a small Windows app that shows every CrossCrease gam
 
 ## Installing
 
-Download `crosscrease-launcher-<version>-windows-x64.zip` from the [latest release](https://github.com/CrossCrease/launcher/releases/latest). Unzip it to a folder you own, for example `Documents\CrossCrease`, and start `CrossCrease.exe`. It needs Windows 10 or 11, and the .NET Framework 4.x that ships with Windows. From then on the launcher updates itself.
+Download `crosscrease-launcher-<version>-windows-x64.zip` from the [latest release](https://github.com/CrossCrease/launcher/releases/latest). Each game's latest release carries the same file, for example [NHL 17](https://github.com/CrossCrease/nhl17/releases/latest). Unzip it to a folder you own, for example `Documents\CrossCrease`, and start `CrossCrease.exe`. It needs Windows 10 or 11, and the .NET Framework 4.x that ships with Windows. From then on the launcher updates itself.
 
 ## Getting a game running
 
@@ -168,6 +168,8 @@ Official publisher box art may be used this way as local user data on your own P
 ```
 
 Both use the .NET Framework 4 `csc.exe` that ships with Windows; nothing else needs to be installed. The version comes from `BuildInfo.Version` in `CrossCrease.cs` (keep [CHANGELOG.md](CHANGELOG.md) in sync). To publish, create GitHub release `v<version>` in `CrossCrease/launcher` and upload the three files from `artifacts\<version>\` unchanged. Mark prereleases as such on GitHub: `releases/latest` ignores them, so testers can use a `feeds.json` entry instead.
+
+Then run `.\publish_to_games.ps1`. It attaches the published launcher ZIP to the latest release of every game project named in `profiles\` (through `package_feed`), also as `crosscrease-launcher-windows-x64.zip`. That fixed name makes `https://github.com/CrossCrease/<game>/releases/latest/download/crosscrease-launcher-windows-x64.zip` a download link that never changes. It replaces older launcher ZIPs there and their lines in that release's `SHA256SUMS.txt`, and leaves the game's own files alone. Game projects run it too, after each game release, so a new game release carries the launcher from the start.
 
 ## Profile format
 
