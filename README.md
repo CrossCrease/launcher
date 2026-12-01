@@ -80,7 +80,7 @@ Cover states:
 Each game project publishes its packages as GitHub release assets together with a small **feed** file that lists them. Feeds use stable `releases/latest/download/...` addresses, so the launcher always sees the newest release.
 
 - **At startup** (and on **Refresh**) the launcher reads the feed of every game that has one, plus the launcher's own feed. This happens in the background and never blocks the library. Without an internet connection the launcher works as before; affected games say that the download server could not be reached.
-- **Updates** are offered on the game's cover and in the selection bar. Updating keeps the previous version on disk and removes anything older.
+- **Updates** are offered on the game's cover and in the selection bar. When an update is available, **Play** first asks whether to update and lists what the newer releases fix (from the feed's `changes`); the player can still play the installed version. Updating keeps the previous version on disk and removes anything older.
 - **Roll back to x.y.z** (Game settings → CrossCrease downloads) switches to the kept version. The newer one stays on disk, and updating to it again needs no download.
 - If a version folder is deleted by hand, the launcher repairs its records and uses the version that is still there. Normally you never need to touch the `packages` folder.
 - **Launcher updates** show an **Update launcher to x.y.z** button in the top bar. It downloads the new release, checks its SHA-256, and replaces the launcher files. Profiles you imported are kept. Then it restarts. The previous version is kept as `CrossCrease.exe.old` until the next start. If the launcher sits in a folder it may not change (for example `Program Files`), the button opens the release page instead.
@@ -110,6 +110,7 @@ Where things are stored (per Windows user, outside the launcher folder, so reins
   "prerelease": false,
   "notes_url": "https://github.com/CrossCrease/nhl17/releases/tag/v0.1.0",
   "minimum_launcher": "0.4.0",
+  "changes": [ { "version": "0.1.0", "summary": "First release" } ],
   "packages": [
     {
       "id": "runtime",
@@ -123,7 +124,7 @@ Where things are stored (per Windows user, outside the launcher folder, so reins
 }
 ```
 
-Package `url`s may be relative to the feed's final address (after redirects). Package ids and versions may contain only letters, digits, `.`, `_` and `-`. Packages are ZIP files and are extracted as-is into their version folder.
+`changes` (optional) lists what the last releases changed, newest first, as `version` and a short player-facing `summary`; the update prompt shows the entries newer than the installed version. Package `url`s may be relative to the feed's final address (after redirects). Package ids and versions may contain only letters, digits, `.`, `_` and `-`. Packages are ZIP files and are extracted as-is into their version folder.
 
 ### Testing with a local feed
 

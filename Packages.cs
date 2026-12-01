@@ -23,6 +23,8 @@ namespace CrossCrease
         public string source_url { get; set; }
         public string minimum_launcher { get; set; }
         public List<FeedPackage> packages { get; set; }
+        // What the last releases changed, newest first (optional). Shown when the launcher offers an update.
+        public List<FeedChange> changes { get; set; }
 
         [ScriptIgnore] public Uri BaseUri { get; set; }
 
@@ -33,6 +35,12 @@ namespace CrossCrease
                 if (string.Equals(package.id, id, StringComparison.OrdinalIgnoreCase)) return package;
             return null;
         }
+    }
+
+    public sealed class FeedChange
+    {
+        public string version { get; set; }
+        public string summary { get; set; }
     }
 
     public sealed class FeedPackage

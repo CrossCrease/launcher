@@ -1851,13 +1851,40 @@ namespace CrossCrease
             if (shortcutGame != null)
             {
                 var item = ItemById(shortcutGame);
-                if (item != null && item.State == GameState.Ready && LaunchGame(item, null)) { BeginInvoke(new MethodInvoker(Close)); return; }
-                Opacity = 1;
-                WindowState = FormWindowState.Normal;
-                Activate();
+                if (item != null && item.State == GameState.Ready)
+                {
+                    // Start from a shortcut once the update check is in, so an available update is offered
+                    // first. Without an answer within a few seconds (slow or no connection) the game starts.
+                    bool started = false;
+                    var wait = new System.Windows.Forms.Timer { Interval = 6000 };
+                    MethodInvoker start = delegate
+                    {
+                        if (started) return;
+                        started = true;
+                        wait.Stop();
+                        wait.Dispose();
+                        var ready = ItemById(shortcutGame);
+                        if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) { BeginInvoke(new MethodInvoker(Close)); return; }
+                        ShowFromShortcut();
+                        OfferCrashReports(null);
+                    };
+                    wait.Tick += delegate { start(); };
+                    afterFeedCheck = start;
+                    BeginUpdateCheck();
+                    wait.Start();
+                    return;
+                }
+                ShowFromShortcut();
             }
             BeginUpdateCheck();
             BeginInvoke(new MethodInvoker(delegate { OfferCrashReports(null); }));
+        }
+
+        void ShowFromShortcut()
+        {
+            Opacity = 1;
+            WindowState = FormWindowState.Normal;
+            Activate();
         }
 
         // Coming back to the launcher after a game closed: offer a report if it crashed.
@@ -2388,6 +2415,7 @@ namespace CrossCrease
             var profile = item.Profile;
             // A crash from the last session is offered before its log is replaced by the new one.
             OfferCrashReports(item);
+            if (!OfferUpdateBeforePlay(item, option)) return false;
             if (option != null ? !PrepareLaunchOption(item, option) : !EnsureSettings(item, profile.play_settings, null)) return false;
             string executable = option != null && !string.IsNullOrWhiteSpace(option.executable)
                 ? ResolvePath(profile, option.executable) : ProfileExecutable(profile);

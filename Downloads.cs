@@ -31,6 +31,8 @@ namespace CrossCrease
         Dictionary<string, string> feedOverrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         PackageFeed launcherFeed;
         bool checkingFeeds;
+        // Runs once when the running feed check has finished (used to start a game from a shortcut).
+        MethodInvoker afterFeedCheck;
         InstallJob installing;
         DateTime lastProgressPaint = DateTime.MinValue;
 
@@ -102,6 +104,9 @@ namespace CrossCrease
                     UpdateLauncherButton();
                     var selected = library.SelectedItem;
                     LoadProfiles(selected == null ? null : selected.Profile.id);
+                    var done = afterFeedCheck;
+                    afterFeedCheck = null;
+                    if (done != null) done();
                 });
             });
         }
@@ -343,7 +348,8 @@ namespace CrossCrease
 
         // ----- Installing ----------------------------------------------------------------------
 
-        void InstallPackages(LibraryItem item, IList<string> ids)
+        // then: runs after a successful install (for example "Update and play").
+        void InstallPackages(LibraryItem item, IList<string> ids, MethodInvoker then = null)
         {
             if (installing != null || item == null || ids == null || ids.Count == 0) return;
             PackageFeed feed;
@@ -401,6 +407,7 @@ namespace CrossCrease
                     if (failure != null)
                         MessageBox.Show(DialogOwner, failure, "Could not install " + gameName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     else if (!wasReady) OfferShortcut(profileId); // set up just finished
+                    else if (then != null) then();
                 });
             });
         }

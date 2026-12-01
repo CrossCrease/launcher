@@ -4,6 +4,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Update before playing:** when a game's files have a newer release, **Play** (and a desktop shortcut) first asks whether to update. The prompt shows what the newer releases fix and add (from the feed's new `changes` list; older feeds show a link to the release notes). **Update and play** installs the update and starts the game; **Play without updating** starts the installed version and is not asked again until the launcher restarts. A shortcut waits up to 6 seconds for the update check, then starts the game as before.
 - Release tooling: `publish_to_games.ps1` attaches the published launcher ZIP to the latest release of every game project in `profiles\` (also under the fixed name `crosscrease-launcher-windows-x64.zip`), so players can get the launcher from a game's release page.
 
 ## 0.11.0 — 720p render resolution
