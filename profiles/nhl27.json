@@ -2,8 +2,94 @@
   "id": "nhl27",
   "name": "NHL 27",
   "system": "PlayStation 5",
-  "status": "planned",
-  "description": "NHL 27 is planned for a future CrossCrease release.",
+  "description": "NHL 27 on Faceoff, the NHL 27 runtime by Puck Peak, with online play on the CrossCrease server. The launcher downloads the official Faceoff release; you supply your own copy of the game (PPSA34063, update 01.003.001 for online play).",
+  "package_feed": "https://github.com/MatusRiedl/nhl27-pc-faceoff/releases/latest/download/faceoff-release.json",
+  "package_feed_format": "faceoff_release",
+  "runtime_name": "Faceoff runtime (Puck Peak)",
+  "packages": ["faceoff"],
+  "minimum_versions": { "faceoff": "0.50.0" },
+  "executable": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+  "arguments_template": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{profile}\\nhl27\\start-nhl27.ps1\" -Faceoff \"{package:faceoff}\" -Game \"{root}\" -PlayerDirectory \"{data}\\user\" -OnlineId \"{setting:online_id}\"",
+  "working_directory": "{data}\\user",
+  "required_file_relative": "eboot.bin",
+  "search_roots": [
+    "%USERPROFILE%\\Documents\\CrossCrease\\NHL 27",
+    "%USERPROFILE%\\Documents\\CrossCrease\\NHL 27\\PPSA34063"
+  ],
+  "settings": [
+    {
+      "id": "online_id",
+      "label": "Online ID",
+      "description": "Your name online: 3 to 16 letters, numbers, - or _. Your first online start claims it on the CrossCrease server. Played online with Faceoff before? Use the same ID and copy your crosscrease-identity.json from the Faceoff folder into the saves & data folder's \"user\" folder.",
+      "pattern": "^[a-zA-Z0-9_-]{3,16}$"
+    }
+  ],
+  "play_settings": ["online_id"],
+  "toggles": [
+    {
+      "id": "online",
+      "label": "Play online (CrossCrease server)",
+      "description": "Signs in to the CrossCrease server so Online Versus works. Online needs NHL 27 update 01.003.001; with another version the game starts offline and says why. Turn it off to play offline only.",
+      "default": true,
+      "arguments_off": "-Offline",
+      "launches": ["play"]
+    }
+  ],
+  "choices": [
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "description": "The window or screen size. The game renders a share of it and scales it up, so a lower resolution is faster.",
+      "default": "faceoff",
+      "options": [
+        { "value": "faceoff", "label": "Faceoff's default", "arguments": "" },
+        { "value": "720p", "label": "720p (1280x720)", "arguments": "-Resolution 720p" },
+        { "value": "1080p", "label": "1080p (1920x1080)", "arguments": "-Resolution 1080p" },
+        { "value": "1440p", "label": "1440p (2560x1440)", "arguments": "-Resolution 1440p" },
+        { "value": "2160p", "label": "4K (3840x2160)", "arguments": "-Resolution 2160p" }
+      ],
+      "launches": ["play"]
+    },
+    {
+      "id": "display",
+      "label": "Display",
+      "description": "Play in a window or full screen.",
+      "default": "faceoff",
+      "options": [
+        { "value": "faceoff", "label": "Faceoff's default", "arguments": "" },
+        { "value": "window", "label": "Window", "arguments": "-Display window" },
+        { "value": "fullscreen", "label": "Full screen", "arguments": "-Display fullscreen" }
+      ],
+      "launches": ["play"]
+    }
+  ],
+  "credits": {
+    "logo": "nhl27\\crosscrease-x-puckpeak.png",
+    "summary": "Faceoff runtime by Puck Peak · Online by CrossCrease",
+    "lines": [
+      {
+        "label": "Runtime",
+        "text": "Faceoff by Puck Peak: the NHL 27 emulator, its builds and updates. Downloaded unchanged from Puck Peak's GitHub releases.",
+        "link": "Faceoff on GitHub",
+        "url": "https://github.com/MatusRiedl/nhl27-pc-faceoff"
+      },
+      {
+        "label": "Online",
+        "text": "CrossCrease: the online server (nhl27.crosscrease.com) for sign-in, Online Versus matchmaking, results and records.",
+        "link": "crosscrease.com",
+        "url": "https://crosscrease.com"
+      },
+      {
+        "label": "Help",
+        "text": "Questions about the runtime, performance or graphics: the Puck Peak Discord. Online problems: Report a problem below.",
+        "link": "Puck Peak Discord",
+        "url": "https://gg.puckpeak.com"
+      }
+    ]
+  },
+  "crash_reports": {
+    "log_files": ["{data}\\user\\play_log.txt"]
+  },
   "cover_download": { "source": "wikipedia", "file": "NHL27 cover art.jpg" },
   "accent": "#00788C"
 }

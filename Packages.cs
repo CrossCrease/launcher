@@ -226,10 +226,19 @@ namespace CrossCrease
 
         // ----- Feed ----------------------------------------------------------------------
 
-        public PackageFeed FetchFeed(string url)
+        // Feed formats a profile can name in "package_feed_format". Without one, the feed is a CrossCrease feed.
+        public const string FaceoffReleaseFormat = "faceoff_release";
+        // The package id a Faceoff release becomes (profiles list it in "packages").
+        public const string FaceoffPackageId = "faceoff";
+
+        public PackageFeed FetchFeed(string url, string format = null)
         {
             Uri responseUri;
             string text = Encoding.UTF8.GetString(Download(new Uri(url), out responseUri));
+            if (string.Equals(format, FaceoffReleaseFormat, StringComparison.OrdinalIgnoreCase))
+                return FaceoffFeed(text, responseUri);
+            if (!string.IsNullOrWhiteSpace(format))
+                throw new PackageException("This launcher does not know the download list format \"" + format + "\". Update the launcher.");
             var feed = serializer.Deserialize<PackageFeed>(text);
             if (feed == null || feed.schema_version != 1 || feed.packages == null)
                 throw new PackageException("The download list has an unsupported format.");
@@ -243,10 +252,62 @@ namespace CrossCrease
             return feed;
         }
 
+        // Faceoff (the NHL 27 runtime by Puck Peak) publishes faceoff-release.json next to each release's assets:
+        // { "tag": "v0.50.0", "faceoff_version": "0.50.0", "build_id": "rc12", "files": { "Faceoff-v0.50.0.zip": "<sha256>", ... } }.
+        // It becomes a one-package feed: package "faceoff" is the release ZIP, checked against the SHA-256 that
+        // Faceoff publishes, and installed unchanged.
+        PackageFeed FaceoffFeed(string text, Uri responseUri)
+        {
+            Dictionary<string, object> release;
+            try { release = serializer.Deserialize<Dictionary<string, object>>(text); }
+            catch (ArgumentException) { release = null; }
+            if (release == null) throw new PackageException("The Faceoff release list has an unsupported format.");
+            object value;
+            string version = release.TryGetValue("faceoff_version", out value) ? value as string : null;
+            string tag = release.TryGetValue("tag", out value) ? value as string : null;
+            if (string.IsNullOrWhiteSpace(version) && tag != null) version = tag.TrimStart('v', 'V');
+            var files = release.TryGetValue("files", out value) ? value as Dictionary<string, object> : null;
+            string zip = null, sha256 = null;
+            if (files != null)
+                foreach (var file in files)
+                {
+                    bool releaseZip = Regex.IsMatch(file.Key, @"^Faceoff-v[0-9A-Za-z._-]+\.zip$", RegexOptions.IgnoreCase);
+                    if (releaseZip || (zip == null && file.Key.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        zip = file.Key;
+                        sha256 = file.Value as string;
+                        if (releaseZip) break;
+                    }
+                }
+            if (!SafeName.IsMatch(version ?? "") || zip == null || !SafeName.IsMatch(zip) || !Regex.IsMatch(sha256 ?? "", "^[0-9A-Fa-f]{64}$"))
+                throw new PackageException("The Faceoff release list has an unsupported format.");
+
+            var package = new FeedPackage {
+                id = FaceoffPackageId, name = "Faceoff", version = version, url = zip, sha256 = sha256.ToLowerInvariant(),
+                description = "Faceoff, the NHL 27 runtime by Puck Peak"
+            };
+            try { package.size = ContentLength(new Uri(responseUri, zip)); } catch { }
+            string notes = null;
+            var page = Regex.Match(responseUri.AbsoluteUri, @"^(https://github\.com/[^/]+/[^/]+)/releases/download/([^/]+)/");
+            if (page.Success) notes = page.Groups[1].Value + "/releases/tag/" + page.Groups[2].Value;
+            return new PackageFeed {
+                schema_version = 1, release = version, notes_url = notes, BaseUri = responseUri,
+                packages = new List<FeedPackage> { package }
+            };
+        }
+
+        // Size of a download, from a HEAD request (0 when the server does not say).
+        static long ContentLength(Uri uri)
+        {
+            Uri ignored;
+            using (var response = Open(uri, 20000, out ignored, "HEAD"))
+                return Math.Max(0, response.ContentLength);
+        }
+
         // Follows redirects itself so relative package URLs can be resolved against the last address on
         // the feed's own host. GitHub sends releases/latest/download/... to releases/download/<tag>/...
         // (same host, the right base) and then to a short-lived signed storage URL (wrong base).
-        static WebResponse Open(Uri uri, int timeout, out Uri baseUri)
+        static WebResponse Open(Uri uri, int timeout, out Uri baseUri, string method = null)
         {
             baseUri = uri;
             for (int hop = 0; hop < 10; hop++)
@@ -255,6 +316,7 @@ namespace CrossCrease
                 request.Timeout = timeout;
                 var http = request as HttpWebRequest;
                 if (http == null) return request.GetResponse();
+                if (method != null) http.Method = method;
                 http.UserAgent = UserAgent;
                 http.AllowAutoRedirect = false;
                 http.ReadWriteTimeout = 60000;

@@ -82,10 +82,11 @@ namespace CrossCrease
             long size = feed != null ? DownloadSize(feed, item.MissingPackages) : 0;
 
             string filesStep = item.GameFound ? "Game files found" : CanInstallFromPackage(item.Profile) ? "Install or select your game" : "Select your game files";
-            string runtimeStep = !needDownload ? "CrossCrease runtime installed"
-                : checking ? "CrossCrease runtime: checking for the download…"
-                : downloadProblem != null ? "CrossCrease runtime: " + downloadProblem
-                : WithSize("Download the CrossCrease runtime", size);
+            string runtime = string.IsNullOrWhiteSpace(item.Profile.runtime_name) ? "CrossCrease runtime" : item.Profile.runtime_name;
+            string runtimeStep = !needDownload ? runtime + " installed"
+                : checking ? runtime + ": checking for the download…"
+                : downloadProblem != null ? runtime + ": " + downloadProblem
+                : WithSize("Download the " + runtime, size);
             hero.Detail = "1. " + filesStep + "    2. " + runtimeStep;
 
             if (needFiles) primary.Text = "Set up " + item.Profile.name;

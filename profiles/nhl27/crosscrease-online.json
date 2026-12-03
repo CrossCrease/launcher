@@ -1,0 +1,7 @@
+{
+  "_comment": "CrossCrease online server for NHL 27 on Faceoff. start-nhl27.ps1 resolves the server name at every start, sends the EA host names to it and blocks every other name. No secrets in this file.",
+  "server": "nhl27.crosscrease.com",
+  "host_suffixes": ["*.ea.com", "*.easports.com", "*.tnt-ea.com"],
+  "http_gateway_port": 31328,
+  "port_map": { "443": 10443 }
+}

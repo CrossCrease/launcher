@@ -4,6 +4,12 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **NHL 27 is playable** on Faceoff, the NHL 27 runtime by Puck Peak, with online play on the CrossCrease server. Setup downloads the official Faceoff release (0.50.0 or newer) unchanged from Puck Peak's GitHub releases and checks its SHA-256; **Play** starts it with the online sign-in (online ID file `crosscrease-identity.json`, compatible with Faceoff's), or offline with a message when online is not possible. Game options: resolution, window or full screen, and **Play online**. Saves and logs stay in the launcher's data folder.
+- The selection bar and a new **Runtime and online** section in Game settings show a CrossCrease × Puck Peak logo and who makes what: the runtime is Puck Peak's Faceoff, the online service is CrossCrease's.
+- Profiles: `package_feed_format` (`"faceoff_release"` reads Faceoff's `faceoff-release.json`), `runtime_name`, `credits` (logo, summary, lines with links) and the `{profile}` path token.
+- Game settings: the note that the base game is enough to play now appears only for games where the update is optional.
+- Release tooling: `publish_to_games.ps1` only uploads to CrossCrease repositories, never to a partner's.
+
 ## 0.12.0 — Update before playing
 
 - **Update before playing:** when a game's files have a newer release, **Play** (and a desktop shortcut) first asks whether to update. The prompt shows what the newer releases fix and add (from the feed's new `changes` list; older feeds show a link to the release notes). **Update and play** installs the update and starts the game; **Play without updating** starts the installed version and is not asked again until the launcher restarts. A shortcut waits up to 6 seconds for the update check, then starts the game as before.

@@ -134,6 +134,7 @@ namespace CrossCrease
                 y = Pad;
 
                 AddHeader(item);
+                if (item.Profile.credits != null) AddCredits(item);
                 AddGameFiles(item);
                 if (owner.FeedUrl(item.Profile) != null) AddDownloads(item);
                 if (item.Profile.settings != null && item.Profile.settings.Length > 0) AddPlayerSettings(item);
@@ -172,6 +173,34 @@ namespace CrossCrease
                 y += h + Ui.S(10);
             }
 
+            // Who makes the runtime and who runs the online service ("credits" in the profile).
+            void AddCredits(LibraryItem item)
+            {
+                var credits = item.Profile.credits;
+                Heading("Runtime and online", credits.summary);
+                var logo = owner.CreditsLogo(item.Profile);
+                if (logo != null && logo.Height > 0)
+                {
+                    int h = Ui.S(30), w = Math.Min(ContentWidth, h * logo.Width / logo.Height);
+                    h = w * logo.Height / logo.Width;
+                    content.Controls.Add(new PictureBox { Image = new Bitmap(logo), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(Pad, y, w, h), BackColor = Color.Transparent });
+                    y += h + Ui.S(12);
+                }
+                var links = new List<FlatButton>();
+                if (credits.lines != null)
+                    foreach (var line in credits.lines)
+                    {
+                        if (line == null) continue;
+                        if (!string.IsNullOrWhiteSpace(line.text))
+                            Value((string.IsNullOrWhiteSpace(line.label) ? "" : line.label + ": ") + line.text, Ui.Muted);
+                        string url = line.url;
+                        if (!string.IsNullOrWhiteSpace(url) && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                            links.Add(Button(string.IsNullOrWhiteSpace(line.link) ? url : line.link, ButtonKind.Ghost, item.Accent,
+                                delegate { try { System.Diagnostics.Process.Start(url); } catch { } }));
+                    }
+                PlaceButtons(links.ToArray(), false);
+            }
+
             void AddGameFiles(LibraryItem item)
             {
                 Heading("Game files", "Where your copy of " + item.Profile.name + " is. CrossCrease never downloads game files.");
@@ -206,6 +235,8 @@ namespace CrossCrease
                     buttons.Add(Button("Open folder", ButtonKind.Ghost, item.Accent, delegate { owner.OpenGameFolder(Item); }));
                 PlaceButtons(buttons.ToArray(), false);
                 AddToggles(item);
+                // Only for games where the update is optional (a toggle chooses whether to start with it).
+                if (owner.Toggles(item.Profile).Any(t => string.Equals(t.requires, "game_update", StringComparison.OrdinalIgnoreCase)) || owner.CanInstallFromPackage(item.Profile))
                 Note("The base game is enough to play. An update is optional: put it next to the game in a folder with the same name plus \"-UPDATE\"" +
                     (owner.CanInstallFromPackage(item.Profile) ? ", or install it from its .pkg file." : "."));
             }
@@ -235,7 +266,7 @@ namespace CrossCrease
             void AddDownloads(LibraryItem item)
             {
                 var profile = item.Profile;
-                Heading("CrossCrease downloads", "The runtime and other files CrossCrease installs for this game. Updating keeps your saves.");
+                Heading(profile.credits != null ? "Downloads" : "CrossCrease downloads", "The runtime and other files CrossCrease installs for this game. Updating keeps your saves.");
                 PackageFeed feed;
                 owner.feeds.TryGetValue(profile.id, out feed);
                 var missing = new List<string>();

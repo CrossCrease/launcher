@@ -54,6 +54,10 @@ namespace CrossCrease
         public CoverDownload cover_download { get; set; }
         // Downloadable packages (runtime, online files, ...) published by the game project.
         public string package_feed { get; set; }
+        // Format of package_feed: empty for a CrossCrease feed, "faceoff_release" for a Faceoff release file.
+        public string package_feed_format { get; set; }
+        // What the setup steps call the downloaded runtime (default "CrossCrease runtime").
+        public string runtime_name { get; set; }
         public string[] packages { get; set; }
         // Oldest installed version of a package this profile can launch with ({ "runtime": "0.2.0" }).
         // An older installed version counts as missing, so the player is asked to download the current one.
@@ -69,7 +73,28 @@ namespace CrossCrease
         public PackageInstallOptions package_install { get; set; }
         // Where the game leaves a crash file and its logs, so the launcher can offer to send a report.
         public CrashReportOptions crash_reports { get; set; }
+        // Who makes the runtime and who runs the online service, when that is not (only) CrossCrease.
+        public ProfileCredits credits { get; set; }
         public string SourceFile { get; set; }
+    }
+
+    // Shown in the selection bar (logo) and in Game settings ("Runtime and online").
+    public sealed class ProfileCredits
+    {
+        // An image relative to the profile file, for example a partner lockup.
+        public string logo { get; set; }
+        // One short line, for example "Faceoff runtime by Puck Peak · Online by CrossCrease".
+        public string summary { get; set; }
+        public CreditLine[] lines { get; set; }
+    }
+
+    public sealed class CreditLine
+    {
+        public string label { get; set; }
+        public string text { get; set; }
+        // Optional https link, shown as a button with the text in "link".
+        public string link { get; set; }
+        public string url { get; set; }
     }
 
     // An additional way to start the game, shown as a button next to Play.
@@ -834,6 +859,8 @@ namespace CrossCrease
     {
         public LibraryItem Item;
         public Bitmap Poster;
+        // The profile's credits logo (for example CrossCrease x Puck Peak), drawn after the title when there is room.
+        public Image CreditsLogo;
         public string Detail = "";
         // Download/install progress (0..1), or a negative value when nothing is running.
         public float Progress = -1f;
@@ -1007,6 +1034,13 @@ namespace CrossCrease
                 var titleSize = g.MeasureString(title, titleFont);
                 float titleY = cy - titleSize.Height + Ui.F(4);
                 g.DrawString(title, titleFont, textBrush, new RectangleF(x - Ui.F(2), titleY, width, titleSize.Height), single);
+                if (Item != null && CreditsLogo != null && CreditsLogo.Height > 0)
+                {
+                    float lh = Ui.F(20), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
+                    float lx = x + g.MeasureString(title, titleFont).Width + Ui.F(10);
+                    if (lx + lw <= right)
+                        g.DrawImage(CreditsLogo, lx, titleY + (titleSize.Height - lh) / 2f + Ui.F(1), lw, lh);
+                }
 
                 float y = cy + Ui.F(4), cursor = x;
                 var labelSize = g.MeasureString(label, labelFont);
@@ -2026,6 +2060,7 @@ namespace CrossCrease
             if (item == null)
             {
                 hero.Poster = null;
+                hero.CreditsLogo = null;
                 hero.Detail = "";
                 primary.Text = "Import profile";
                 primary.Enabled = true;
@@ -2036,6 +2071,7 @@ namespace CrossCrease
 
             var size = hero.PosterSize;
             hero.Poster = Poster(item, size.Width, size.Height, false);
+            hero.CreditsLogo = CreditsLogo(item.Profile);
             bool busy = IsInstalling(item);
             hero.Progress = busy ? installing.Fraction : -1f;
             if (busy)
@@ -2332,6 +2368,24 @@ namespace CrossCrease
         {
             if (string.IsNullOrWhiteSpace(profile.executable_relative) && PackageToken.IsMatch(profile.executable ?? "")) return true;
             return File.Exists(executable);
+        }
+
+        readonly Dictionary<string, Image> creditLogos = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
+
+        // The credits logo of a profile ("credits": { "logo": ... }, relative to the profile file), or null.
+        // Loaded once from a copy in memory, so the file is never locked.
+        internal Image CreditsLogo(GameProfile profile)
+        {
+            if (profile == null || profile.credits == null || string.IsNullOrWhiteSpace(profile.credits.logo) || string.IsNullOrWhiteSpace(profile.SourceFile)) return null;
+            string file;
+            try { file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(profile.SourceFile), Environment.ExpandEnvironmentVariables(profile.credits.logo))); }
+            catch { return null; }
+            Image image;
+            if (creditLogos.TryGetValue(file, out image)) return image;
+            try { image = File.Exists(file) ? Image.FromStream(new MemoryStream(File.ReadAllBytes(file))) : null; }
+            catch { image = null; }
+            creditLogos[file] = image;
+            return image;
         }
 
         Color ProfileColor(GameProfile profile)
