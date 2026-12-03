@@ -181,7 +181,7 @@ namespace CrossCrease
                 var logo = owner.CreditsLogo(item.Profile);
                 if (logo != null && logo.Height > 0)
                 {
-                    int h = Ui.S(30), w = Math.Min(ContentWidth, h * logo.Width / logo.Height);
+                    int h = Ui.S(46), w = Math.Min(ContentWidth, h * logo.Width / logo.Height);
                     h = w * logo.Height / logo.Width;
                     content.Controls.Add(new PictureBox { Image = new Bitmap(logo), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(Pad, y, w, h), BackColor = Color.Transparent });
                     y += h + Ui.S(12);

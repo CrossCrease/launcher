@@ -92,6 +92,8 @@ namespace CrossCrease
     {
         // An image relative to the profile file, for example a partner lockup.
         public string logo { get; set; }
+        // A taller (for example stacked) version for the foot of the cover; the logo is used when missing.
+        public string badge { get; set; }
         // One short line, for example "Faceoff runtime by Puck Peak · Online by CrossCrease".
         public string summary { get; set; }
         public CreditLine[] lines { get; set; }
@@ -1070,10 +1072,18 @@ namespace CrossCrease
                 g.DrawString(title, titleFont, textBrush, new RectangleF(x - Ui.F(2), titleY, width, titleSize.Height), single);
                 if (Item != null && CreditsLogo != null && CreditsLogo.Height > 0)
                 {
-                    float lh = Ui.F(20), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
-                    float lx = x + g.MeasureString(title, titleFont).Width + Ui.F(10);
+                    // As tall as the title's capitals, after a thin divider.
+                    float lh = Ui.F(26), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
+                    float divider = x + g.MeasureString(title, titleFont).Width + Ui.F(10);
+                    float lx = divider + Ui.F(14);
+                    if (lx + lw > right) { lh = Math.Max(Ui.F(16), lh * (right - lx) / lw); lw = lh * CreditsLogo.Width / CreditsLogo.Height; }
                     if (lx + lw <= right)
-                        g.DrawImage(CreditsLogo, lx, titleY + (titleSize.Height - lh) / 2f + Ui.F(1), lw, lh);
+                    {
+                        float mid = titleY + titleSize.Height / 2f + Ui.F(1);
+                        using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, Ui.F(1))))
+                            g.DrawLine(pen, divider, mid - Ui.F(13), divider, mid + Ui.F(13));
+                        g.DrawImage(CreditsLogo, lx, mid - lh / 2f, lw, lh);
+                    }
                 }
 
                 float y = cy + Ui.F(4), cursor = x;
@@ -1724,24 +1734,24 @@ namespace CrossCrease
                 var badge = BadgeProvider != null ? BadgeProvider(item) : null;
                 if (badge != null && badge.Width > 0 && badge.Height > 0)
                 {
-                    float bw = w * 0.84f, bh = bw * badge.Height / badge.Width, band = bh + Ui.F(12) * scale;
+                    // Wide logos fill the card's width; tall (stacked) badges are capped at about a third of the poster.
+                    float bw = w * 0.86f, bh = bw * badge.Height / badge.Width;
+                    if (bh > posterH * 0.34f) { bh = posterH * 0.34f; bw = bh * badge.Width / badge.Height; }
+                    float pad = Ui.F(10) * scale, band = bh + pad * 2f, fade = Ui.F(28) * scale;
                     float top = posterH - band;
-                    using (var shade = new LinearGradientBrush(new RectangleF(0, top - Ui.F(10) * scale, w, band + Ui.F(10) * scale + 1),
-                        Color.FromArgb(0, 8, 10, 14), Color.FromArgb(215, 8, 10, 14), 90f))
-                        g.FillRectangle(shade, 0, top - Ui.F(10) * scale, w, band + Ui.F(10) * scale);
-                    // A greyed-out (not ready) cover keeps a muted badge, like the rest of the card.
-                    if (item.State == GameState.Ready) g.DrawImage(badge, (w - bw) / 2f, top + (band - bh) / 2f, bw, bh);
-                    else
+                    using (var shade = new LinearGradientBrush(new RectangleF(0, top - fade, w, fade + 1),
+                        Color.FromArgb(0, 8, 10, 14), Color.FromArgb(225, 8, 10, 14), 90f))
+                        g.FillRectangle(shade, 0, top - fade, w, fade);
+                    using (var solid = new SolidBrush(Color.FromArgb(225, 8, 10, 14)))
+                        g.FillRectangle(solid, 0, top, w, band);
+                    // The partnership stays in colour; a cover that is not set up yet shows it slightly dimmed.
+                    float alpha = item.State == GameState.Ready ? 1f : 0.72f;
+                    var matrix = new ColorMatrix { Matrix33 = alpha };
+                    using (var attributes = new ImageAttributes())
                     {
-                        var muted = new ColorMatrix(new[] {
-                            new[] { 0.3f, 0.3f, 0.3f, 0f, 0f }, new[] { 0.59f, 0.59f, 0.59f, 0f, 0f }, new[] { 0.11f, 0.11f, 0.11f, 0f, 0f },
-                            new[] { 0f, 0f, 0f, 0.85f, 0f }, new[] { 0f, 0f, 0f, 0f, 1f } });
-                        using (var attributes = new ImageAttributes())
-                        {
-                            attributes.SetColorMatrix(muted);
-                            g.DrawImage(badge, Rectangle.Round(new RectangleF((w - bw) / 2f, top + (band - bh) / 2f, bw, bh)),
-                                0, 0, badge.Width, badge.Height, GraphicsUnit.Pixel, attributes);
-                        }
+                        attributes.SetColorMatrix(matrix);
+                        g.DrawImage(badge, Rectangle.Round(new RectangleF((w - bw) / 2f, top + pad, bw, bh)),
+                            0, 0, badge.Width, badge.Height, GraphicsUnit.Pixel, attributes);
                     }
                 }
 
@@ -1998,7 +2008,7 @@ namespace CrossCrease
         {
             library = new LibraryView { Dock = DockStyle.Fill, TabIndex = 0 };
             library.PosterProvider = CardPoster;
-            library.BadgeProvider = delegate(LibraryItem item) { return CreditsLogo(item.Profile); };
+            library.BadgeProvider = delegate(LibraryItem item) { return CreditsBadge(item.Profile); };
             library.CaptionColorProvider = CaptionColor;
             library.SelectionChanged += delegate { UpdateHero(); };
             library.ItemActivated += delegate(object sender, ItemEventArgs args) { ActivateItem(args.Item); };
@@ -2438,9 +2448,21 @@ namespace CrossCrease
         // Loaded once from a copy in memory, so the file is never locked.
         internal Image CreditsLogo(GameProfile profile)
         {
-            if (profile == null || profile.credits == null || string.IsNullOrWhiteSpace(profile.credits.logo) || string.IsNullOrWhiteSpace(profile.SourceFile)) return null;
+            return profile == null || profile.credits == null ? null : CreditsImage(profile, profile.credits.logo);
+        }
+
+        // The cover badge ("credits": { "badge": ... }), or the logo when there is no badge.
+        internal Image CreditsBadge(GameProfile profile)
+        {
+            if (profile == null || profile.credits == null) return null;
+            return CreditsImage(profile, profile.credits.badge) ?? CreditsLogo(profile);
+        }
+
+        Image CreditsImage(GameProfile profile, string relative)
+        {
+            if (string.IsNullOrWhiteSpace(relative) || string.IsNullOrWhiteSpace(profile.SourceFile)) return null;
             string file;
-            try { file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(profile.SourceFile), Environment.ExpandEnvironmentVariables(profile.credits.logo))); }
+            try { file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(profile.SourceFile), Environment.ExpandEnvironmentVariables(relative))); }
             catch { return null; }
             Image image;
             if (creditLogos.TryGetValue(file, out image)) return image;
