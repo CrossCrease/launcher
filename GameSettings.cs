@@ -203,7 +203,10 @@ namespace CrossCrease
 
             void AddGameFiles(LibraryItem item)
             {
-                Heading("Game files", "Where your copy of " + item.Profile.name + " is. CrossCrease never downloads game files.");
+                var app = item.Profile.app_install;
+                Heading(string.IsNullOrWhiteSpace(item.Profile.location_title) ? "Game files" : item.Profile.location_title,
+                    string.IsNullOrWhiteSpace(item.Profile.location_description)
+                        ? "Where your copy of " + item.Profile.name + " is. CrossCrease never downloads game files." : item.Profile.location_description);
                 string relative = MainForm.GameFileRelative(item.Profile);
                 if (item.GameFound)
                 {
@@ -214,10 +217,20 @@ namespace CrossCrease
                 }
                 else
                 {
+                    if (app != null)
+                        Value("Not found yet. Install " + app.name + ", or select" +
+                            (relative != null ? " " + Path.GetFileName(relative) + " or the folder that contains it." : " its folder."), Ui.Amber);
+                    else
                     Value("Not found yet." + (owner.CanInstallFromPackage(item.Profile) ? " Install it from your .pkg files, or select" : " Select") +
                         (relative != null ? " the game's " + Path.GetFileName(relative) + " or the folder that contains it." : " the game folder."), Ui.Amber);
                 }
                 var buttons = new List<FlatButton>();
+                if (app != null && !item.GameFound)
+                {
+                    var install = Button("Install " + app.name + "…", ButtonKind.Primary, item.Accent, delegate { if (owner.InstallApp(Item)) Close(); });
+                    install.Enabled = owner.installing == null;
+                    buttons.Add(install);
+                }
                 if (owner.CanInstallFromPackage(item.Profile))
                 {
                     var install = Button("Install from .pkg files…", item.GameFound ? ButtonKind.Secondary : ButtonKind.Primary, item.Accent,
@@ -226,7 +239,7 @@ namespace CrossCrease
                     buttons.Add(install);
                 }
                 if (relative != null)
-                    buttons.Add(Button("Select " + Path.GetFileName(relative) + "…", item.GameFound || owner.CanInstallFromPackage(item.Profile) ? ButtonKind.Secondary : ButtonKind.Primary, item.Accent,
+                    buttons.Add(Button("Select " + Path.GetFileName(relative) + "…", item.GameFound || owner.CanInstallFromPackage(item.Profile) || app != null ? ButtonKind.Secondary : ButtonKind.Primary, item.Accent,
                         delegate { owner.ChooseGameFile(Item); }));
                 buttons.Add(Button("Select folder…", ButtonKind.Secondary, item.Accent, delegate { owner.ChooseGameFolder(Item); }));
                 if (owner.HasSavedLocation(item.Profile))

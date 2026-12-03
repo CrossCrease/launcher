@@ -81,6 +81,16 @@ namespace CrossCrease
             }
             long size = feed != null ? DownloadSize(feed, item.MissingPackages) : 0;
 
+            var app = item.Profile.app_install;
+            if (app != null && !needDownload)
+            {
+                // Only one step: the partner's app, downloaded by CrossCrease or one the player already has.
+                hero.Detail = "Install " + app.name + ", or select the " + app.name + " you already have." +
+                    (string.IsNullOrWhiteSpace(app.description) ? "" : " " + app.description);
+                primary.Text = "Set up " + item.Profile.name;
+                hero.SetButtons(primary, hero.SettingsButton);
+                return;
+            }
             string filesStep = item.GameFound ? "Game files found" : CanInstallFromPackage(item.Profile) ? "Install or select your game" : "Select your game files";
             string runtime = string.IsNullOrWhiteSpace(item.Profile.runtime_name) ? "CrossCrease runtime" : item.Profile.runtime_name;
             string runtimeStep = !needDownload ? runtime + " installed"
@@ -104,6 +114,7 @@ namespace CrossCrease
             string id = item.Profile.id;
             if (!item.GameFound)
             {
+                if (item.Profile.app_install != null) { ChooseAppSource(item); return; }
                 if (CanInstallFromPackage(item.Profile)) { ChooseGameSource(item); return; }
                 if (!ChooseGameFile(item)) return;
                 item = ItemById(id);
@@ -321,6 +332,21 @@ namespace CrossCrease
         string GameVersionText(LibraryItem item)
         {
             if (string.IsNullOrWhiteSpace(item.Root)) return null;
+            var versionFile = item.Profile.version_file;
+            if (versionFile != null && !string.IsNullOrWhiteSpace(versionFile.file) && !string.IsNullOrWhiteSpace(versionFile.key))
+            {
+                try
+                {
+                    string file = Path.GetFullPath(Path.Combine(item.Root, versionFile.file));
+                    if (!File.Exists(file) || new FileInfo(file).Length > 4 * 1024 * 1024) return null;
+                    var values = serializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
+                    object value;
+                    string text = values != null && values.TryGetValue(versionFile.key, out value) ? value as string : null;
+                    if (string.IsNullOrWhiteSpace(text)) return null;
+                    return (string.IsNullOrWhiteSpace(versionFile.label) ? "" : versionFile.label + " ") + text.Trim();
+                }
+                catch { return null; }
+            }
             var info = ReadParamSfo(Path.Combine(item.Root, "sce_sys", "param.sfo"));
             if (info == null) return null;
             string titleId, baseVersion;

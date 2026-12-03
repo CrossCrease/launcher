@@ -75,6 +75,15 @@ namespace CrossCrease
         public CrashReportOptions crash_reports { get; set; }
         // Who makes the runtime and who runs the online service, when that is not (only) CrossCrease.
         public ProfileCredits credits { get; set; }
+        // A partner's own launcher or app that CrossCrease can download for the player (see Setup.cs, AppInstall).
+        public AppInstallOptions app_install { get; set; }
+        // Text of the main button (default "Play"), for example "Open Faceoff".
+        public string play_label { get; set; }
+        // What the located files are called in Game settings (default "Game files") and the line under it.
+        public string location_title { get; set; }
+        public string location_description { get; set; }
+        // A version shown in the selection bar, read from a JSON file in the located folder.
+        public VersionFileOptions version_file { get; set; }
         public string SourceFile { get; set; }
     }
 
@@ -86,6 +95,31 @@ namespace CrossCrease
         // One short line, for example "Faceoff runtime by Puck Peak · Online by CrossCrease".
         public string summary { get; set; }
         public CreditLine[] lines { get; set; }
+    }
+
+    // A partner's app (for example Faceoff, the NHL 27 launcher by Puck Peak) that CrossCrease downloads once from
+    // the partner's own releases into a folder of the player's; from then on the app updates itself.
+    public sealed class AppInstallOptions
+    {
+        public string name { get; set; }
+        // Release file to read, in the same formats as package_feed (package_feed_format).
+        public string feed { get; set; }
+        public string feed_format { get; set; }
+        // Suggested folder; environment variables and {launcher} work.
+        public string folder { get; set; }
+        // One line for the setup dialog, for example who makes the app.
+        public string description { get; set; }
+        // Free space the app needs to run well, in MB (a warning only).
+        public long free_space_mb { get; set; }
+    }
+
+    public sealed class VersionFileOptions
+    {
+        // File relative to the located folder, and a top-level string key in it.
+        public string file { get; set; }
+        public string key { get; set; }
+        // Shown before the version, for example "Faceoff".
+        public string label { get; set; }
     }
 
     public sealed class CreditLine
@@ -1116,6 +1150,8 @@ namespace CrossCrease
         int dragOriginY, dragOriginScroll;
 
         public Func<LibraryItem, int, int, Bitmap> PosterProvider;
+        // A partner logo drawn on a band at the foot of the cover (profile "credits": { "logo": ... }).
+        public Func<LibraryItem, Image> BadgeProvider;
         public Func<LibraryItem, Color> CaptionColorProvider;
         public event EventHandler SelectionChanged;
         public event EventHandler<ItemEventArgs> ItemActivated;
@@ -1685,6 +1721,30 @@ namespace CrossCrease
                         }
                 }
 
+                var badge = BadgeProvider != null ? BadgeProvider(item) : null;
+                if (badge != null && badge.Width > 0 && badge.Height > 0)
+                {
+                    float bw = w * 0.84f, bh = bw * badge.Height / badge.Width, band = bh + Ui.F(12) * scale;
+                    float top = posterH - band;
+                    using (var shade = new LinearGradientBrush(new RectangleF(0, top - Ui.F(10) * scale, w, band + Ui.F(10) * scale + 1),
+                        Color.FromArgb(0, 8, 10, 14), Color.FromArgb(215, 8, 10, 14), 90f))
+                        g.FillRectangle(shade, 0, top - Ui.F(10) * scale, w, band + Ui.F(10) * scale);
+                    // A greyed-out (not ready) cover keeps a muted badge, like the rest of the card.
+                    if (item.State == GameState.Ready) g.DrawImage(badge, (w - bw) / 2f, top + (band - bh) / 2f, bw, bh);
+                    else
+                    {
+                        var muted = new ColorMatrix(new[] {
+                            new[] { 0.3f, 0.3f, 0.3f, 0f, 0f }, new[] { 0.59f, 0.59f, 0.59f, 0f, 0f }, new[] { 0.11f, 0.11f, 0.11f, 0f, 0f },
+                            new[] { 0f, 0f, 0f, 0.85f, 0f }, new[] { 0f, 0f, 0f, 0f, 1f } });
+                        using (var attributes = new ImageAttributes())
+                        {
+                            attributes.SetColorMatrix(muted);
+                            g.DrawImage(badge, Rectangle.Round(new RectangleF((w - bw) / 2f, top + (band - bh) / 2f, bw, bh)),
+                                0, 0, badge.Width, badge.Height, GraphicsUnit.Pixel, attributes);
+                        }
+                    }
+                }
+
                 var captionRect = new RectangleF(0, posterH, w, h - posterH);
                 string label = Ui.StateCaption(item);
                 using (var font = new Font("Segoe UI", 9.5f * 96f / 72f * Ui.Scale * scale, GraphicsUnit.Pixel))
@@ -1938,6 +1998,7 @@ namespace CrossCrease
         {
             library = new LibraryView { Dock = DockStyle.Fill, TabIndex = 0 };
             library.PosterProvider = CardPoster;
+            library.BadgeProvider = delegate(LibraryItem item) { return CreditsLogo(item.Profile); };
             library.CaptionColorProvider = CaptionColor;
             library.SelectionChanged += delegate { UpdateHero(); };
             library.ItemActivated += delegate(object sender, ItemEventArgs args) { ActivateItem(args.Item); };
@@ -2087,7 +2148,7 @@ namespace CrossCrease
             switch (item.State)
             {
                 case GameState.Ready:
-                    primary.Text = "Play";
+                    primary.Text = string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play" : item.Profile.play_label;
                     primary.ShowPlayIcon = true;
                     primary.Accent = item.Accent;
                     primary.Enabled = true;
@@ -2132,7 +2193,8 @@ namespace CrossCrease
             }
             if (item.State == GameState.Ready)
             {
-                var play = AddMenuItem("Play " + item.Profile.name, delegate { LaunchGame(item, null); });
+                var play = AddMenuItem(string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play " + item.Profile.name : item.Profile.play_label,
+                    delegate { LaunchGame(item, null); });
                 play.Font = new Font(menu.Font, FontStyle.Bold);
             }
             if (item.State != GameState.Planned)

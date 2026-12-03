@@ -4,9 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- **NHL 27 is playable** on Faceoff, the NHL 27 runtime by Puck Peak, with online play on the CrossCrease server. Setup downloads the official Faceoff release (0.50.0 or newer) unchanged from Puck Peak's GitHub releases and checks its SHA-256; **Play** starts it with the online sign-in (online ID file `crosscrease-identity.json`, compatible with Faceoff's), or offline with a message when online is not possible. Game options: resolution, window or full screen, and **Play online**. Saves and logs stay in the launcher's data folder.
-- The selection bar and a new **Runtime and online** section in Game settings show a CrossCrease × Puck Peak logo and who makes what: the runtime is Puck Peak's Faceoff, the online service is CrossCrease's.
-- Profiles: `package_feed_format` (`"faceoff_release"` reads Faceoff's `faceoff-release.json`), `runtime_name`, `credits` (logo, summary, lines with links) and the `{profile}` path token.
+- **NHL 27 through Faceoff**, Puck Peak's NHL 27 launcher, whose Multiplayer tab plays online on the CrossCrease server. The NHL 27 cover finds an existing Faceoff, or **Set up** installs the latest official release unchanged from Puck Peak's GitHub releases (checked against its SHA-256) into a folder the player chooses. **Open Faceoff** starts Faceoff exactly as Puck Peak ships it; Faceoff then updates itself and keeps its own saves, settings and online ID. The selection bar shows the Faceoff version.
+- A CrossCrease × Puck Peak logo on the NHL 27 cover and in the selection bar, and a new **Runtime and online** section in Game settings, show who makes what: Faceoff is Puck Peak's, the online service is CrossCrease's, built together.
+- Profiles: `app_install` (a partner's app downloaded once, then self-updating), `play_label`, `location_title` / `location_description`, `version_file`, `credits` (logo, summary, lines with links), `package_feed_format` (`"faceoff_release"` reads Faceoff's `faceoff-release.json`), `runtime_name` and the `{profile}` path token.
 - Game settings: the note that the base game is enough to play now appears only for games where the update is optional.
 - Release tooling: `publish_to_games.ps1` only uploads to CrossCrease repositories, never to a partner's.
 
