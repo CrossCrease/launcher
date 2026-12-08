@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.13.1 — Update and play button
+
 - **Update and play:** when an update is out, the main button now reads **Update and play (size)** instead of **Play**, the separate **Update** button is gone, and covers say **Update required**. 0.13.0 already required the update when Play was pressed, but the screen still looked as if the old version could be played. The right-click menu says **Update and play** too. Without a connection, or with a launcher too old for the release, the button stays **Play** as before.
 
 ## 0.13.0 — Update required to play
