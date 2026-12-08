@@ -16,11 +16,19 @@ namespace CrossCrease
         // chose "Update and play": the game then starts once the update is installed.
         // A launcher too old for the feed cannot install the update; its top bar asks for a launcher
         // update, and the game still starts so the player is not locked out.
+        // True when Play must install the newer release first. The cover, the main button and the
+        // right-click menu use this too, so they say "Update and play" instead of offering a plain Play.
+        bool UpdateRequired(LibraryItem item)
+        {
+            if (item == null || item.Updates.Count == 0) return false;
+            PackageFeed feed;
+            return feeds.TryGetValue(item.Profile.id, out feed) && !LauncherTooOld(feed);
+        }
+
         bool OfferUpdateBeforePlay(LibraryItem item, LaunchOption option)
         {
-            if (item.Updates.Count == 0) return true;
-            PackageFeed feed;
-            if (!feeds.TryGetValue(item.Profile.id, out feed) || LauncherTooOld(feed)) return true;
+            if (!UpdateRequired(item)) return true;
+            PackageFeed feed = feeds[item.Profile.id];
 
             var ids = new List<string>();
             var versions = new List<string>();

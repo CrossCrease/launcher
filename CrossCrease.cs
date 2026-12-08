@@ -416,7 +416,7 @@ namespace CrossCrease
 
         public static string StateCaption(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update available";
+            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update required";
             switch (item.State)
             {
                 case GameState.Ready: return "Ready to play";
@@ -428,7 +428,7 @@ namespace CrossCrease
 
         public static string StateTitle(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update available";
+            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update required";
             switch (item.State)
             {
                 case GameState.Ready: return "Ready to play";
@@ -2167,8 +2167,20 @@ namespace CrossCrease
                     if (version != null) hero.Detail = version + " · " + hero.Detail;
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
-                    var update = UpdateButton(item);
-                    if (update != null) { buttons.Add(update); hero.Detail = UpdateSummary(item); }
+                    if (UpdateRequired(item))
+                    {
+                        // Play installs the update first (see UpdatePrompt.cs), so the main button says so and
+                        // there is no separate Update button that would suggest playing without it.
+                        long updateSize = 0;
+                        foreach (var package in item.Updates) updateSize += package.size;
+                        primary.Text = WithSize("Update and play", updateSize);
+                        hero.Detail = UpdateSummary(item);
+                    }
+                    else
+                    {
+                        var update = UpdateButton(item);
+                        if (update != null) { buttons.Add(update); hero.Detail = UpdateSummary(item); }
+                    }
                     buttons.Add(hero.SettingsButton);
                     hero.SetButtons(buttons.ToArray());
                     break;
@@ -2203,7 +2215,8 @@ namespace CrossCrease
             }
             if (item.State == GameState.Ready)
             {
-                var play = AddMenuItem(string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play " + item.Profile.name : item.Profile.play_label,
+                var play = AddMenuItem(UpdateRequired(item) ? "Update and play " + item.Profile.name
+                    : string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play " + item.Profile.name : item.Profile.play_label,
                     delegate { LaunchGame(item, null); });
                 play.Font = new Font(menu.Font, FontStyle.Bold);
             }
