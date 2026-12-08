@@ -9,6 +9,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 - Profiles: `app_install` (a partner's app downloaded once, then self-updating), `play_label`, `location_title` / `location_description`, `version_file`, `credits` (logo, summary, lines with links), `package_feed_format` (`"faceoff_release"` reads Faceoff's `faceoff-release.json`), `runtime_name` and the `{profile}` path token.
 - Game settings: the note that the base game is enough to play now appears only for games where the update is optional.
 - Release tooling: `publish_to_games.ps1` only uploads to CrossCrease repositories, never to a partner's.
+- **Update required to play:** when a game's files have a newer release, **Play** (and a desktop shortcut) now requires the update: the prompt offers **Update and play** or **Cancel**; **Play without updating** is gone. Crash reports from outdated runtimes kept repeating problems that newer releases already fix. When the update check cannot run (no connection, feed unavailable), or the launcher is too old to install the update, the game still starts as before.
 
 ## 0.12.0 — Update before playing
 

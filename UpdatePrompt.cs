@@ -6,22 +6,21 @@ using System.Windows.Forms;
 
 namespace CrossCrease
 {
-    // Before a game starts on files that have a newer release, the player is asked to update first and
-    // shown what the newer releases changed. They can still play the version they have.
+    // Before a game starts on files that have a newer release, the player must update first and is
+    // shown what the newer releases changed. Playing an older version is not offered: crash reports
+    // from outdated runtimes repeat problems that are already fixed. When the update check could not
+    // run (offline, feed unavailable) there are no known updates and the game starts as before.
     public sealed partial class MainForm
     {
-        // "<game id>@<release>" the player chose to play without updating, for this launcher session only.
-        readonly HashSet<string> updateDeclined = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
         // Returns true when the launch should go on now. Returns false when the player cancelled, or
         // chose "Update and play": the game then starts once the update is installed.
+        // A launcher too old for the feed cannot install the update; its top bar asks for a launcher
+        // update, and the game still starts so the player is not locked out.
         bool OfferUpdateBeforePlay(LibraryItem item, LaunchOption option)
         {
             if (item.Updates.Count == 0) return true;
             PackageFeed feed;
             if (!feeds.TryGetValue(item.Profile.id, out feed) || LauncherTooOld(feed)) return true;
-            string declinedKey = item.Profile.id + "@" + (feed.release ?? "");
-            if (updateDeclined.Contains(declinedKey)) return true;
 
             var ids = new List<string>();
             var versions = new List<string>();
@@ -58,7 +57,6 @@ namespace CrossCrease
                 dialog.ShowDialog(DialogOwner);
                 choice = dialog.Choice;
             }
-            if (choice == UpdateChoice.PlayAnyway) { updateDeclined.Add(declinedKey); return true; }
             if (choice != UpdateChoice.Update) return false;
 
             string profileId = item.Profile.id, optionId = option != null ? option.id : null;
@@ -77,7 +75,7 @@ namespace CrossCrease
         }
     }
 
-    enum UpdateChoice { Cancel, Update, PlayAnyway }
+    enum UpdateChoice { Cancel, Update }
 
     sealed class UpdateBeforePlayDialog : Form
     {
@@ -97,7 +95,7 @@ namespace CrossCrease
             Font = new Font("Segoe UI", 10f);
             int pad = Ui.S(24), width = Ui.S(480), y = pad, h = Ui.S(42);
 
-            var title = new Label { Text = "Update " + gameName + " before playing?", Font = Ui.HeavyFont(14f), AutoSize = true,
+            var title = new Label { Text = "Update " + gameName + " to play", Font = Ui.HeavyFont(14f), AutoSize = true,
                 MaximumSize = new Size(width, 0), Location = new Point(pad - Ui.S(2), y) };
             Controls.Add(title);
             y += title.PreferredHeight + Ui.S(10);
@@ -130,12 +128,7 @@ namespace CrossCrease
             Controls.Add(update);
             y += h + Ui.S(10);
 
-            var play = new FlatButton { Kind = ButtonKind.Secondary, Text = "Play without updating" };
-            play.SetBounds(pad, y, width, h);
-            play.Click += delegate { Choice = UpdateChoice.PlayAnyway; DialogResult = DialogResult.OK; };
-            Controls.Add(play);
-            y += h + Ui.S(6);
-            y = AddText(pad, y, width, "Your version may still have problems that the update fixes. CrossCrease asks again the next time it starts.", Ui.Muted, 0);
+            y = AddText(pad, y, width, "A newer version is out, and only the newest version can be played. The game starts as soon as the update is installed.", Ui.Muted, 0);
             y += Ui.S(10);
 
             var cancel = new FlatButton { Kind = ButtonKind.Ghost, Text = "Cancel" };
