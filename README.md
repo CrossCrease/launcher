@@ -71,7 +71,7 @@ Cover states:
 | State | Look | Meaning |
 | --- | --- | --- |
 | Ready to play | Colour, green dot | The game, its required files and its downloads are present. |
-| Update available | Colour, blue dot | A newer runtime is available. Select the game and choose **Update**. |
+| Update required | Colour, blue dot | A newer runtime is out. **Update and play** installs it and starts the game. |
 | Set up | Greyscale, blue dot | A supported game that still needs your game files and/or the CrossCrease runtime. |
 | Coming soon | Greyscale | The title is on the CrossCrease roadmap but not supported yet. |
 
@@ -80,7 +80,7 @@ Cover states:
 Each game project publishes its packages as GitHub release assets together with a small **feed** file that lists them. Feeds use stable `releases/latest/download/...` addresses, so the launcher always sees the newest release.
 
 - **At startup** (and on **Refresh**) the launcher reads the feed of every game that has one, plus the launcher's own feed. This happens in the background and never blocks the library. Without an internet connection the launcher works as before; affected games say that the download server could not be reached.
-- **Updates** are offered on the game's cover and in the selection bar. When an update is available, **Play** requires it first (**Update and play** or **Cancel**) and lists what the newer releases fix (from the feed's `changes`). Without a connection, or with a launcher too old to install the update, the installed version still starts. Updating keeps the previous version on disk and removes anything older.
+- **Updates** are offered on the game's cover and in the selection bar. When an update is available, the main button reads **Update and play** and installs it before the game starts (the prompt offers **Update and play** or **Cancel**) and lists what the newer releases fix (from the feed's `changes`). Without a connection, or with a launcher too old to install the update, the installed version still starts. Updating keeps the previous version on disk and removes anything older.
 - **Roll back to x.y.z** (Game settings → CrossCrease downloads) switches to the kept version. The newer one stays on disk, and updating to it again needs no download.
 - If a version folder is deleted by hand, the launcher repairs its records and uses the version that is still there. Normally you never need to touch the `packages` folder.
 - **Launcher updates** show an **Update launcher to x.y.z** button in the top bar. It downloads the new release, checks its SHA-256, and replaces the launcher files. Profiles you imported are kept. Then it restarts. The previous version is kept as `CrossCrease.exe.old` until the next start. If the launcher sits in a folder it may not change (for example `Program Files`), the button opens the release page instead.
