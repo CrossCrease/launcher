@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Update required to play:** when a game's files have a newer release, **Play** (and a desktop shortcut) now requires the update: the prompt offers **Update and play** or **Cancel**; **Play without updating** is gone. Crash reports from outdated runtimes kept repeating problems that newer releases already fix. When the update check cannot run (no connection, feed unavailable), or the launcher is too old to install the update, the game still starts as before.
+
 ## 0.12.0 — Update before playing
 
 - **Update before playing:** when a game's files have a newer release, **Play** (and a desktop shortcut) first asks whether to update. The prompt shows what the newer releases fix and add (from the feed's new `changes` list; older feeds show a link to the release notes). **Update and play** installs the update and starts the game; **Play without updating** starts the installed version and is not asked again until the launcher restarts. A shortcut waits up to 6 seconds for the update check, then starts the game as before.
