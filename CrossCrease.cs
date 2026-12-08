@@ -54,6 +54,10 @@ namespace CrossCrease
         public CoverDownload cover_download { get; set; }
         // Downloadable packages (runtime, online files, ...) published by the game project.
         public string package_feed { get; set; }
+        // Format of package_feed: empty for a CrossCrease feed, "faceoff_release" for a Faceoff release file.
+        public string package_feed_format { get; set; }
+        // What the setup steps call the downloaded runtime (default "CrossCrease runtime").
+        public string runtime_name { get; set; }
         public string[] packages { get; set; }
         // Oldest installed version of a package this profile can launch with ({ "runtime": "0.2.0" }).
         // An older installed version counts as missing, so the player is asked to download the current one.
@@ -69,7 +73,64 @@ namespace CrossCrease
         public PackageInstallOptions package_install { get; set; }
         // Where the game leaves a crash file and its logs, so the launcher can offer to send a report.
         public CrashReportOptions crash_reports { get; set; }
+        // Who makes the runtime and who runs the online service, when that is not (only) CrossCrease.
+        public ProfileCredits credits { get; set; }
+        // A partner's own launcher or app that CrossCrease can download for the player (see Setup.cs, AppInstall).
+        public AppInstallOptions app_install { get; set; }
+        // Text of the main button (default "Play"), for example "Open Faceoff".
+        public string play_label { get; set; }
+        // What the located files are called in Game settings (default "Game files") and the line under it.
+        public string location_title { get; set; }
+        public string location_description { get; set; }
+        // A version shown in the selection bar, read from a JSON file in the located folder.
+        public VersionFileOptions version_file { get; set; }
         public string SourceFile { get; set; }
+    }
+
+    // Shown in the selection bar (logo) and in Game settings ("Runtime and online").
+    public sealed class ProfileCredits
+    {
+        // An image relative to the profile file, for example a partner lockup.
+        public string logo { get; set; }
+        // A taller (for example stacked) version for the foot of the cover; the logo is used when missing.
+        public string badge { get; set; }
+        // One short line, for example "Faceoff runtime by Puck Peak · Online by CrossCrease".
+        public string summary { get; set; }
+        public CreditLine[] lines { get; set; }
+    }
+
+    // A partner's app (for example Faceoff, the NHL 27 launcher by Puck Peak) that CrossCrease downloads once from
+    // the partner's own releases into a folder of the player's; from then on the app updates itself.
+    public sealed class AppInstallOptions
+    {
+        public string name { get; set; }
+        // Release file to read, in the same formats as package_feed (package_feed_format).
+        public string feed { get; set; }
+        public string feed_format { get; set; }
+        // Suggested folder; environment variables and {launcher} work.
+        public string folder { get; set; }
+        // One line for the setup dialog, for example who makes the app.
+        public string description { get; set; }
+        // Free space the app needs to run well, in MB (a warning only).
+        public long free_space_mb { get; set; }
+    }
+
+    public sealed class VersionFileOptions
+    {
+        // File relative to the located folder, and a top-level string key in it.
+        public string file { get; set; }
+        public string key { get; set; }
+        // Shown before the version, for example "Faceoff".
+        public string label { get; set; }
+    }
+
+    public sealed class CreditLine
+    {
+        public string label { get; set; }
+        public string text { get; set; }
+        // Optional https link, shown as a button with the text in "link".
+        public string link { get; set; }
+        public string url { get; set; }
     }
 
     // An additional way to start the game, shown as a button next to Play.
@@ -834,6 +895,8 @@ namespace CrossCrease
     {
         public LibraryItem Item;
         public Bitmap Poster;
+        // The profile's credits logo (for example CrossCrease x Puck Peak), drawn after the title when there is room.
+        public Image CreditsLogo;
         public string Detail = "";
         // Download/install progress (0..1), or a negative value when nothing is running.
         public float Progress = -1f;
@@ -1007,6 +1070,21 @@ namespace CrossCrease
                 var titleSize = g.MeasureString(title, titleFont);
                 float titleY = cy - titleSize.Height + Ui.F(4);
                 g.DrawString(title, titleFont, textBrush, new RectangleF(x - Ui.F(2), titleY, width, titleSize.Height), single);
+                if (Item != null && CreditsLogo != null && CreditsLogo.Height > 0)
+                {
+                    // As tall as the title's capitals, after a thin divider.
+                    float lh = Ui.F(26), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
+                    float divider = x + g.MeasureString(title, titleFont).Width + Ui.F(10);
+                    float lx = divider + Ui.F(14);
+                    if (lx + lw > right) { lh = Math.Max(Ui.F(16), lh * (right - lx) / lw); lw = lh * CreditsLogo.Width / CreditsLogo.Height; }
+                    if (lx + lw <= right)
+                    {
+                        float mid = titleY + titleSize.Height / 2f + Ui.F(1);
+                        using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, Ui.F(1))))
+                            g.DrawLine(pen, divider, mid - Ui.F(13), divider, mid + Ui.F(13));
+                        g.DrawImage(CreditsLogo, lx, mid - lh / 2f, lw, lh);
+                    }
+                }
 
                 float y = cy + Ui.F(4), cursor = x;
                 var labelSize = g.MeasureString(label, labelFont);
@@ -1082,6 +1160,8 @@ namespace CrossCrease
         int dragOriginY, dragOriginScroll;
 
         public Func<LibraryItem, int, int, Bitmap> PosterProvider;
+        // A partner logo drawn on a band at the foot of the cover (profile "credits": { "logo": ... }).
+        public Func<LibraryItem, Image> BadgeProvider;
         public Func<LibraryItem, Color> CaptionColorProvider;
         public event EventHandler SelectionChanged;
         public event EventHandler<ItemEventArgs> ItemActivated;
@@ -1651,6 +1731,30 @@ namespace CrossCrease
                         }
                 }
 
+                var badge = BadgeProvider != null ? BadgeProvider(item) : null;
+                if (badge != null && badge.Width > 0 && badge.Height > 0)
+                {
+                    // Wide logos fill the card's width; tall (stacked) badges are capped at about a third of the poster.
+                    float bw = w * 0.86f, bh = bw * badge.Height / badge.Width;
+                    if (bh > posterH * 0.34f) { bh = posterH * 0.34f; bw = bh * badge.Width / badge.Height; }
+                    float pad = Ui.F(10) * scale, band = bh + pad * 2f, fade = Ui.F(28) * scale;
+                    float top = posterH - band;
+                    using (var shade = new LinearGradientBrush(new RectangleF(0, top - fade, w, fade + 1),
+                        Color.FromArgb(0, 8, 10, 14), Color.FromArgb(225, 8, 10, 14), 90f))
+                        g.FillRectangle(shade, 0, top - fade, w, fade);
+                    using (var solid = new SolidBrush(Color.FromArgb(225, 8, 10, 14)))
+                        g.FillRectangle(solid, 0, top, w, band);
+                    // The partnership stays in colour; a cover that is not set up yet shows it slightly dimmed.
+                    float alpha = item.State == GameState.Ready ? 1f : 0.72f;
+                    var matrix = new ColorMatrix { Matrix33 = alpha };
+                    using (var attributes = new ImageAttributes())
+                    {
+                        attributes.SetColorMatrix(matrix);
+                        g.DrawImage(badge, Rectangle.Round(new RectangleF((w - bw) / 2f, top + pad, bw, bh)),
+                            0, 0, badge.Width, badge.Height, GraphicsUnit.Pixel, attributes);
+                    }
+                }
+
                 var captionRect = new RectangleF(0, posterH, w, h - posterH);
                 string label = Ui.StateCaption(item);
                 using (var font = new Font("Segoe UI", 9.5f * 96f / 72f * Ui.Scale * scale, GraphicsUnit.Pixel))
@@ -1904,6 +2008,7 @@ namespace CrossCrease
         {
             library = new LibraryView { Dock = DockStyle.Fill, TabIndex = 0 };
             library.PosterProvider = CardPoster;
+            library.BadgeProvider = delegate(LibraryItem item) { return CreditsBadge(item.Profile); };
             library.CaptionColorProvider = CaptionColor;
             library.SelectionChanged += delegate { UpdateHero(); };
             library.ItemActivated += delegate(object sender, ItemEventArgs args) { ActivateItem(args.Item); };
@@ -2026,6 +2131,7 @@ namespace CrossCrease
             if (item == null)
             {
                 hero.Poster = null;
+                hero.CreditsLogo = null;
                 hero.Detail = "";
                 primary.Text = "Import profile";
                 primary.Enabled = true;
@@ -2036,6 +2142,7 @@ namespace CrossCrease
 
             var size = hero.PosterSize;
             hero.Poster = Poster(item, size.Width, size.Height, false);
+            hero.CreditsLogo = CreditsLogo(item.Profile);
             bool busy = IsInstalling(item);
             hero.Progress = busy ? installing.Fraction : -1f;
             if (busy)
@@ -2051,7 +2158,7 @@ namespace CrossCrease
             switch (item.State)
             {
                 case GameState.Ready:
-                    primary.Text = "Play";
+                    primary.Text = string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play" : item.Profile.play_label;
                     primary.ShowPlayIcon = true;
                     primary.Accent = item.Accent;
                     primary.Enabled = true;
@@ -2108,7 +2215,9 @@ namespace CrossCrease
             }
             if (item.State == GameState.Ready)
             {
-                var play = AddMenuItem((UpdateRequired(item) ? "Update and play " : "Play ") + item.Profile.name, delegate { LaunchGame(item, null); });
+                var play = AddMenuItem(UpdateRequired(item) ? "Update and play " + item.Profile.name
+                    : string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play " + item.Profile.name : item.Profile.play_label,
+                    delegate { LaunchGame(item, null); });
                 play.Font = new Font(menu.Font, FontStyle.Bold);
             }
             if (item.State != GameState.Planned)
@@ -2344,6 +2453,36 @@ namespace CrossCrease
         {
             if (string.IsNullOrWhiteSpace(profile.executable_relative) && PackageToken.IsMatch(profile.executable ?? "")) return true;
             return File.Exists(executable);
+        }
+
+        readonly Dictionary<string, Image> creditLogos = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
+
+        // The credits logo of a profile ("credits": { "logo": ... }, relative to the profile file), or null.
+        // Loaded once from a copy in memory, so the file is never locked.
+        internal Image CreditsLogo(GameProfile profile)
+        {
+            return profile == null || profile.credits == null ? null : CreditsImage(profile, profile.credits.logo);
+        }
+
+        // The cover badge ("credits": { "badge": ... }), or the logo when there is no badge.
+        internal Image CreditsBadge(GameProfile profile)
+        {
+            if (profile == null || profile.credits == null) return null;
+            return CreditsImage(profile, profile.credits.badge) ?? CreditsLogo(profile);
+        }
+
+        Image CreditsImage(GameProfile profile, string relative)
+        {
+            if (string.IsNullOrWhiteSpace(relative) || string.IsNullOrWhiteSpace(profile.SourceFile)) return null;
+            string file;
+            try { file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(profile.SourceFile), Environment.ExpandEnvironmentVariables(relative))); }
+            catch { return null; }
+            Image image;
+            if (creditLogos.TryGetValue(file, out image)) return image;
+            try { image = File.Exists(file) ? Image.FromStream(new MemoryStream(File.ReadAllBytes(file))) : null; }
+            catch { image = null; }
+            creditLogos[file] = image;
+            return image;
         }
 
         Color ProfileColor(GameProfile profile)

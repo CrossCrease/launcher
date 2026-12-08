@@ -70,10 +70,13 @@ namespace CrossCrease
             BeginCoverSync(false);
             if (checkingFeeds) return;
             var targets = new List<KeyValuePair<string, string>>();
+            var formats = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in items)
             {
                 string url = FeedUrl(item.Profile);
-                if (url != null) targets.Add(new KeyValuePair<string, string>(item.Profile.id, url));
+                if (url == null) continue;
+                targets.Add(new KeyValuePair<string, string>(item.Profile.id, url));
+                formats[item.Profile.id] = item.Profile.package_feed_format;
             }
             string launcherUrl;
             if (!feedOverrides.TryGetValue("launcher", out launcherUrl)) launcherUrl = BuildInfo.UpdateFeed;
@@ -85,7 +88,7 @@ namespace CrossCrease
                 var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var target in targets)
                 {
-                    try { found[target.Key] = packages.FetchFeed(target.Value); }
+                    try { found[target.Key] = packages.FetchFeed(target.Value, formats[target.Key]); }
                     catch (Exception ex) { errors[target.Key] = FriendlyError(ex); }
                 }
                 PackageFeed newestLauncher = null;
@@ -217,6 +220,12 @@ namespace CrossCrease
         {
             if (value == null) return null;
             string result = value.Replace("{launcher}", baseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+            // {profile}: the folder of the profile file, for files that come with the profile (start scripts, logos).
+            if (result.Contains("{profile}"))
+            {
+                if (string.IsNullOrWhiteSpace(profile.SourceFile)) return null;
+                result = result.Replace("{profile}", Path.GetDirectoryName(Path.GetFullPath(profile.SourceFile)).TrimEnd(Path.DirectorySeparatorChar));
+            }
             try { if (result.Contains("{data}")) result = result.Replace("{data}", packages.GameDirectory(profile.id)); }
             catch (PackageException) { return null; }
             bool unresolved = false;

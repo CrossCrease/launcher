@@ -2,8 +2,55 @@
   "id": "nhl27",
   "name": "NHL 27",
   "system": "PlayStation 5",
-  "status": "planned",
-  "description": "NHL 27 is planned for a future CrossCrease release.",
+  "description": "NHL 27 through Faceoff, Puck Peak's NHL 27 launcher and runtime, with online play on the CrossCrease server. CrossCrease finds your Faceoff or installs the official release, and Open Faceoff starts it as Puck Peak made it. Faceoff sets up your own copy of the game (PPSA34063), keeps itself up to date, and its Multiplayer tab plays online through CrossCrease.",
+  "play_label": "Open Faceoff",
+  "executable_relative": "Faceoff.exe",
+  "required_file_relative": "Faceoff.exe",
+  "working_directory_relative": ".",
+  "search_roots": [
+    "%USERPROFILE%\\Documents\\CrossCrease\\Faceoff",
+    "%USERPROFILE%\\Documents\\Faceoff",
+    "%USERPROFILE%\\Desktop\\Faceoff",
+    "%USERPROFILE%\\Downloads\\Faceoff",
+    "%USERPROFILE%\\Games\\Faceoff",
+    "C:\\Games\\Faceoff"
+  ],
+  "location_title": "Faceoff",
+  "location_description": "Where Faceoff, Puck Peak's NHL 27 launcher, is installed. Faceoff keeps your NHL 27 game folder, saves, settings and online ID itself, next to Faceoff.exe.",
+  "version_file": { "file": "faceoff.json", "key": "seen_version", "label": "Faceoff" },
+  "app_install": {
+    "name": "Faceoff",
+    "feed": "https://github.com/MatusRiedl/nhl27-pc-faceoff/releases/latest/download/faceoff-release.json",
+    "feed_format": "faceoff_release",
+    "folder": "%USERPROFILE%\\Documents\\CrossCrease\\Faceoff",
+    "description": "Faceoff is Puck Peak's NHL 27 launcher; its Multiplayer tab plays online on the CrossCrease server.",
+    "free_space_mb": 2048
+  },
+  "credits": {
+    "logo": "nhl27\\crosscrease-x-puckpeak.png",
+    "badge": "nhl27\\crosscrease-x-puckpeak-stacked.png",
+    "summary": "Faceoff by Puck Peak · Online by CrossCrease",
+    "lines": [
+      {
+        "label": "Faceoff",
+        "text": "Puck Peak's NHL 27 launcher and emulator: setup, graphics, controllers, updates. Open Faceoff starts it exactly as Puck Peak ships it.",
+        "link": "Faceoff on GitHub",
+        "url": "https://github.com/MatusRiedl/nhl27-pc-faceoff"
+      },
+      {
+        "label": "Online",
+        "text": "Faceoff's Multiplayer tab plays on the CrossCrease server (nhl27.crosscrease.com): sign-in, Online Versus matchmaking, results and records. Built by CrossCrease together with Puck Peak.",
+        "link": "crosscrease.com",
+        "url": "https://crosscrease.com"
+      },
+      {
+        "label": "Help",
+        "text": "Questions about Faceoff, performance or graphics: the Puck Peak Discord. Problems with online play: Report a problem below.",
+        "link": "Puck Peak Discord",
+        "url": "https://gg.puckpeak.com"
+      }
+    ]
+  },
   "cover_download": { "source": "wikipedia", "file": "NHL27 cover art.jpg" },
   "accent": "#00788C"
 }

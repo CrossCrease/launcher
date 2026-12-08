@@ -274,8 +274,19 @@ namespace CrossCrease
         public bool FromPackage;
 
         public GameSourceDialog(string gameName, string requiredFile, Color accent)
+            : this("Set up " + gameName, "How do you have " + gameName + "?",
+                "Install from .pkg files",
+                "You have the game as .pkg files, for example \"UP0006-CUSA04326…pkg\". CrossCrease unpacks them into a game folder for you. Choose the game and its update together if you have both.",
+                string.IsNullOrWhiteSpace(requiredFile) ? "Select the game folder…" : "Select " + Path.GetFileName(requiredFile) + "…",
+                "The game is already unpacked into a folder" + (string.IsNullOrWhiteSpace(requiredFile) ? "" : " that contains " + Path.GetFileName(requiredFile)) + ".",
+                accent)
         {
-            Text = "Set up " + gameName;
+        }
+
+        // Two large choices: the first (FromPackage = true) is the primary one.
+        public GameSourceDialog(string title, string question, string primaryText, string primaryNote, string secondaryText, string secondaryNote, Color accent)
+        {
+            Text = title;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
@@ -286,23 +297,23 @@ namespace CrossCrease
             ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 10f);
             int pad = Ui.S(24), width = Ui.S(460), y = pad, h = Ui.S(42);
-            Controls.Add(new Label { Text = "How do you have " + gameName + "?", Font = Ui.HeavyFont(14f), AutoSize = true, Location = new Point(pad - Ui.S(2), y) });
-            y += Ui.S(42);
+            var heading = new Label { Text = question, Font = Ui.HeavyFont(14f), AutoSize = true, MaximumSize = new Size(width, 0), Location = new Point(pad - Ui.S(2), y) };
+            Controls.Add(heading);
+            y += Math.Max(Ui.S(42), heading.PreferredHeight + Ui.S(14));
 
-            var package = new FlatButton { Kind = ButtonKind.Primary, Accent = accent, Text = "Install from .pkg files" };
+            var package = new FlatButton { Kind = ButtonKind.Primary, Accent = accent, Text = primaryText };
             package.SetBounds(pad, y, width, h);
             package.Click += delegate { FromPackage = true; DialogResult = DialogResult.OK; };
             Controls.Add(package);
             y += h + Ui.S(6);
-            y = AddNote(pad, y, width, "You have the game as .pkg files, for example \"UP0006-CUSA04326…pkg\". CrossCrease unpacks them into a game folder for you. Choose the game and its update together if you have both.");
+            y = AddNote(pad, y, width, primaryNote);
 
-            string fileName = string.IsNullOrWhiteSpace(requiredFile) ? null : Path.GetFileName(requiredFile);
-            var folder = new FlatButton { Kind = ButtonKind.Secondary, Text = fileName != null ? "Select " + fileName + "…" : "Select the game folder…" };
+            var folder = new FlatButton { Kind = ButtonKind.Secondary, Text = secondaryText };
             folder.SetBounds(pad, y, width, h);
             folder.Click += delegate { FromPackage = false; DialogResult = DialogResult.OK; };
             Controls.Add(folder);
             y += h + Ui.S(6);
-            y = AddNote(pad, y, width, "The game is already unpacked into a folder" + (fileName != null ? " that contains " + fileName : "") + ".");
+            y = AddNote(pad, y, width, secondaryNote);
 
             var cancel = new FlatButton { Kind = ButtonKind.Ghost, Text = "Cancel" };
             int cancelWidth = cancel.PreferredWidth();

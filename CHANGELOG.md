@@ -4,6 +4,12 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **NHL 27 through Faceoff**, Puck Peak's NHL 27 launcher, whose Multiplayer tab plays online on the CrossCrease server. The NHL 27 cover finds an existing Faceoff, or **Set up** installs the latest official release unchanged from Puck Peak's GitHub releases (checked against its SHA-256) into a folder the player chooses. **Open Faceoff** starts Faceoff exactly as Puck Peak ships it; Faceoff then updates itself and keeps its own saves, settings and online ID. The selection bar shows the Faceoff version.
+- A prominent CrossCrease × Puck Peak logo: stacked, in colour, at the foot of the NHL 27 cover (profile `credits.badge`), title-sized in the selection bar, and a new **Runtime and online** section in Game settings, show who makes what: Faceoff is Puck Peak's, the online service is CrossCrease's, built together.
+- Profiles: `app_install` (a partner's app downloaded once, then self-updating), `play_label`, `location_title` / `location_description`, `version_file`, `credits` (logo, summary, lines with links), `package_feed_format` (`"faceoff_release"` reads Faceoff's `faceoff-release.json`), `runtime_name` and the `{profile}` path token.
+- Game settings: the note that the base game is enough to play now appears only for games where the update is optional.
+- Release tooling: `publish_to_games.ps1` only uploads to CrossCrease repositories, never to a partner's.
+
 ## 0.13.1 — Update and play button
 
 - **Update and play:** when an update is out, the main button now reads **Update and play (size)** instead of **Play**, the separate **Update** button is gone, and covers say **Update required**. 0.13.0 already required the update when Play was pressed, but the screen still looked as if the old version could be played. The right-click menu says **Update and play** too. Without a connection, or with a launcher too old for the release, the button stays **Play** as before.

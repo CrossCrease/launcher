@@ -1,7 +1,7 @@
 # Copies a published launcher release onto the latest release of every game project, so players who
 # find a game's release page can download the launcher there too.
 #
-# For each game repository named in profiles\*.json (package_feed on github.com), the latest release gets:
+# For each CrossCrease game repository named in profiles\*.json (package_feed on github.com/CrossCrease), the latest release gets:
 #   crosscrease-launcher-<version>-windows-x64.zip   the launcher ZIP, byte for byte as published
 #   crosscrease-launcher-windows-x64.zip             the same file under a fixed name, so
 #                                                    <repo>/releases/latest/download/crosscrease-launcher-windows-x64.zip
@@ -26,7 +26,9 @@ if (-not $Version) {
 if (-not $GameRepository) {
     $GameRepository = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'profiles') -Filter *.json | ForEach-Object {
         $profile = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
-        if ($profile.package_feed -match '^https://github\.com/([^/]+/[^/]+)/releases/') { $Matches[1] }
+        # Only CrossCrease's own repositories. A profile may download from a partner's releases (NHL 27: Faceoff by
+        # Puck Peak); the launcher is never uploaded there.
+        if ($profile.package_feed -match '^https://github\.com/(CrossCrease/[^/]+)/releases/') { $Matches[1] }
     } | Sort-Object -Unique)
 }
 if (-not $GameRepository) { throw 'No game repository found in profiles\*.json.' }

@@ -43,7 +43,13 @@ namespace CrossCrease
             string relative = GameFileRelative(item.Profile);
             if (relative != null)
                 entries.Add(MenuEntry("Select " + Path.GetFileName(relative) + "…", delegate { ChooseGameFile(item); }));
-            entries.Add(MenuEntry("Select game folder…", delegate { ChooseGameFolder(item); }));
+            entries.Add(MenuEntry(item.Profile.app_install != null ? "Select " + item.Profile.app_install.name + " folder…" : "Select game folder…", delegate { ChooseGameFolder(item); }));
+            if (item.Profile.app_install != null && !item.GameFound)
+            {
+                var app = MenuEntry("Install " + item.Profile.app_install.name + "…", delegate { InstallApp(item); });
+                app.Enabled = installing == null;
+                entries.Add(app);
+            }
             if (CanInstallFromPackage(item.Profile))
             {
                 var install = MenuEntry("Install from .pkg files…", delegate { InstallFromPackage(item); });
@@ -79,6 +85,12 @@ namespace CrossCrease
                 if (!string.IsNullOrWhiteSpace(item.Root) && Directory.Exists(item.Root)) dialog.InitialDirectory = item.Root;
                 if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
                 string root = RootFromFile(profile, dialog.FileName);
+                if (root == null && profile.app_install != null)
+                {
+                    MessageBox.Show(DialogOwner, "That is not " + fileName + " of " + profile.app_install.name + ".", profile.app_install.name + " not found",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return false;
+                }
                 if (root == null)
                 {
                     MessageBox.Show(DialogOwner, "That file does not belong to a " + profile.name + " game folder.\n\nCrossCrease expects " +
