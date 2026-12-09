@@ -4,7 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- The library shows only games you can play with CrossCrease (or set up for it). The greyed-out "Coming soon" covers for NHL 15, 16 and 18–26 are hidden until those games are supported; their profiles stay in place, so saved locations and covers carry over when they return.
+## 0.15.0 — NHL 15 early support (pre-release)
+
+- **NHL 15 is back in the library, with early support:** its cover carries the CrossCrease logo, **Set up** installs NHL 15 from your own PS4 .pkg files, and **Play** starts it offline in the CrossCrease runtime. NHL 15 is new to CrossCrease and may not run properly yet. Profiles: `package_install.title_pattern` accepts packages by their title.
+- The library shows only games you can play with CrossCrease (or set up for it). The greyed-out "Coming soon" covers for NHL 16 and 18–26 are hidden until those games are supported; their profiles stay in place, so saved locations and covers carry over when they return.
 - A more compact window: the launcher opens only as large as the library needs (with two games, about 1100×565 instead of 1240×820, so status lines such as an update still fit; it can still be resized), with tighter spacing in the top bar, selection bar and library.
 - In a narrow window the top bar hides **Profiles folder**, then **Import profile**, instead of drawing its buttons over the CrossCrease logo.
 - The NHL 17 cover shows the CrossCrease logo at its foot, like the CrossCrease × Puck Peak logo on NHL 27. Profiles: new optional `cover_badge`.

@@ -14,6 +14,9 @@ namespace CrossCrease
         public string format { get; set; }
         // Accepted title IDs, for example CUSA04326. Empty accepts any game.
         public string[] title_ids { get; set; }
+        // Accepted package titles as a regular expression (case-insensitive), for example "^NHL\W*15$",
+        // for games whose title IDs are not all known. Checked together with title_ids.
+        public string title_pattern { get; set; }
         // Default parent folder. The game goes into <folder>\<title id> and its update into <folder>\<title id>-UPDATE.
         public string folder { get; set; }
     }
@@ -146,7 +149,15 @@ namespace CrossCrease
         {
             if (info.Problem != null) return info.Problem;
             var ids = profile.package_install.title_ids;
-            if (ids != null && ids.Length > 0 && Array.IndexOf(ids, info.TitleId.ToUpperInvariant()) < 0)
+            bool idWrong = ids != null && ids.Length > 0 && Array.IndexOf(ids, (info.TitleId ?? "").ToUpperInvariant()) < 0;
+            string pattern = profile.package_install.title_pattern;
+            bool titleWrong = false;
+            if (!string.IsNullOrWhiteSpace(pattern))
+            {
+                try { titleWrong = !System.Text.RegularExpressions.Regex.IsMatch(info.Title ?? "", pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase); }
+                catch (ArgumentException) { }
+            }
+            if (idWrong || titleWrong)
                 return "This package is " + (string.IsNullOrWhiteSpace(info.Title) ? "another game" : info.Title) +
                     (string.IsNullOrWhiteSpace(info.TitleId) ? "" : " (" + info.TitleId + ")") + ", not " + profile.name + ".";
             if (info.IsAddOn) return "This package is add-on content (DLC). CrossCrease can install the game and its update.";
