@@ -49,6 +49,8 @@ namespace CrossCrease
         public string required_file_relative { get; set; }
         public string[] search_roots { get; set; }
         public string accent { get; set; }
+        // A logo for the foot of the cover (relative to the profile file) when the profile has no credits badge.
+        public string cover_badge { get; set; }
         public string cover { get; set; }
         // Where the official cover is downloaded from on the player's PC (never bundled).
         public CoverDownload cover_download { get; set; }
@@ -834,7 +836,7 @@ namespace CrossCrease
         public TopBar()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = Ui.S(64);
+            Height = Ui.S(54);
             BackColor = Ui.Background;
             foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton })
             {
@@ -846,7 +848,7 @@ namespace CrossCrease
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            int x = Width - Ui.S(34), h = Ui.S(36);
+            int x = Width - Ui.S(22), h = Ui.S(34);
             foreach (var button in new[] { FolderButton, RefreshButton, ImportButton, UpdateButton })
             {
                 if (!button.Visible) continue;
@@ -862,11 +864,11 @@ namespace CrossCrease
             var g = e.Graphics;
             Ui.HighQuality(g);
             g.Clear(Ui.TopBarColor);
-            float x = Ui.F(44), cy = Height / 2f, right;
+            float x = Ui.F(32), cy = Height / 2f, right;
             var logo = Ui.TextLogo;
             if (logo != null)
             {
-                float lh = Ui.F(22), lw = lh * logo.Width / logo.Height;
+                float lh = Ui.F(20), lw = lh * logo.Width / logo.Height;
                 g.DrawImage(logo, x, cy - lh / 2f, lw, lh);
                 right = x + lw;
             }
@@ -910,7 +912,7 @@ namespace CrossCrease
         public HeroPanel()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = Ui.S(92);
+            Height = Ui.S(80);
             BackColor = Ui.Background;
             foreach (var button in new[] { PrimaryButton, SettingsButton, FolderButton })
             {
@@ -919,8 +921,8 @@ namespace CrossCrease
             }
         }
 
-        int PadX { get { return Ui.S(48); } }
-        public Size PosterSize { get { int h = Ui.S(64); return new Size(h * 2 / 3, h); } }
+        int PadX { get { return Ui.S(32); } }
+        public Size PosterSize { get { int h = Ui.S(56); return new Size(h * 2 / 3, h); } }
         Rectangle PosterRect { get { var s = PosterSize; return new Rectangle(PadX, (Height - s.Height) / 2, s.Width, s.Height); } }
 
         public void SetButtons(params FlatButton[] buttons)
@@ -1181,12 +1183,21 @@ namespace CrossCrease
         int CaptionHeight { get { return Ui.S(42); } }
         int CardHeight { get { return PosterHeight + CaptionHeight; } }
         int GapX { get { return Ui.S(20); } }
-        int GapY { get { return Ui.S(28); } }
-        int PadX { get { return Ui.S(48); } }
-        int HeaderHeight { get { return Ui.S(58); } }
+        int GapY { get { return Ui.S(22); } }
+        int PadX { get { return Ui.S(32); } }
+        int HeaderHeight { get { return Ui.S(52); } }
         int GlowMargin { get { return Ui.S(36); } }
         int Columns { get { return Math.Max(1, (Width - PadX * 2 + GapX) / (CardWidth + GapX)); } }
         int ContentHeight { get { int rows = (items.Count + Columns - 1) / Columns; return HeaderHeight + rows * (CardHeight + GapY) + Ui.S(8); } }
+        // Width that shows the given number of covers in one row.
+        public int WidthFor(int columns) { columns = Math.Max(1, columns); return PadX * 2 + columns * CardWidth + (columns - 1) * GapX; }
+        // Height that shows the given number of covers without scrolling, at the given width.
+        public int HeightFor(int count, int width)
+        {
+            int columns = Math.Max(1, (width - PadX * 2 + GapX) / (CardWidth + GapX));
+            int rows = Math.Max(1, (count + columns - 1) / columns);
+            return HeaderHeight + rows * (CardHeight + GapY) + Ui.S(8);
+        }
         int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
 
         public LibraryItem SelectedItem { get { return selected >= 0 && selected < items.Count ? items[selected] : null; } }
@@ -1857,7 +1868,6 @@ namespace CrossCrease
             AutoScaleMode = AutoScaleMode.None;
             var workArea = Screen.PrimaryScreen.WorkingArea;
             ClientSize = new Size(Math.Min(Ui.S(1240), workArea.Width * 9 / 10), Math.Min(Ui.S(820), workArea.Height * 9 / 10));
-            MinimumSize = new Size(Math.Min(Ui.S(900), workArea.Width), Math.Min(Ui.S(640), workArea.Height));
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Ui.Background;
             ForeColor = Ui.Text;
@@ -1869,8 +1879,21 @@ namespace CrossCrease
             themeTimer.Tick += delegate { StepTheme(); };
             BuildInterface();
             LoadProfiles(this.shortcutGame);
+            FitWindowToLibrary(workArea);
             // Stay out of sight while a shortcut starts its game; the window appears if it cannot.
             if (this.shortcutGame != null && ItemById(this.shortcutGame) != null && ItemById(this.shortcutGame).State == GameState.Ready) Opacity = 0;
+        }
+
+        // Opens only as large as the library needs: a few games get a compact window, a long
+        // library the usual large one. The player can still resize it.
+        void FitWindowToLibrary(Rectangle workArea)
+        {
+            int count = Math.Max(1, items.Count);
+            int width = Math.Max(Ui.S(860), Math.Min(Ui.S(1240), library.WidthFor(count)));
+            int height = topBar.Height + hero.Height + library.HeightFor(count, width) + Ui.S(12);
+            height = Math.Max(Ui.S(500), Math.Min(Ui.S(820), height));
+            ClientSize = new Size(Math.Min(width, workArea.Width * 9 / 10), Math.Min(height, workArea.Height * 9 / 10));
+            MinimumSize = new Size(Math.Min(Ui.S(760), workArea.Width), Math.Min(Ui.S(480), workArea.Height));
         }
 
         [DllImport("dwmapi.dll")]
@@ -2467,11 +2490,12 @@ namespace CrossCrease
             return profile == null || profile.credits == null ? null : CreditsImage(profile, profile.credits.logo);
         }
 
-        // The cover badge ("credits": { "badge": ... }), or the logo when there is no badge.
+        // The cover badge ("credits": { "badge": ... }), the credits logo when there is no badge, else "cover_badge".
         internal Image CreditsBadge(GameProfile profile)
         {
-            if (profile == null || profile.credits == null) return null;
-            return CreditsImage(profile, profile.credits.badge) ?? CreditsLogo(profile);
+            if (profile == null) return null;
+            if (profile.credits == null) return CreditsImage(profile, profile.cover_badge);
+            return CreditsImage(profile, profile.credits.badge) ?? CreditsLogo(profile) ?? CreditsImage(profile, profile.cover_badge);
         }
 
         Image CreditsImage(GameProfile profile, string relative)

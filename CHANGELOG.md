@@ -5,6 +5,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 ## Unreleased
 
 - The library shows only games you can play with CrossCrease (or set up for it). The greyed-out "Coming soon" covers for NHL 15, 16 and 18–26 are hidden until those games are supported; their profiles stay in place, so saved locations and covers carry over when they return.
+- A more compact window: the launcher opens only as large as the library needs (with two games, about 875×565 instead of 1240×820; it can still be resized), with tighter spacing in the top bar, selection bar and library.
+- The NHL 17 cover shows the CrossCrease logo at its foot, like the CrossCrease × Puck Peak logo on NHL 27. Profiles: new optional `cover_badge`.
 
 ## 0.14.0 — NHL 27 through Faceoff
 
