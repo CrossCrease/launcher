@@ -848,15 +848,45 @@ namespace CrossCrease
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            int x = Width - Ui.S(22), h = Ui.S(34);
-            foreach (var button in new[] { FolderButton, RefreshButton, ImportButton, UpdateButton })
+            int h = Ui.S(34), gap = Ui.S(4);
+            var order = new[] { FolderButton, RefreshButton, ImportButton, UpdateButton };
+            // In a narrow window the buttons must not run over the logo: Profiles folder goes first,
+            // then Import profile (both rarely needed); Refresh and a launcher update always stay.
+            var hidden = new List<FlatButton>();
+            foreach (var drop in new[] { null, FolderButton, ImportButton })
             {
-                if (!button.Visible) continue;
+                if (drop != null) hidden.Add(drop);
+                int total = 0;
+                foreach (var button in order)
+                    if (IsShown(button) && !hidden.Contains(button)) total += button.PreferredWidth() + gap;
+                if (Width - Ui.S(22) - total >= BrandRight() + Ui.S(16)) break;
+            }
+            int x = Width - Ui.S(22);
+            foreach (var button in order)
+            {
+                bool show = IsShown(button) && !hidden.Contains(button);
+                if (button != UpdateButton) button.Visible = show;
+                if (!show) continue;
                 int w = button.PreferredWidth();
                 x -= w;
                 button.SetBounds(x, (Height - h) / 2, w, h);
-                x -= Ui.S(4);
+                x -= gap;
             }
+        }
+
+        // Import profile, Refresh and Profiles folder are always offered; the update button only when
+        // the launcher made it visible.
+        bool IsShown(FlatButton button) { return button == UpdateButton ? UpdateButton.Visible : true; }
+
+        // Right edge of the logo and version text.
+        int BrandRight()
+        {
+            float right = Ui.F(32);
+            var logo = Ui.TextLogo;
+            right += logo != null ? Ui.F(20) * logo.Width / logo.Height : TextRenderer.MeasureText("CROSSCREASE", Font).Width * 1.6f;
+            using (var versionFont = new Font("Segoe UI", 8.5f))
+                right += Ui.F(8) + TextRenderer.MeasureText("v" + BuildInfo.Version, versionFont).Width;
+            return (int)Math.Ceiling(right);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1889,7 +1919,7 @@ namespace CrossCrease
         void FitWindowToLibrary(Rectangle workArea)
         {
             int count = Math.Max(1, items.Count);
-            int width = Math.Max(Ui.S(860), Math.Min(Ui.S(1240), library.WidthFor(count)));
+            int width = Math.Max(Ui.S(1100), Math.Min(Ui.S(1240), library.WidthFor(count)));
             int height = topBar.Height + hero.Height + library.HeightFor(count, width) + Ui.S(12);
             height = Math.Max(Ui.S(500), Math.Min(Ui.S(820), height));
             ClientSize = new Size(Math.Min(width, workArea.Width * 9 / 10), Math.Min(height, workArea.Height * 9 / 10));
