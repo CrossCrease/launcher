@@ -139,7 +139,7 @@ Delete the file to go back to the published feeds. For automated tests, the envi
 
 - NHL 17: supported. Downloads the CrossCrease NHL 17 runtime 0.4.6 or newer, which includes the online connection files and `tools\crosscrease-nhl17.exe`, the program **Play** and online ID renames run (no PowerShell needed, so it also works under Wine/Proton). **Play** connects to the CrossCrease server with the base game (1.00) by default, and with the game update (1.08) when **Start with the game update** is turned on; players only meet others with the same version.
 - NHL 27: supported through **Faceoff**, the NHL 27 launcher by [Puck Peak](https://github.com/MatusRiedl/nhl27-pc-faceoff), with online play on the CrossCrease server. See [NHL 27 (Faceoff by Puck Peak)](#nhl-27-faceoff-by-puck-peak).
-- NHL 15: early support. **Set up** installs the game from your own PS4 .pkg files (any package titled NHL 15, checked with `title_pattern`) into `Documents\CrossCrease\NHL 15\<title id>`. **Play** starts it offline in the CrossCrease runtime (the `shadPS4.exe` the NHL 17 runtime ships), with its saves and settings in its own launcher data folder. NHL 15 may not run properly yet and has no online play.
+- NHL 15: early support. **Set up** installs the game from your own PS4 .pkg files (any package titled NHL 15, checked with `title_pattern`) into `Documents\CrossCrease\NHL 15\<title id>`. **Play** starts it offline in the CrossCrease runtime (the `runtime\shadPS4.exe` the NHL 17 runtime package ships), with its saves and settings in its own launcher data folder. NHL 15 may not run properly yet and has no online play.
 - NHL 16, 18–26: planned (`"status": "planned"`), not shown in the library until they are supported.
 
 ### NHL 27 (Faceoff by Puck Peak)

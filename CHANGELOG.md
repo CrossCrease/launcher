@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.15.1 — NHL 15 Play fix (pre-release)
+
+- NHL 15: **Play** now finds the emulator inside the CrossCrease runtime (`runtime\shadPS4.exe`). In 0.15.0 it looked in the wrong folder and could not start the game.
+
 ## 0.15.0 — NHL 15 early support (pre-release)
 
 - **NHL 15 is back in the library, with early support:** its cover carries the CrossCrease logo, **Set up** installs NHL 15 from your own PS4 .pkg files, and **Play** starts it offline in the CrossCrease runtime. NHL 15 is new to CrossCrease and may not run properly yet. Profiles: `package_install.title_pattern` accepts packages by their title.

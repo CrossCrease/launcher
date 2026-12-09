@@ -6,7 +6,7 @@
   "package_feed": "https://github.com/CrossCrease/nhl17/releases/latest/download/crosscrease-nhl17-feed.json",
   "packages": ["runtime"],
   "runtime_name": "CrossCrease runtime",
-  "executable": "{package:runtime}\\shadPS4.exe",
+  "executable": "{package:runtime}\\runtime\\shadPS4.exe",
   "arguments_template": "-g \"{required_file}\"",
   "working_directory": "{data}",
   "required_file_relative": "eboot.bin",
