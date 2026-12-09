@@ -2,7 +2,7 @@
 
 # CrossCrease Launcher
 
-The CrossCrease launcher is a small Windows app that shows every CrossCrease game profile as a cover in one library. It downloads and updates the CrossCrease runtime each game needs, finds your own copy of the game, and starts it. Games that are ready appear in full colour. Games that still need a download, have not been found, or are planned for a future release stay visible in greyscale.
+The CrossCrease launcher is a small Windows app that shows every CrossCrease game profile as a cover in one library. It downloads and updates the CrossCrease runtime each game needs, finds your own copy of the game, and starts it. Games that are ready appear in full colour. Games that still need a download or have not been found stay visible in greyscale. Games planned for a future release are not shown until CrossCrease supports them.
 
 ## Installing
 
@@ -73,7 +73,6 @@ Cover states:
 | Ready to play | Colour, green dot | The game, its required files and its downloads are present. |
 | Update required | Colour, blue dot | A newer runtime is out. **Update and play** installs it and starts the game. |
 | Set up | Greyscale, blue dot | A supported game that still needs your game files and/or the CrossCrease runtime. |
-| Coming soon | Greyscale | The title is on the CrossCrease roadmap but not supported yet. |
 
 ## Downloads and updates
 
@@ -140,7 +139,7 @@ Delete the file to go back to the published feeds. For automated tests, the envi
 
 - NHL 17: supported. Downloads the CrossCrease NHL 17 runtime 0.4.6 or newer, which includes the online connection files and `tools\crosscrease-nhl17.exe`, the program **Play** and online ID renames run (no PowerShell needed, so it also works under Wine/Proton). **Play** connects to the CrossCrease server with the base game (1.00) by default, and with the game update (1.08) when **Start with the game update** is turned on; players only meet others with the same version.
 - NHL 27: supported through **Faceoff**, the NHL 27 launcher by [Puck Peak](https://github.com/MatusRiedl/nhl27-pc-faceoff), with online play on the CrossCrease server. See [NHL 27 (Faceoff by Puck Peak)](#nhl-27-faceoff-by-puck-peak).
-- NHL 15, 16, 18–26: planned (`"status": "planned"`), shown as "Coming soon".
+- NHL 15, 16, 18–26: planned (`"status": "planned"`), not shown in the library until they are supported.
 
 ### NHL 27 (Faceoff by Puck Peak)
 
@@ -215,7 +214,7 @@ Then run `.\publish_to_games.ps1`. It attaches the published launcher ZIP to the
 ```
 
 - `id` must stay stable. Saved locations, custom covers, downloads, saves and settings are keyed by it.
-- `status` is optional. Omit it or use `"supported"` for a launchable profile. `"planned"` adds a greyed-out "Coming soon" entry, and then only `id`, `name`, `system`, `description`, and `accent` are needed.
+- `status` is optional. Omit it or use `"supported"` for a launchable profile. `"planned"` keeps the profile (and its `id`, so saved locations and covers carry over) but leaves it out of the library until it becomes supported; then only `id`, `name`, `system`, `description`, and `accent` are needed.
 - `system` is shown above the title and sets the platform badge on the generated cover (`PS4`, `PS5`, `PC`, and so on).
 - `executable` / `executable_relative`, `required_file` / `required_file_relative` and `working_directory` / `working_directory_relative` describe how to validate and start the game. The `_relative` forms are relative to the game folder (the found or located root).
 - `search_roots` are tried automatically, then the user's saved **Locate game** choice. A saved choice that no longer matches the profile is ignored, so changing a profile's layout falls back to discovery.

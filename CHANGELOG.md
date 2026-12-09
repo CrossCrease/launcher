@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- The library shows only games you can play with CrossCrease (or set up for it). The greyed-out "Coming soon" covers for NHL 15, 16 and 18–26 are hidden until those games are supported; their profiles stay in place, so saved locations and covers carry over when they return.
+
 ## 0.14.0 — NHL 27 through Faceoff
 
 - **NHL 27 through Faceoff**, Puck Peak's NHL 27 launcher, whose Multiplayer tab plays online on the CrossCrease server. The NHL 27 cover finds an existing Faceoff, or **Set up** installs the latest official release unchanged from Puck Peak's GitHub releases (checked against its SHA-256) into a folder the player chooses. **Open Faceoff** starts Faceoff exactly as Puck Peak ships it; Faceoff then updates itself and keeps its own saves, settings and online ID. The selection bar shows the Faceoff version.

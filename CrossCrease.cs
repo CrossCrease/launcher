@@ -2058,6 +2058,9 @@ namespace CrossCrease
                 {
                     var profile = serializer.Deserialize<GameProfile>(File.ReadAllText(file));
                     if (!ProfileUsable(profile)) continue;
+                    // Planned ("Coming soon") titles stay in profiles\ but are left out of the
+                    // library until their profile becomes supported; their id and saved data carry over.
+                    if (IsPlanned(profile)) continue;
                     profile.SourceFile = file;
                     if (string.IsNullOrWhiteSpace(profile.id)) profile.id = Path.GetFileNameWithoutExtension(file);
                     profiles.Add(profile);
