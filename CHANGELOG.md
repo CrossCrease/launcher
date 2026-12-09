@@ -4,6 +4,11 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.16.0 — NHL 20 early support (pre-release)
+
+- **NHL 20 replaces NHL 15 as the next game in the library, with early support:** its cover carries the CrossCrease logo, **Set up** installs NHL 20 from your own PS4 .pkg files, and **Play** starts it offline in the CrossCrease runtime. NHL 20 is new to CrossCrease and may not run properly yet.
+- NHL 15 is hidden again ("planned"), like the other games that are not supported yet. Its saved location stays, so it carries over when it returns.
+
 ## 0.15.1 — NHL 15 Play fix (pre-release)
 
 - NHL 15: **Play** now finds the emulator inside the CrossCrease runtime (`runtime\shadPS4.exe`). In 0.15.0 it looked in the wrong folder and could not start the game.

@@ -2,27 +2,8 @@
   "id": "nhl15",
   "name": "NHL 15",
   "system": "PlayStation 4",
-  "description": "CrossCrease NHL 15, early support. Set up installs the game from your own .pkg files; the launcher downloads the CrossCrease runtime and Play starts the game in it, offline. NHL 15 is new to CrossCrease and may not run properly yet.",
-  "package_feed": "https://github.com/CrossCrease/nhl17/releases/latest/download/crosscrease-nhl17-feed.json",
-  "packages": ["runtime"],
-  "runtime_name": "CrossCrease runtime",
-  "executable": "{package:runtime}\\runtime\\shadPS4.exe",
-  "arguments_template": "-g \"{required_file}\"",
-  "working_directory": "{data}",
-  "required_file_relative": "eboot.bin",
-  "search_roots": [
-    "%USERPROFILE%\\Documents\\CrossCrease\\NHL 15"
-  ],
-  "package_install": {
-    "format": "ps4_pkg",
-    "title_pattern": "^NHL\\W*15\\b",
-    "folder": "%USERPROFILE%\\Documents\\CrossCrease\\NHL 15"
-  },
-  "crash_reports": {
-    "crash_file": "{data}\\user\\log\\crash.txt",
-    "log_files": ["{data}\\user\\log\\shad_log.txt"]
-  },
+  "status": "planned",
+  "description": "NHL 15 is planned for a future CrossCrease release.",
   "cover_download": { "source": "wikipedia", "file": "NHL 15 official cover.jpg" },
-  "cover_badge": "nhl15/crosscrease-wordmark.png",
   "accent": "#E5484D"
 }

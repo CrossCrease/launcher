@@ -2,8 +2,27 @@
   "id": "nhl20",
   "name": "NHL 20",
   "system": "PlayStation 4",
-  "status": "planned",
-  "description": "NHL 20 is planned for a future CrossCrease release.",
+  "description": "CrossCrease NHL 20, early support. Set up installs the game from your own .pkg files; the launcher downloads the CrossCrease runtime and Play starts the game in it, offline. NHL 20 is new to CrossCrease and may not run properly yet.",
+  "package_feed": "https://github.com/CrossCrease/nhl17/releases/latest/download/crosscrease-nhl17-feed.json",
+  "packages": ["runtime"],
+  "runtime_name": "CrossCrease runtime",
+  "executable": "{package:runtime}\\runtime\\shadPS4.exe",
+  "arguments_template": "-g \"{required_file}\"",
+  "working_directory": "{data}",
+  "required_file_relative": "eboot.bin",
+  "search_roots": [
+    "%USERPROFILE%\\Documents\\CrossCrease\\NHL 20"
+  ],
+  "package_install": {
+    "format": "ps4_pkg",
+    "title_pattern": "^NHL\\W*20\\b",
+    "folder": "%USERPROFILE%\\Documents\\CrossCrease\\NHL 20"
+  },
+  "crash_reports": {
+    "crash_file": "{data}\\user\\log\\crash.txt",
+    "log_files": ["{data}\\user\\log\\shad_log.txt"]
+  },
   "cover_download": { "source": "wikipedia", "file": "NHL20 Cover.jpg" },
+  "cover_badge": "nhl20/crosscrease-wordmark.png",
   "accent": "#0090FF"
 }
