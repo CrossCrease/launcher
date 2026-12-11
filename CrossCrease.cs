@@ -2034,6 +2034,7 @@ namespace CrossCrease
             topBar.Invalidate(true);
             hero.SetContent();
             library.Invalidate();
+            if (friends != null) friends.Invalidate();
             ApplyCaptionColor();
         }
 

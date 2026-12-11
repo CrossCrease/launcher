@@ -40,9 +40,9 @@ namespace CrossCrease
         const int EM_SETCUEBANNER = 0x1501, EM_SETMARGINS = 0xD3;
         const int PollSeconds = 15; // the ID service shows "in the launcher" for 45 s after each call
         static readonly Color Crease = Color.FromArgb(140, 192, 242); // CrossCreaseNet blue
-        static readonly Color Panel = Color.FromArgb(19, 21, 27);
-        static readonly Color Field = Color.FromArgb(30, 33, 41);
-        static readonly Color Line = Color.FromArgb(38, 42, 51);
+        // The panel has no colours of its own: its top band continues the selection bar (HeroPanel)
+        // and the list sits on the library's theme wash, so it reads as part of the window.
+        static readonly Color Hairline = Color.FromArgb(16, 255, 255, 255); // the bars' edge lines
 
         // Raised on the UI thread when the panel wants the CrossCreaseNet dialog (Join, Your ID) or its
         // collapse button was clicked.
@@ -84,12 +84,12 @@ namespace CrossCrease
         public FriendsPanel()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Panel;
+            BackColor = Ui.Background;
             ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 10f);
             Width = OpenWidth;
             search.BorderStyle = BorderStyle.None;
-            search.BackColor = Field;
+            search.BackColor = Ui.Background;
             search.ForeColor = Ui.Text;
             search.Font = new Font("Segoe UI", 10.5f);
             search.MaxLength = 32;
@@ -100,6 +100,8 @@ namespace CrossCrease
             };
             search.TextChanged += delegate { searchDelay.Stop(); searchDelay.Start(); };
             search.KeyDown += SearchKeyDown;
+            search.GotFocus += delegate { Invalidate(); };
+            search.LostFocus += delegate { Invalidate(); };
             Controls.Add(search);
             searchDelay.Tick += delegate { searchDelay.Stop(); RunSearch(); };
             poll.Tick += delegate { Reload(false); };
@@ -414,7 +416,24 @@ namespace CrossCrease
 
         // ----- rows -------------------------------------------------------------------------------
 
-        int Top0 { get { return Ui.S(150); } } // the list starts under the title and the search box
+        // The top band is as tall as the selection bar beside it; the list starts under the search box.
+        static int Band { get { return Ui.S(80); } }
+        int Pad { get { return Ui.S(24); } }
+        int Top0 { get { return Band + Ui.S(78); } }
+
+        // The library's wash (LibraryView.OnPaint), measured from the top of the list area: the panel
+        // paints the same gradient, so library and friends share one background.
+        Color WashAt(int y)
+        {
+            int height = Math.Max(1, Height - Band);
+            int wash = Math.Max(1, Math.Min(height, Math.Max(Ui.S(460), height * 3 / 4)));
+            float t = Math.Max(0f, Math.Min(1f, (y - Band) / (float)wash));
+            float factor = t < 0.4f ? t / 0.4f * 0.55f : 0.55f + (t - 0.4f) / 0.6f * 0.45f;
+            return Ui.Mix(Ui.LibraryTop, Ui.Background, factor);
+        }
+
+        // The search field: a Secondary-button surface on the wash, opaque for the text box in it.
+        Color FieldColor { get { var field = SearchField; return Ui.Mix(WashAt(field.Y + field.Height / 2), Color.White, search.Focused ? 0.11f : 0.075f); } }
 
         void Rebuild()
         {
@@ -470,10 +489,10 @@ namespace CrossCrease
                     row.Top = y;
                     if (row.Kind == RowKind.Text)
                     {
-                        var size = TextRenderer.MeasureText(g, row.Text, Font, new Size(Width - Ui.S(48), 0), TextFormatFlags.WordBreak);
+                        var size = TextRenderer.MeasureText(g, row.Text, Font, new Size(Width - Pad * 2, 0), TextFormatFlags.WordBreak);
                         row.Height = size.Height + Ui.S(12);
                     }
-                    else row.Height = row.Kind == RowKind.Header ? Ui.S(36) : row.Kind == RowKind.Person ? Ui.S(54) : Ui.S(52);
+                    else row.Height = row.Kind == RowKind.Header ? Ui.S(42) : row.Kind == RowKind.Person ? Ui.S(54) : Ui.S(52);
                     y += row.Height;
                 }
             contentHeight = y - Top0 + Ui.S(16);
@@ -481,7 +500,7 @@ namespace CrossCrease
             Invalidate();
         }
 
-        void AddHeader(string text, string count) { rows.Add(new Row { Kind = RowKind.Header, Text = text.ToUpperInvariant(), Count = count }); }
+        void AddHeader(string text, string count) { rows.Add(new Row { Kind = RowKind.Header, Text = text, Count = count }); }
         void AddText(string text) { rows.Add(new Row { Kind = RowKind.Text, Text = text }); }
         void AddPerson(FriendPerson p, string section) { rows.Add(new Row { Kind = RowKind.Person, Person = p, Section = section }); }
 
@@ -493,16 +512,16 @@ namespace CrossCrease
 
         // ----- layout and drawing -----------------------------------------------------------------
 
-        Rectangle SearchField { get { return new Rectangle(Ui.S(20), Ui.S(94), Width - Ui.S(40), Ui.S(38)); } }
-        Rectangle RefreshBox { get { return new Rectangle(Width - Ui.S(86), Ui.S(26), Ui.S(32), Ui.S(32)); } }
-        Rectangle CloseBox { get { return new Rectangle(Width - Ui.S(50), Ui.S(26), Ui.S(32), Ui.S(32)); } }
+        Rectangle SearchField { get { return new Rectangle(Pad, Band + Ui.S(20), Width - Pad * 2, Ui.S(40)); } }
+        Rectangle RefreshBox { get { return new Rectangle(Width - Pad - Ui.S(76), (Band - Ui.S(36)) / 2, Ui.S(36), Ui.S(36)); } }
+        Rectangle CloseBox { get { return new Rectangle(Width - Pad - Ui.S(36), (Band - Ui.S(36)) / 2, Ui.S(36), Ui.S(36)); } }
 
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
             var field = SearchField;
             int h = search.PreferredHeight;
-            search.SetBounds(field.X + Ui.S(36), field.Y + (field.Height - h) / 2, field.Width - Ui.S(44), h);
+            search.SetBounds(field.X + Ui.S(38), field.Y + (field.Height - h) / 2, field.Width - Ui.S(50), h);
         }
 
         protected override void OnResize(EventArgs e) { base.OnResize(e); if (rows.Count > 0) Rebuild(); }
@@ -511,31 +530,52 @@ namespace CrossCrease
         {
             var g = e.Graphics;
             Ui.HighQuality(g);
-            g.Clear(Panel);
-            using (var line = new Pen(Line)) g.DrawLine(line, 0, 0, 0, Height);
+            g.CompositingQuality = CompositingQuality.AssumeLinear;
 
-            // Title and summary.
-            using (var title = Ui.HeavyFont(18f))
-            using (var text = new SolidBrush(Ui.Text))
-                g.DrawString("Friends", title, text, Ui.S(18), Ui.S(20));
-            string summary = id == null ? "CrossCreaseNet"
-                : snap == null ? (loading ? "Loading..." : "")
-                : FriendsOnline + " of " + snap.Friends.Count + " online · " + snap.OnlineCount + " online now";
-            using (var small = new Font("Segoe UI", 9f))
-                TextRenderer.DrawText(g, summary, small, new Point(Ui.S(22), Ui.S(60)), Ui.Muted, TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
+            // The list area: the library's wash, continued.
+            using (var wash = new LinearGradientBrush(new Rectangle(0, Band - 1, Math.Max(1, Width), Math.Max(2, Height - Band + 2)), Ui.LibraryTop, Ui.Background, 90f))
+            {
+                int height = Math.Max(1, Height - Band);
+                float washShare = Math.Max(1, Math.Min(height, Math.Max(Ui.S(460), height * 3 / 4))) / (float)height;
+                var blend = new Blend(4);
+                blend.Factors = new[] { 0f, 0.55f, 1f, 1f };
+                blend.Positions = new[] { 0f, 0.4f * washShare, washShare, 1f };
+                wash.Blend = blend;
+                g.FillRectangle(wash, 0, Band, Width, Height - Band);
+            }
+            // A hairline between library and friends, as faint as the bars' own edges.
+            using (var line = new Pen(Hairline, Math.Max(1f, Ui.F(1)))) g.DrawLine(line, 0, Band, 0, Height);
+
+            // The top band: the selection bar's surface, edge lines and type.
+            using (var bar = new SolidBrush(Ui.BarColor)) g.FillRectangle(bar, 0, 0, Width, Band);
+            using (var line = new Pen(Hairline, Math.Max(1f, Ui.F(1))))
+            {
+                g.DrawLine(line, 0, 0, Width, 0);
+                g.DrawLine(line, 0, Band - 1, Width, Band - 1);
+            }
+            string summary = id == null ? "CROSSCREASENET"
+                : snap == null ? (loading ? "LOADING" : "CROSSCREASENET")
+                : (FriendsOnline + " OF " + snap.Friends.Count + " FRIENDS ONLINE");
+            using (var title = Ui.HeavyFont(17f))
+            using (var label = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
+            {
+                int titleHeight = TextRenderer.MeasureText(g, "Friends", title, Size.Empty, TextFormatFlags.NoPadding).Height;
+                int top = (Band - titleHeight - label.Height - Ui.S(2)) / 2;
+                TextRenderer.DrawText(g, "Friends", title, new Point(Pad - Ui.S(1), top), Ui.Text, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, summary, label, new Rectangle(Pad, top + titleHeight + Ui.S(2), RefreshBox.X - Pad - Ui.S(6), label.Height),
+                    Ui.Muted, TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+            }
             DrawRefresh(g, RefreshBox, refreshHover);
             DrawCollapse(g, CloseBox, closeHover);
 
             // Search field.
             var field = SearchField;
-            using (var path = Ui.Rounded(field, Ui.F(9)))
-            using (var fill = new SolidBrush(Field))
-            using (var border = new Pen(search.Focused ? Color.FromArgb(90, Crease) : Line, Ui.F(1)))
-            {
+            var fieldColor = FieldColor;
+            if (search.BackColor != fieldColor) search.BackColor = fieldColor;
+            using (var path = Ui.Rounded(field, Ui.F(8)))
+            using (var fill = new SolidBrush(fieldColor))
                 g.FillPath(fill, path);
-                g.DrawPath(border, path);
-            }
-            DrawPersonIcon(g, new Rectangle(field.X + Ui.S(12), field.Y + (field.Height - Ui.S(16)) / 2, Ui.S(16), Ui.S(16)), Ui.Muted);
+            DrawPersonIcon(g, new Rectangle(field.X + Ui.S(13), field.Y + (field.Height - Ui.S(16)) / 2, Ui.S(16), Ui.S(16)), Ui.Muted);
 
             // List.
             var clip = new Rectangle(0, Top0 - Ui.S(6), Width, Height - Top0 + Ui.S(6));
@@ -544,7 +584,7 @@ namespace CrossCrease
             {
                 int top = row.Top - scroll;
                 if (top + row.Height < clip.Top || top > Height) continue;
-                var r = new Rectangle(Ui.S(10), top, Width - Ui.S(20), row.Height);
+                var r = new Rectangle(Pad - Ui.S(10), top, Width - Pad * 2 + Ui.S(20), row.Height);
                 switch (row.Kind)
                 {
                     case RowKind.Header: DrawHeader(g, row, r); break;
@@ -566,26 +606,30 @@ namespace CrossCrease
             }
         }
 
+        // "Friends online  3": the library heading's pattern (bold title, muted count), at list size.
         void DrawHeader(Graphics g, Row row, Rectangle r)
         {
-            using (var font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
+            const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping;
+            using (var font = new Font("Segoe UI", 11f, FontStyle.Bold))
+            using (var count = new Font("Segoe UI", 9.5f))
             {
-                int y = r.Bottom - Ui.S(10) - font.Height;
-                TextRenderer.DrawText(g, row.Text, font, new Point(r.X + Ui.S(10), y), Ui.Dim, TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
-                var size = TextRenderer.MeasureText(g, row.Count, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
-                TextRenderer.DrawText(g, row.Count, font, new Point(r.Right - Ui.S(10) - size.Width, y), Ui.Dim, TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
+                int y = r.Bottom - Ui.S(8) - font.Height;
+                int x = r.X + Ui.S(10);
+                TextRenderer.DrawText(g, row.Text, font, new Point(x, y), Ui.Text, flags);
+                int w = TextRenderer.MeasureText(g, row.Text, font, Size.Empty, flags).Width;
+                TextRenderer.DrawText(g, row.Count, count, new Point(x + w + Ui.S(6), y + font.Height - count.Height - Ui.S(1)), Ui.Muted, flags);
             }
         }
 
         void DrawText(Graphics g, Row row, Rectangle r)
         {
             var color = row.Text == notice && noticeIsError ? Ui.Amber : Ui.Muted;
-            TextRenderer.DrawText(g, row.Text, Font, new Rectangle(r.X + Ui.S(14), r.Y + Ui.S(6), r.Width - Ui.S(28), r.Height), color, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
+            TextRenderer.DrawText(g, row.Text, Font, new Rectangle(r.X + Ui.S(10), r.Y + Ui.S(6), r.Width - Ui.S(20), r.Height), color, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
         }
 
         void DrawButtonRow(Graphics g, Row row, Rectangle r)
         {
-            var b = new Rectangle(r.X + Ui.S(10), r.Y + Ui.S(8), r.Width - Ui.S(20), r.Height - Ui.S(16));
+            var b = new Rectangle(r.X + Ui.S(10), r.Y + Ui.S(6), r.Width - Ui.S(20), Ui.S(40));
             bool hot = hoverRow == row;
             bool join = id == null;
             Color fill = join ? (hot ? Ui.Mix(Crease, Color.White, 0.16f) : Crease) : Color.FromArgb(hot ? 60 : 38, 255, 255, 255);
@@ -593,7 +637,7 @@ namespace CrossCrease
             using (var brush = new SolidBrush(fill))
                 g.FillPath(brush, path);
             using (var font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
-                TextRenderer.DrawText(g, row.Text, font, b, join ? Color.FromArgb(12, 14, 18) : Ui.Text,
+                TextRenderer.DrawText(g, row.Text, font, b, join ? (Ui.Luma(Crease) > 0.55f ? Color.FromArgb(12, 14, 18) : Color.White) : Ui.Text,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
         }
 
@@ -602,10 +646,10 @@ namespace CrossCrease
             var p = row.Person;
             if (hoverRow == row)
                 using (var path = Ui.Rounded(r, Ui.F(8)))
-                using (var brush = new SolidBrush(Color.FromArgb(16, 255, 255, 255)))
+                using (var brush = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
                     g.FillPath(brush, path);
             int size = Ui.S(36);
-            var avatar = new Rectangle(r.X + Ui.S(8), r.Y + (r.Height - size) / 2, size, size);
+            var avatar = new Rectangle(r.X + Ui.S(10), r.Y + (r.Height - size) / 2, size, size);
             DrawAvatar(g, p, avatar);
 
             // Buttons on the right decide how much room the name gets.
@@ -677,11 +721,11 @@ namespace CrossCrease
             }
         }
 
-        static void DrawAvatar(Graphics g, FriendPerson p, Rectangle a)
+        void DrawAvatar(Graphics g, FriendPerson p, Rectangle a)
         {
             int hash = 0;
             foreach (char c in p.Id) hash = hash * 31 + c;
-            var color = Ui.FromHsl(Math.Abs(hash % 360), 0.45f, 0.42f);
+            var color = Ui.Mix(Ui.FromHsl(Math.Abs(hash % 360), 0.38f, 0.40f), Ui.Theme, 0.15f);
             using (var brush = new SolidBrush(color)) g.FillEllipse(brush, a);
             string letter = p.Name.Length > 0 ? p.Name.Substring(0, 1).ToUpperInvariant() : "?";
             using (var font = new Font("Segoe UI Semibold", 11f, FontStyle.Bold))
@@ -689,7 +733,9 @@ namespace CrossCrease
             // Presence dot.
             int d = Ui.S(12);
             var dot = new Rectangle(a.Right - d + Ui.S(1), a.Bottom - d + Ui.S(1), d, d);
-            using (var ring = new SolidBrush(Panel)) g.FillEllipse(ring, Rectangle.Inflate(dot, Ui.S(2), Ui.S(2)));
+            var under = WashAt(dot.Y + dot.Height / 2);
+            if (hoverRow != null && hoverRow.Person == p) under = Ui.Mix(under, Color.White, 20 / 255f);
+            using (var ring = new SolidBrush(under)) g.FillEllipse(ring, Rectangle.Inflate(dot, Ui.S(2), Ui.S(2)));
             using (var brush = new SolidBrush(StatusColor(p))) g.FillEllipse(brush, dot);
         }
 
@@ -705,9 +751,9 @@ namespace CrossCrease
 
         static void DrawRefresh(Graphics g, Rectangle r, bool hot)
         {
-            if (hot) using (var path = Ui.Rounded(r, Ui.F(8))) using (var brush = new SolidBrush(Color.FromArgb(34, 255, 255, 255))) g.FillPath(brush, path);
+            using (var path = Ui.Rounded(r, Ui.F(8))) using (var brush = new SolidBrush(Color.FromArgb(hot ? 60 : 38, 255, 255, 255))) g.FillPath(brush, path);
             float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, rad = Ui.F(7);
-            using (var pen = new Pen(hot ? Ui.Text : Ui.Muted, Ui.F(1.6f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var pen = new Pen(Ui.Text, Ui.F(1.6f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
                 g.DrawArc(pen, cx - rad, cy - rad, rad * 2, rad * 2, -60, 300);
                 // Arrow head at the arc's start (top right).
@@ -720,9 +766,9 @@ namespace CrossCrease
 
         static void DrawCollapse(Graphics g, Rectangle r, bool hot)
         {
-            if (hot) using (var path = Ui.Rounded(r, Ui.F(8))) using (var brush = new SolidBrush(Color.FromArgb(34, 255, 255, 255))) g.FillPath(brush, path);
+            using (var path = Ui.Rounded(r, Ui.F(8))) using (var brush = new SolidBrush(Color.FromArgb(hot ? 60 : 38, 255, 255, 255))) g.FillPath(brush, path);
             var box = new RectangleF(r.X + Ui.F(8), r.Y + Ui.F(9), r.Width - Ui.F(16), r.Height - Ui.F(18));
-            using (var pen = new Pen(hot ? Ui.Text : Ui.Muted, Ui.F(1.5f)))
+            using (var pen = new Pen(Ui.Text, Ui.F(1.5f)))
             using (var path = Ui.Rounded(box, Ui.F(2.5f)))
             {
                 g.DrawPath(pen, path);
@@ -740,7 +786,7 @@ namespace CrossCrease
             foreach (var row in rows)
             {
                 int top = row.Top - scroll;
-                var r = new Rectangle(Ui.S(10), top, Width - Ui.S(20), row.Height);
+                var r = new Rectangle(Pad - Ui.S(10), top, Width - Pad * 2 + Ui.S(20), row.Height);
                 if (!r.Contains(point)) continue;
                 if (row.Kind == RowKind.Button) { hit = HitKind.Action; return row; }
                 if (row.Kind != RowKind.Person) return null;
@@ -864,13 +910,8 @@ namespace CrossCrease
 
         void SetFriendsOpen(bool open)
         {
-            if (open && !friends.Visible && WindowState == FormWindowState.Normal)
-            {
-                // Make room instead of squeezing the library, as far as the screen allows.
-                var area = Screen.FromControl(this).WorkingArea;
-                int grow = Math.Min(friends.OpenWidth, Math.Max(0, area.Right - Right));
-                if (grow > 0) Width += grow;
-            }
+            // The window keeps its size and place: the list takes its room from the library and gives
+            // it back when closed (growing the window on every open walked it off to the right).
             friends.Visible = open;
             SaveFriendsOpen(open);
             UpdateFriendsButton();
