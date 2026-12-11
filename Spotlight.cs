@@ -61,7 +61,9 @@ namespace CrossCrease
         readonly List<Rectangle> liveRects = new List<Rectangle>();
         readonly List<Rectangle> modeRects = new List<Rectangle>();
         bool showWeek;
-        int hoverMode = -1, hoverLive = -1;
+        int hoverMode = -1, hoverLive = -1, hoverClip = -1;
+        // Text drawn shorter than it is (ending in "..."): where, and the whole text, shown on hover.
+        readonly List<KeyValuePair<Rectangle, string>> clipped = new List<KeyValuePair<Rectangle, string>>();
 
         public HeroPanel()
         {
@@ -203,8 +205,16 @@ namespace CrossCrease
                 DisposeCache();
                 Invalidate();
                 tips.Hide(this);
+                hoverClip = -1;
                 if (mode >= 0 && mode < Info.Modes.Count && !string.IsNullOrWhiteSpace(Info.Modes[mode].Note))
                     tips.Show(Info.Modes[mode].Note, this, modeRects[mode].Left, modeRects[mode].Bottom + Ui.S(2));
+            }
+            int clip = mode >= 0 ? -1 : clipped.FindIndex(delegate(KeyValuePair<Rectangle, string> c) { return c.Key.Contains(e.Location); });
+            if (clip != hoverClip)
+            {
+                hoverClip = clip;
+                tips.Hide(this);
+                if (clip >= 0) tips.Show(Wrap(clipped[clip].Value, 72), this, clipped[clip].Key.Left, clipped[clip].Key.Bottom + Ui.S(4));
             }
         }
 
@@ -212,6 +222,7 @@ namespace CrossCrease
         {
             base.OnMouseLeave(e);
             tips.Hide(this);
+            hoverClip = -1;
             if (hoverMode >= 0 || hoverLive >= 0) { hoverMode = hoverLive = -1; DisposeCache(); Invalidate(); }
         }
 
@@ -237,6 +248,7 @@ namespace CrossCrease
         {
             int w = Width, h = Height;
             var bitmap = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            clipped.Clear();
             using (var g = Graphics.FromImage(bitmap))
             {
                 Ui.HighQuality(g);
@@ -382,6 +394,7 @@ namespace CrossCrease
                 using (var single = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter })
                 using (var brush = new SolidBrush(Ui.Text))
                     g.DrawString(Item.Profile.name, titleFont, brush, new RectangleF(x - Ui.F(3), y, right - x, titleSize.Height), single);
+                NoteClip(g, Item.Profile.name, titleFont, new RectangleF(x - Ui.F(3), y, right - x, titleSize.Height), false);
                 if (CreditsLogo != null && CreditsLogo.Height > 0)
                 {
                     float lh = Ui.F(30), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
@@ -407,7 +420,11 @@ namespace CrossCrease
                 if (!string.IsNullOrWhiteSpace(Detail) && right - sx > Ui.F(80))
                     using (var format = new StringFormat(StringFormatFlags.NoWrap) { Trimming = Item.State == GameState.Ready && Item.Updates.Count == 0 ? StringTrimming.EllipsisPath : StringTrimming.EllipsisCharacter })
                     using (var brush = new SolidBrush(Ui.Dim))
-                        g.DrawString(Detail, detailFont, brush, new RectangleF((int)(sx + Ui.F(12)), (int)(y + Ui.F(2)), right - sx - Ui.F(12), Ui.F(20)), format);
+                    {
+                        var area = new RectangleF((int)(sx + Ui.F(12)), (int)(y + Ui.F(2)), right - sx - Ui.F(12), Ui.F(20));
+                        g.DrawString(Detail, detailFont, brush, area, format);
+                        NoteClip(g, Detail, detailFont, area, false);
+                    }
 
                 // About, under the buttons: up to two lines (three when there is no numbers strip).
                 string about = Info != null && !string.IsNullOrWhiteSpace(Info.About) ? Info.About : Item.Profile.description;
@@ -419,7 +436,11 @@ namespace CrossCrease
                     int width = Math.Min(right - x, Ui.S(640));
                     using (var format = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit })
                     using (var brush = new SolidBrush(Color.FromArgb(204, 214, 227)))
-                        g.DrawString(about, aboutFont, brush, new RectangleF(x, top, width, lineHeight * lines + 1), format);
+                    {
+                        var area = new RectangleF(x, top, width, lineHeight * lines + 1);
+                        g.DrawString(about, aboutFont, brush, area, format);
+                        NoteClip(g, about, aboutFont, area, true);
+                    }
                 }
             }
         }
@@ -440,6 +461,7 @@ namespace CrossCrease
                         g.FillEllipse(red, r.X + Ui.F(14), r.Y + Ui.F(15), dot, dot);
                     Draw(g, "LIVE", labelFont, Color.FromArgb(255, 150, 150), r.X + Ui.S(28), r.Y + Ui.S(10));
                     Clip(g, Info.Live[i].Score, liveFont, Ui.Text, new Rectangle(r.X + Ui.S(14), r.Y + Ui.S(24), r.Width - Ui.S(24), Ui.S(20)));
+                    NoteClip(g, Info.Live[i].Score + (string.IsNullOrEmpty(Info.Live[i].Detail) ? "" : "\n" + Info.Live[i].Detail), liveFont, new RectangleF(r.X + Ui.S(14), r.Y + Ui.S(24), r.Width - Ui.S(24), Ui.S(20)), false, Info.Live[i].Score, r);
                     Clip(g, Info.Live[i].Detail, smallFont, Ui.Muted, new Rectangle(r.X + Ui.S(70), r.Y + Ui.S(9), r.Width - Ui.S(82), Ui.S(16)), true);
                 }
                 var tiles = new List<KeyValuePair<string, int>> {
@@ -595,6 +617,35 @@ namespace CrossCrease
             if (string.IsNullOrEmpty(text)) return x;
             using (var brush = new SolidBrush(color)) g.DrawString(text, font, brush, (int)Math.Round(x), (int)Math.Round(y));
             return x + g.MeasureString(text, font).Width;
+        }
+
+        // Remembers text that did not fit its area, so hovering it shows all of it. measure: the part
+        // drawn in the area (when the tip says more); hover: the area that shows the tip.
+        void NoteClip(Graphics g, string text, Font font, RectangleF area, bool wrap, string measure = null, Rectangle? hover = null)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            string drawn = measure ?? text;
+            bool cut = wrap
+                ? g.MeasureString(drawn, font, (int)area.Width).Height > area.Height + 1
+                : g.MeasureString(drawn, font).Width > area.Width + 1;
+            if (cut) clipped.Add(new KeyValuePair<Rectangle, string>(hover ?? Rectangle.Round(area), text));
+        }
+
+        // Breaks a long text into lines of about the given length for a tooltip.
+        static string Wrap(string text, int width)
+        {
+            var lines = new List<string>();
+            foreach (var paragraph in text.Split('\n'))
+            {
+                string line = "";
+                foreach (var word in paragraph.Split(' '))
+                {
+                    if (line.Length > 0 && line.Length + 1 + word.Length > width) { lines.Add(line); line = word; }
+                    else line = line.Length == 0 ? word : line + " " + word;
+                }
+                lines.Add(line);
+            }
+            return string.Join("\n", lines.ToArray());
         }
 
         static void Clip(Graphics g, string text, Font font, Color color, Rectangle area, bool alignRight = false, bool center = false)

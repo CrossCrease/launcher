@@ -9,7 +9,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   website's description, and for games with a CrossCrease server a strip of live numbers (a running game you
   can click to watch, players online, games on, games played) plus **Online now** and **Leaderboards**
   buttons. A side card lists what works in the game (from crosscrease.com's games list, a note on hover)
-  and players online over the last seven days.
+  and players online over the last seven days. Text the spotlight has to cut short (the description, the
+  folder, a live game's teams) shows in full when you point at it.
 - **Library shelves:** covers sit on two shelves, Ready to play and Set up to play, with a filter (All, Ready
   to play, Needs setup, each with its count). Under them, totals for your library and the CrossCrease servers.
 - **Friends online count:** when friends are online, the friends button shows a green dot and how many.
