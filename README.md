@@ -101,7 +101,7 @@ launcher". Friend requests show at the top with accept and decline; **Online now
 CrossCrease game or in the launcher, and **All players** every other registered player, 50 at a time. **+** sends a
 friend request; **Add a friend by name** finds players by their CrossCrease name or a game name (Enter adds an exact
 match). Click or right-click a player to open their stats in a game they play (**View NHL 27 stats**), remove a friend, cancel a
-request or block. The people icon at the top right shows or hides the list (`"friends_open"` in `%LOCALAPPDATA%\CrossCrease\launcher.json`) and counts open requests. While the
+request or block. The people icon at the top right shows or hides the list (open at every start), counts open requests and shows how many friends are online. While the
 launcher is open, friends see you as "In the launcher" (it tells the ID service every 15 seconds, and when it closes);
 a running game's status wins. Resting the pointer on a player shows their profile card next to the list: the full
 line of what they are doing, the name they use in each game with a short stat line from crosscrease.com (Versus rank,

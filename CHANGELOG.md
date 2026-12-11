@@ -4,21 +4,16 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- **Library spotlight:** the selected game now fills the top of the library: a large cover on a blurred backdrop
-  of it, system and season, the website's word for how far it is ("Playable"), its state and actions, the
-  website's description, and for games with a CrossCrease server a strip of live numbers (a running game you
-  can click to watch, players online, games on, games played) plus **Online now** and **Leaderboards**
-  buttons. A side card lists what works in the game (from crosscrease.com's games list, a note on hover)
-  and players online over the last seven days. Text the spotlight has to cut short (the description, the
-  folder, a live game's teams) shows in full when you point at it.
-  When the window is narrow or the friends list is open, What works moves under the spotlight as a row of
-  chips (mode and status) instead of disappearing.
-- **Latest results in the library:** under the selected game, its latest finished online games: score, teams
-  (the winner brighter), mode, overtime or shootout, and when. Pointing at one shows who played; a click opens
-  the Online page.
+- **Library spotlight:** the selected game now fills the top of the library on the same tinted background:
+  a large cover, system and season, the website's word for how far it is ("Playable"), its state and version,
+  Play and Game settings, and the website's description. Games with a CrossCrease server also show the games
+  running now (click to watch) and how many players are online, and under it the latest results with the
+  players' names (the teams they played as on hover; a click opens the Online page). Text cut short shows in
+  full on hover.
 - **Library shelves:** covers sit on two shelves, Ready to play and Set up to play, with a filter (All, Ready
-  to play, Needs setup, each with its count). Under them, totals for your library and the CrossCrease servers.
+  to play, Needs setup, each with its count).
 - **Friends online count:** when friends are online, the friends button shows a green dot and how many.
+- **Friends list open at every start:** closing it lasts until the launcher closes.
 - **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
   Downloads, Cover & shortcut, Help). Each menu entry shows where things stand ("900p · 60 fps", "Up to date") with an
   amber dot when something needs you, and the window opens on that page (game not found, download needed) or else on

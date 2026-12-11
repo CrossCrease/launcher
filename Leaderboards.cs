@@ -36,8 +36,6 @@ namespace CrossCrease
 
         public bool Active { set { view.Active = value; if (value) band.Invalidate(); } }
 
-        public void ShowGame(string game) { if (string.IsNullOrEmpty(game)) return; view.Game = game; band.Chosen = game; view.ScrollToTop(); band.Invalidate(); }
-
         protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(Ui.Background); }
     }
 

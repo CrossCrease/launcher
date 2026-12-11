@@ -922,37 +922,10 @@ namespace CrossCrease
     {
         FriendsPanel friends;
 
-        // %LOCALAPPDATA%\CrossCrease\launcher.json "friends_open": whether the friends list shows (default yes).
-        bool FriendsOpenSetting()
-        {
-            try
-            {
-                string file = Path.Combine(dataDirectory, "launcher.json");
-                if (!File.Exists(file)) return true;
-                var settings = serializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
-                object value;
-                return settings == null || !settings.TryGetValue("friends_open", out value) || !(value is bool) || (bool)value;
-            }
-            catch { return true; }
-        }
-
-        void SaveFriendsOpen(bool open)
-        {
-            try
-            {
-                string file = Path.Combine(dataDirectory, "launcher.json");
-                var settings = File.Exists(file) ? serializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(file)) : null;
-                settings = settings ?? new Dictionary<string, object>();
-                settings["friends_open"] = open;
-                Directory.CreateDirectory(dataDirectory);
-                File.WriteAllText(file, serializer.Serialize(settings) + "\n");
-            }
-            catch { }
-        }
-
         void BuildFriends()
         {
-            friends = new FriendsPanel { Dock = DockStyle.Right, TabIndex = 3, Visible = FriendsOpenSetting() };
+            // The friends list is open at every start; closing it lasts until the launcher closes.
+            friends = new FriendsPanel { Dock = DockStyle.Right, TabIndex = 3, Visible = true };
             friends.JoinRequested += delegate { ShowCrossCreaseNet(); };
             friends.CloseRequested += delegate { SetFriendsOpen(false); };
             friends.SignedOut += delegate { RefreshCrossCreaseNetButton(); };
@@ -971,7 +944,6 @@ namespace CrossCrease
             // The window keeps its size and place: the list takes its room from the library and gives
             // it back when closed (growing the window on every open walked it off to the right).
             friends.Visible = open;
-            SaveFriendsOpen(open);
             UpdateFriendsButton();
             if (open) friends.Wake();
         }

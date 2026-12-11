@@ -1195,7 +1195,7 @@ namespace CrossCrease
         int GapY { get { return Ui.S(22); } }
         int PadX { get { return Ui.S(32); } }
         int HeaderHeight { get { return Ui.S(60); } }
-        int ShelfHeadHeight { get { return Ui.S(52); } }
+        int ShelfHeadHeight { get { return Ui.S(36); } }
         int GlowMargin { get { return Ui.S(36); } }
         int Columns { get { return Math.Max(1, (Width - PadX * 2 + GapX) / (CardWidth + GapX)); } }
         int ContentHeight { get { return contentHeight; } }
@@ -1206,14 +1206,7 @@ namespace CrossCrease
 
         // ----- Shelves: games ready to play, then games to set up; a filter shows one group -------
 
-        // The whole CrossCrease family at a glance, under the covers: value and label pairs.
-        List<KeyValuePair<string, string>> family = new List<KeyValuePair<string, string>>();
-        public List<KeyValuePair<string, string>> Family
-        {
-            get { return family; }
-            set { family = value ?? new List<KeyValuePair<string, string>>(); Layout(Width, true); Invalidate(); }
-        }
-        sealed class Shelf { public string Title, Text; public int Count, Y; }
+        sealed class Shelf { public string Title; public int Count, Y; }
         static readonly string[] FilterKeys = { "all", "ready", "setup" };
         string filter = "all";
         Point[] slots = new Point[0];      // each cover's place, in content coordinates
@@ -1221,7 +1214,7 @@ namespace CrossCrease
         readonly List<int> order = new List<int>(); // covers in the order they are shown
         readonly List<Shelf> shelves = new List<Shelf>();
         Rectangle[] chipRects = new Rectangle[0];   // content coordinates
-        int contentHeight, familyY, chipHover = -1;
+        int contentHeight, chipHover = -1;
 
         static bool IsReady(LibraryItem item) { return item.State == GameState.Ready; }
 
@@ -1248,8 +1241,8 @@ namespace CrossCrease
             var groups = new List<KeyValuePair<Shelf, List<int>>>();
             if (filter == "all" && ready.Count > 0 && setup.Count > 0)
             {
-                groups.Add(new KeyValuePair<Shelf, List<int>>(new Shelf { Title = "Ready to play", Text = "Set up on this PC. Play starts the game through CrossCrease.", Count = ready.Count }, ready));
-                groups.Add(new KeyValuePair<Shelf, List<int>>(new Shelf { Title = "Set up to play", Text = "Supported by CrossCrease. Set up finds your copy of the game or installs it from your own files.", Count = setup.Count }, setup));
+                groups.Add(new KeyValuePair<Shelf, List<int>>(new Shelf { Title = "Ready to play", Count = ready.Count }, ready));
+                groups.Add(new KeyValuePair<Shelf, List<int>>(new Shelf { Title = "Set up to play", Count = setup.Count }, setup));
             }
             else
             {
@@ -1271,16 +1264,10 @@ namespace CrossCrease
                 int rows = (group.Value.Count + columns - 1) / columns;
                 y += rows * (CardHeight + GapY) + (group.Key != null ? Ui.S(10) : 0);
             }
-            int familyTop = y + Ui.S(6);
-            if (family.Count > 0)
-            {
-                int cells = Math.Max(1, Math.Min(family.Count, (width - PadX * 2) / Ui.S(170)));
-                y = familyTop + ((family.Count + cells - 1) / cells) * Ui.S(66) + Ui.S(20);
-            }
             int height = y + Ui.S(8);
             if (apply)
             {
-                slots = newSlots; shown = newShown; familyY = familyTop; contentHeight = height;
+                slots = newSlots; shown = newShown; contentHeight = height;
                 order.Clear(); order.AddRange(newOrder);
                 shelves.Clear(); shelves.AddRange(newShelves);
             }
@@ -1655,7 +1642,6 @@ namespace CrossCrease
             }
             DrawHeader(g);
             DrawShelves(g);
-            DrawFamily(g);
 
             var lifted = new List<int>();
             foreach (int i in order)
@@ -1727,9 +1713,7 @@ namespace CrossCrease
             if (shelves.Count == 0) return;
             using (var titleFont = new Font("Segoe UI Semibold", 11.5f, FontStyle.Bold))
             using (var countFont = new Font("Segoe UI", 10f))
-            using (var textFont = new Font("Segoe UI", 9f))
             using (var text = new SolidBrush(Ui.Text))
-            using (var muted = new SolidBrush(Ui.Muted))
             using (var dim = new SolidBrush(Ui.Dim))
             {
                 foreach (var shelf in shelves)
@@ -1739,32 +1723,6 @@ namespace CrossCrease
                     g.DrawString(shelf.Title, titleFont, text, PadX - Ui.S(2), y);
                     var size = g.MeasureString(shelf.Title, titleFont);
                     g.DrawString(shelf.Count.ToString(), countFont, dim, PadX + (int)size.Width, y + Ui.S(2));
-                    g.DrawString(shelf.Text, textFont, muted, PadX - Ui.S(1), y + Ui.S(24));
-                }
-            }
-        }
-
-        void DrawFamily(Graphics g)
-        {
-            if (family.Count == 0) return;
-            int top = familyY - scroll;
-            if (top > Height) return;
-            int width = Width - PadX * 2;
-            int cells = Math.Max(1, Math.Min(family.Count, width / Ui.S(170)));
-            int cellWidth = width / cells;
-            using (var line = new Pen(Color.FromArgb(18, 255, 255, 255), Math.Max(1f, Ui.Scale)))
-                g.DrawLine(line, PadX, top, Width - PadX, top);
-            using (var valueFont = new Font("Segoe UI", 16f, FontStyle.Bold))
-            using (var labelFont = new Font("Segoe UI", 9f))
-            using (var text = new SolidBrush(Ui.Text))
-            using (var muted = new SolidBrush(Ui.Muted))
-            using (var format = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter })
-            {
-                for (int i = 0; i < family.Count; i++)
-                {
-                    int x = PadX + (i % cells) * cellWidth, y = top + Ui.S(16) + (i / cells) * Ui.S(66);
-                    g.DrawString(family[i].Key, valueFont, text, x - Ui.S(2), y);
-                    g.DrawString(family[i].Value, labelFont, muted, new RectangleF(x, y + Ui.S(30), cellWidth - Ui.S(12), Ui.S(18)), format);
                 }
             }
         }
@@ -2310,15 +2268,8 @@ namespace CrossCrease
             hero.SettingsButton.Click += delegate { ShowGameSettings(library.SelectedItem); };
             library.ItemSettingsRequested += delegate(object sender, ItemEventArgs e) { ShowGameSettings(e.Item); };
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
-            hero.OnlineButton.Click += delegate { OpenOnline(); };
             hero.LiveClicked += delegate { OpenOnline(); };
             hero.ResultsClicked += delegate { OpenOnline(); };
-            hero.BoardsButton.Click += delegate
-            {
-                var item = library.SelectedItem;
-                ShowPage(LauncherPage.Leaderboards);
-                if (item != null) leaderboardsPage.ShowGame(item.Profile.id);
-            };
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
@@ -2384,7 +2335,6 @@ namespace CrossCrease
             if (index < 0) index = items.FindIndex(delegate(LibraryItem item) { return item.State == GameState.Ready; });
             if (index < 0) index = 0;
             library.SetItems(items, index);
-            library.Family = FamilyNumbers();
             foreach (var item in items) Games.Set(item.Profile.id, item.Profile.name, item.Accent); // names and colours on Online and Stats
             RefreshShortcutIcons();
         }
@@ -2478,9 +2428,8 @@ namespace CrossCrease
                     primary.ShowPlayIcon = true;
                     primary.Accent = item.Accent;
                     primary.Enabled = true;
-                    hero.Detail = string.IsNullOrWhiteSpace(item.Root) ? item.Executable : item.Root;
-                    string version = GameVersionText(item);
-                    if (version != null) hero.Detail = version + " · " + hero.Detail;
+                    // Just the version: the folder is under Game settings, Game files.
+                    hero.Detail = GameVersionText(item) ?? "";
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))
