@@ -108,9 +108,9 @@ line of what they are doing, the name they use in each game with a short stat li
 rating and record, or online games), and whether you are friends. The list updates itself: every 5 seconds while it is on screen in the active window, otherwise every 15.
 Chat and Online Versus challenges stay in the games' F3 panel.
 
-### Online and Stats
+### Online and Players
 
-The tabs next to the CrossCrease logo switch between **Library**, **Online**, **Stats** and **Leaderboards**. Both pages read the same
+The tabs in the middle of the top bar switch between **Library**, **Online**, **Players** and **Leaderboards**. Both pages read the same
 public answers as crosscrease.com (`https://crosscrease.com/dashboard/api/public/`), so they always show what the
 website shows; for tests, `CROSSCREASE_WEB_API` (only `http://127.0.0.1`, `localhost` or `[::1]`) points them at a local
 copy of the website.
@@ -121,13 +121,14 @@ copy of the website.
   (shots, hits, blocked shots, faceoffs, passing, penalty minutes, power plays). **Watch live rink** (with the red
   live dot) opens it, **Hide rink** closes it; up to four at a time. The page updates every 10 seconds, an open rink
   twice a second, and nothing is fetched while the page is hidden.
-- **Stats**: opens on your own profile (the name your CrossCreaseNet ID, or the game's online ID, uses there), with
+- **Players**: opens on your own profile (the name your CrossCreaseNet ID, or the game's online ID, uses there), with
   you first in the list and then every other player of the game (online first, with search). The chosen player's stats: the Online Versus line
-  where the server rates games (rank and rating, competitive and overall record, goals, shutouts, streak, and shots,
+  where the server rates games (rank, all games and goals first; **More stats** opens the competitive record, shutouts, streak, and shots,
   hits, penalty minutes, power play, faceoffs and passing once games send team stats), otherwise the record of every
   online game; the club hockey and Online Team Play leaderboards (points, goals, assists, shots, hits, faceoffs,
-  penalty minutes, takeaways, saves, ice time, rank tiers); and the latest games: ten at first, **Show all N games**
-  for every one, and **All stats** on a game opens its saved team stats (shots, hits, blocked shots, passing,
+  penalty minutes, takeaways, saves, ice time, rank tiers; one row first, the rest under **More stats**); and the latest
+  games by opponent (the teams under it): five at first, **Show all N games** for every one, and a click on a game with
+  an arrow opens its saved team stats (shots, hits, blocked shots, passing,
   faceoffs, time on attack, penalty minutes, power plays) and its goals. **My stats** opens your own name in
   each game (the names your CrossCreaseNet ID uses there); clicking a player anywhere in the launcher opens theirs.
   **crosscrease.com ↗** opens the same player on the website.

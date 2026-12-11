@@ -16,7 +16,7 @@ namespace CrossCrease
     // CrossCreaseNet links) and on any player clicked elsewhere in the launcher.
     sealed class StatsPage : Control
     {
-        readonly PageBand band = new PageBand { Dock = DockStyle.Top, Title = "Stats", Label = "Synced with crosscrease.com" };
+        readonly PageBand band = new PageBand { Dock = DockStyle.Top, Title = "Players", Label = "Synced with crosscrease.com" };
         readonly PlayerList list = new PlayerList { Dock = DockStyle.Left };
         readonly ProfileView profile = new ProfileView { Dock = DockStyle.Fill };
         readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = 30000 };
@@ -288,7 +288,7 @@ namespace CrossCrease
                     var versus = Web.Obj(p, "versus");
                     var tier = Web.Obj(versus, "tier");
                     string line = online ? "Online" : "Last on " + Web.Ago(Web.Time(p, "lastSeen"));
-                    line += " · " + games + (games == 1 ? " game" : " games");
+                    if (games > 0) line += " · " + games + (games == 1 ? " game" : " games");
                     if (tier != null && Web.Str(tier, "id") != "unranked" && Web.Str(tier, "name").Length > 0) line += " · " + Web.Str(tier, "name");
                     Text(g, line, small, new Rectangle(tx, top + name.Height, r.Right - tx - Ui.S(8), small.Height), online ? Ui.Mix(Ui.Green, Ui.Muted, 0.35f) : Ui.Dim);
                     Hit(r, MakeClick(n));
@@ -313,7 +313,9 @@ namespace CrossCrease
         int gamesTotal, gamesPage;
         bool gamesMore, gamesLoading, showAllGames;
         readonly HashSet<string> openGames = new HashSet<string>(); // games whose full stats are open
-        const int GamesShown = 10;
+        const int GamesShown = 5;
+        // Each stats section shows one row of tiles; "More stats" opens the rest.
+        readonly HashSet<string> openSections = new HashSet<string>();
 
         public void Show(string game, string name, Dictionary<string, object> listed, Dictionary<string, object> stats, string mine)
         {
@@ -322,7 +324,7 @@ namespace CrossCrease
             if (!same)
             {
                 scroll = 0; error = null; Dictionary<string, object> kept; page = name != null && cache.TryGetValue(game + ":" + name, out kept) ? kept : null;
-                matchList.Clear(); gamesTotal = 0; gamesPage = 0; gamesMore = false; showAllGames = false; openGames.Clear();
+                matchList.Clear(); gamesTotal = 0; gamesPage = 0; gamesMore = false; showAllGames = false; openGames.Clear(); openSections.Clear();
             }
             Invalidate();
             if (!same) Reload();
@@ -402,7 +404,7 @@ namespace CrossCrease
                 string url = Web.Site + "/players/?player=" + Web.Escape(name) + "&server=" + Web.Escape(game);
                 // The button on the right; in a narrow window it moves under the name.
                 bool narrow = w < Ui.S(560);
-                int bw = SmallButton(g, narrow ? "crosscrease.com ↗" : "Open on crosscrease.com", x + w, y + Ui.S(14), delegate { try { Process.Start(url); } catch { } });
+                int bw = SmallButton(g, "crosscrease.com ↗", x + w, y + Ui.S(14), delegate { try { Process.Start(url); } catch { } });
                 int textW = w - a - Ui.S(18) - bw - Ui.S(16);
                 bool you = string.Equals(name, mine, StringComparison.OrdinalIgnoreCase);
                 int nameW = Math.Min(Measure(g, name, big) + 2, textW - (you ? Ui.S(50) : 0));
@@ -435,12 +437,12 @@ namespace CrossCrease
                 Func<string, int, string> rate = (key, digits) => { var v = Web.Num(versus, key); return v.HasValue ? v.Value.ToString(digits == 2 ? "0.##" : "0.#", CultureInfo.InvariantCulture) : null; };
                 tiles.Add(new Tile("Rank", tier != null ? Web.Str(tier, "name") : "Unranked",
                     ranked ? "rating " + Web.Int(versus, "rating") + " \u00B7 best " + Web.Int(versus, "peakRating") : Web.Int(versus, "ratedGames") + " of 5 Competitive games played", Ui.Mix(Ui.Theme, Color.White, 0.35f)));
-                tiles.Add(new Tile("Competitive", rec("ratedWins", "ratedLosses", "ratedOvertimeLosses"), "W\u2013L\u2013OTL"));
                 tiles.Add(new Tile("All games", all.ToString(), rec("wins", "losses", "overtimeLosses") + (rate("winPercent", 1) != null ? " \u00B7 " + rate("winPercent", 1) + "% wins" : "")));
                 tiles.Add(new Tile("Goals", Web.Int(versus, "goalsFor") + "\u2013" + Web.Int(versus, "goalsAgainst"), "for \u2013 against" + (rate("goalsPerGame", 2) != null ? " \u00B7 " + rate("goalsPerGame", 2) + " a game" : "")));
-                tiles.Add(new Tile("Shutouts", Web.Int(versus, "shutouts").ToString(), null));
                 int streak = Web.Int(versus, "streak");
                 tiles.Add(new Tile("Streak", streak > 0 ? "W" + streak : streak < 0 ? "L" + -streak : "\u2013", "best " + Web.Int(versus, "bestWinStreak") + " wins in a row"));
+                tiles.Add(new Tile("Competitive", rec("ratedWins", "ratedLosses", "ratedOvertimeLosses"), "W\u2013L\u2013OTL"));
+                tiles.Add(new Tile("Shutouts", Web.Int(versus, "shutouts").ToString(), null));
                 if (detailed > 0)
                 {
                     tiles.Add(new Tile("Shots", Web.Int(versus, "shots").ToString(), Web.Int(versus, "shotsAgainst") + " against" + (rate("shotPercent", 1) != null ? " \u00B7 " + rate("shotPercent", 1) + "% scored" : "")));
@@ -450,8 +452,8 @@ namespace CrossCrease
                 }
                 if (rate("faceoffPercent", 1) != null) tiles.Add(new Tile("Faceoffs", rate("faceoffPercent", 1) + "%", detailed > 0 ? Web.Int(versus, "faceoffsWon") + " won" : null));
                 if (rate("passPercent", 1) != null) tiles.Add(new Tile("Passing", rate("passPercent", 1) + "%", detailed > 0 ? Web.Int(versus, "passesCompleted") + " of " + Web.Int(versus, "passes") : null));
-                y = Tiles(g, x, y, w, tiles);
-                if (all > 0 && detailed < all)
+                y = Section(g, "versus", x, y, w, tiles);
+                if (openSections.Contains("versus") && all > 0 && detailed < all)
                     using (var small = new Font("Segoe UI", 9f))
                     {
                         string note = detailed > 0 ? "Team stats cover " + detailed + " of " + all + " games: older games have none." : "Team stats (shots, hits, penalties) start with the next games.";
@@ -467,10 +469,9 @@ namespace CrossCrease
                 int gf = Web.Int(record, "goalsFor"), ga = Web.Int(record, "goalsAgainst"), forfeits = Web.Int(record, "forfeits");
                 var tiles = new List<Tile>
                 {
-                    new Tile("Games", games.ToString(), forfeits > 0 ? forfeits + (forfeits == 1 ? " forfeit" : " forfeits") : null),
-                    new Tile("Record", wins + "\u2013" + losses + "\u2013" + otl, "W\u2013L\u2013OTL" + (games > 0 ? " \u00B7 " + Math.Round(100.0 * wins / games) + "% wins" : "")),
-                    new Tile("Goals", gf + "\u2013" + ga, "for \u2013 against" + (games > 0 ? " \u00B7 " + (gf / (double)games).ToString("0.##", CultureInfo.InvariantCulture) + " a game" : "")),
-                    new Tile("Goal difference", (gf - ga > 0 ? "+" : "") + (gf - ga), null, gf - ga > 0 ? Ui.Green : gf - ga < 0 ? Color.FromArgb(235, 110, 110) : (Color?)null),
+                    new Tile("Games", games.ToString(), (games > 0 ? Math.Round(100.0 * wins / games) + "% wins" : "") + (forfeits > 0 ? (games > 0 ? " \u00B7 " : "") + forfeits + (forfeits == 1 ? " forfeit" : " forfeits") : "")),
+                    new Tile("Record", wins + "\u2013" + losses + "\u2013" + otl, "W\u2013L\u2013OTL"),
+                    new Tile("Goals", gf + "\u2013" + ga, "for \u2013 against \u00B7 " + (gf - ga > 0 ? "+" : "") + (gf - ga)),
                 };
                 y = Tiles(g, x, y, w, tiles) + Ui.S(30);
             }
@@ -514,7 +515,7 @@ namespace CrossCrease
                     if (Web.Int(row, "proAmCleared") > 0) add("Pro-Am", n("proAmCleared"), "games cleared");
                     add("Rank", Web.Has(row, "rank") ? "#" + Web.Int(row, "rank") : null, "by points");
                 }
-                y = Tiles(g, x, y, w, tiles) + Ui.S(30);
+                y = Section(g, block, x, y, w, tiles) + Ui.S(30);
             }
 
             // The newest games, each with its full stats on request; the website's player answer is
@@ -562,6 +563,23 @@ namespace CrossCrease
             public Tile(string label, string value, string sub, Color? color = null) { Label = label; Value = value; Sub = sub; Color = color; }
         }
 
+        // A section's tiles: the first row, and the rest behind "More stats".
+        int Section(Graphics g, string key, int x, int y, int w, List<Tile> tiles)
+        {
+            int gap = Ui.S(10), TilesShown = Math.Max(1, (w + gap) / (Ui.S(170) + gap));
+            bool open = openSections.Contains(key);
+            y = Tiles(g, x, y, w, open || tiles.Count <= TilesShown + 1 ? tiles : tiles.GetRange(0, TilesShown));
+            if (tiles.Count <= TilesShown + 1) return y;
+            using (var font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            {
+                string label = open ? "Fewer stats" : "More stats (" + (tiles.Count - TilesShown) + ")";
+                var link = new Rectangle(x, y + Ui.S(8), Measure(g, label, font) + Ui.S(4), font.Height + Ui.S(4));
+                Text(g, label, font, link, Hot(link) ? Ui.Text : Ui.Mix(Ui.Theme, Color.White, 0.45f));
+                Hit(link, delegate { if (!openSections.Remove(key)) openSections.Add(key); Invalidate(); });
+                return link.Bottom;
+            }
+        }
+
         // A grid of stat tiles like the website's: the name, the value large, a detail under it.
         int Tiles(Graphics g, int x, int y, int w, List<Tile> tiles)
         {
@@ -598,7 +616,8 @@ namespace CrossCrease
             bool open = hasStats && openGames.Contains(id);
             var head = r;
             if (open) r = new Rectangle(r.X, r.Y, r.Width, r.Height + BoxScoreHeight(g, saved));
-            Card(g, r, false, 8);
+            Card(g, r, hasStats && Hot(head), 8);
+            if (hasStats) Hit(head, delegate { if (!openGames.Remove(id)) openGames.Add(id); Invalidate(); });
             var sides = Web.Items(m, "sides");
             int me = sides.FindIndex(s => Web.Arr(s, "players").Exists(p => p is string && string.Equals((string)p, name, StringComparison.OrdinalIgnoreCase)));
             var mine = me >= 0 ? sides[me] : null;
@@ -623,27 +642,26 @@ namespace CrossCrease
                 TextRenderer.DrawText(g, mark, badgeFont, badge, Ui.Mix(color, Color.White, 0.3f), Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 int tx = badge.Right + Ui.S(14);
                 string score = hasScore ? ms + " – " + ts : outcome == "forfeit" ? "Forfeit" : "No result";
-                string vs = "vs " + (Web.Str(them, "team").Length > 0 ? Web.Str(them, "team") : "?");
                 var opp = new List<string>();
                 foreach (var p in Web.Arr(them, "players")) if (p is string) opp.Add((string)p);
-                if (opp.Count > 0) vs += "  (" + string.Join(", ", opp) + ")";
+                string theirTeam = Web.Str(them, "team");
+                string vs = "vs " + (opp.Count > 0 ? string.Join(", ", opp) : theirTeam.Length > 0 ? theirTeam : "?");
                 int sw = Measure(g, score, bold);
                 Text(g, score, bold, new Rectangle(tx, r.Y + Ui.S(8), sw + 2, bold.Height), Ui.Text);
-                Text(g, vs, bold, new Rectangle(tx + sw + Ui.S(14), r.Y + Ui.S(8), r.Right - tx - sw - Ui.S(300), bold.Height), Ui.Muted);
+                Text(g, vs, bold, new Rectangle(tx + sw + Ui.S(14), r.Y + Ui.S(8), r.Right - tx - sw - Ui.S(170), bold.Height), Ui.Text);
                 string team = Web.Str(mine, "team");
-                string tail = (team.Length > 0 ? "as " + team + " · " : "") + Web.Str(m, "mode") + (Web.Bool(m, "shootout") ? " · shootout" : Web.Bool(m, "overtime") ? " · overtime" : "");
+                string teams = team.Length > 0 && theirTeam.Length > 0 ? team + " v " + theirTeam + " · " : team.Length > 0 ? "as " + team + " · " : "";
+                string tail = teams + Web.Str(m, "mode") + (Web.Bool(m, "shootout") ? " · shootout" : Web.Bool(m, "overtime") ? " · overtime" : "");
                 if (outcome == "no result" && Web.Str(m, "note").Length > 0) tail += " · " + Web.Str(m, "note");
-                Text(g, tail, small, new Rectangle(tx, r.Y + Ui.S(8) + bold.Height, r.Right - tx - Ui.S(300), small.Height), Ui.Dim);
+                Text(g, tail, small, new Rectangle(tx, r.Y + Ui.S(8) + bold.Height, r.Right - tx - Ui.S(170), small.Height), Ui.Dim);
                 string when = Web.Ago(Web.Time(m, "endedAt") ?? Web.Time(m, "startedAt"));
                 int right = r.Right - Ui.S(14);
                 if (hasStats)
                 {
-                    int bw = SmallButton(g, open ? "Hide stats" : "All stats", right, head.Y + (head.Height - Ui.S(32)) / 2, delegate
-                    {
-                        if (!openGames.Remove(id)) openGames.Add(id);
-                        Invalidate();
-                    }, false);
-                    right -= bw + Ui.S(12);
+                    // A small arrow says the row opens; the whole row is the button.
+                    var arrow = new Rectangle(right - Ui.S(16), head.Y, Ui.S(16), head.Height);
+                    TextRenderer.DrawText(g, open ? "\u2303" : "\u2304", badgeFont, arrow, Hot(head) ? Ui.Text : Ui.Muted, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    right -= Ui.S(28);
                 }
                 Text(g, when, small, new Rectangle(right - Ui.S(120), head.Y + (head.Height - small.Height) / 2, Ui.S(120), small.Height), Ui.Muted, TextFormatFlags.Right);
             }

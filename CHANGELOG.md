@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Players page (was Stats), calmer:** the tabs sit in the middle of the top bar and Stats is now called
+  **Players**. Each stats section shows one row of tiles with the rest under **More stats**; the latest games show
+  the opponent's name with the two teams under it, five at first, and a click on the row opens its team stats (no
+  more **All stats** buttons). The player list no longer says "0 games".
 - **Library spotlight:** the selected game now fills the top of the library on the same tinted background:
   a large cover, system and season, the website's word for how far it is ("Playable"), its state and version,
   Play and Game settings, and the website's description. Games with a CrossCrease server also show the games

@@ -952,17 +952,27 @@ namespace CrossCrease
                     int w = UpdateButton.PreferredWidth();
                     UpdateButton.SetBounds(x - w, cy - h / 2, w, h);
                 }
-                // Tabs after the logo.
-                int tx = BrandRight() + Ui.S(26);
+                // Tabs in the middle of the bar; on a narrow window they keep clear of the logo and of
+                // what sits on the right.
+                var order = new[] { LauncherPage.Library, LauncherPage.Online, LauncherPage.Stats, LauncherPage.Leaderboards };
+                var widths = new int[order.Length];
+                int total = 0;
+                for (int i = 0; i < order.Length; i++) { widths[i] = TextRenderer.MeasureText(TabLabel(order[i]), font).Width + Ui.S(24); total += widths[i]; }
+                int leftLimit = BrandRight() + Ui.S(26), rightLimit = (UpdateButton.Visible ? UpdateButton.Left : profileBox.X) - Ui.S(16);
+                int tx = (Width - total) / 2;
+                if (tx + total > rightLimit) tx = rightLimit - total;
+                if (tx < leftLimit) tx = leftLimit;
                 tabs.Clear();
-                foreach (LauncherPage p in new[] { LauncherPage.Library, LauncherPage.Online, LauncherPage.Stats, LauncherPage.Leaderboards })
+                for (int i = 0; i < order.Length; i++)
                 {
-                    int w = TextRenderer.MeasureText(p.ToString(), font).Width + Ui.S(24);
-                    tabs[p] = new Rectangle(tx, 0, w, Height);
-                    tx += w;
+                    tabs[order[i]] = new Rectangle(tx, 0, widths[i], Height);
+                    tx += widths[i];
                 }
             }
         }
+
+        // The Stats page is called Players: it is where players and their numbers are.
+        static string TabLabel(LauncherPage page) { return page == LauncherPage.Stats ? "Players" : page.ToString(); }
 
         // Right edge of the logo and version text.
         int BrandRight()
@@ -1039,7 +1049,7 @@ namespace CrossCrease
                 foreach (var pair in tabs)
                 {
                     bool chosen = pair.Key == page, over = Equals(hot, pair.Key);
-                    TextRenderer.DrawText(g, pair.Key.ToString(), font, pair.Value, chosen || over ? Ui.Text : Ui.Muted,
+                    TextRenderer.DrawText(g, TabLabel(pair.Key), font, pair.Value, chosen || over ? Ui.Text : Ui.Muted,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                     if (chosen)
                     {
