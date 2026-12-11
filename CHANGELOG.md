@@ -4,6 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- CrossCreaseNet: sign-in buttons redesigned like the friends panel's: Join CrossCreaseNet, Sign in and the top bar's
+  Join CrossCreaseNet carry the CrossCrease CC mark, the Discord buttons Discord's logo on blurple (vector, sharp at
+  every display scale); Connect Discord is now as tall as the other sign-in buttons.
 - The CrossCrease ID service address is now `https://net.crosscrease.com/v1` (was `id.crosscrease.com`, never live).
 - CrossCreaseNet: **Join with Discord / Sign in with Discord** (the browser does the Discord part); new players choose a
   CrossCrease name; **Connect Discord** and **Disconnect Discord** in the signed-in view.

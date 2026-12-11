@@ -228,6 +228,7 @@ namespace CrossCrease
             var id = CrossCreaseId.Load();
             topBar.IdButton.Text = id == null ? "Join CrossCreaseNet" : id.Name;
             topBar.IdButton.Kind = id == null ? ButtonKind.Secondary : ButtonKind.Ghost;
+            topBar.IdButton.Mark = id == null ? ButtonMark.CrossCrease : ButtonMark.None;
             topBar.PerformLayout();
             topBar.Invalidate(true);
         }
@@ -376,7 +377,7 @@ namespace CrossCrease
             Controls.Add(discordLabel);
             discordText = new Label { ForeColor = Ui.Muted, MaximumSize = new Size(width, 0), AutoSize = true };
             Controls.Add(discordText);
-            connectDiscord = new FlatButton { Kind = ButtonKind.Primary, Accent = DiscordBlurple, Text = "Connect Discord" };
+            connectDiscord = new FlatButton { Kind = ButtonKind.Primary, Accent = DiscordBlurple, Text = "Connect Discord", Mark = ButtonMark.Discord };
             connectDiscord.Click += delegate { ConnectDiscord(); };
             Controls.Add(connectDiscord);
             disconnectDiscord = new FlatButton { Kind = ButtonKind.Ghost, Text = "Disconnect Discord" };
@@ -466,7 +467,8 @@ namespace CrossCrease
                 {
                     connectDiscord.Text = waiting ? "Cancel" : "Connect Discord";
                     connectDiscord.Kind = waiting ? ButtonKind.Secondary : ButtonKind.Primary;
-                    connectDiscord.SetBounds(pad, y, width, Ui.S(34)); y += Ui.S(34) + Ui.S(18);
+                    connectDiscord.Mark = waiting ? ButtonMark.None : ButtonMark.Discord;
+                    connectDiscord.SetBounds(pad, y, width, Ui.S(38)); y += Ui.S(38) + Ui.S(18);
                 }
                 if (showDisconnect)
                 {
@@ -649,7 +651,7 @@ namespace CrossCrease
             codeBox.MaxLength = 12;
             codeBox.CharacterCasing = CharacterCasing.Upper;
 
-            action = new FlatButton { Kind = ButtonKind.Primary, Accent = Crease };
+            action = new FlatButton { Kind = ButtonKind.Primary, Accent = Crease, Mark = ButtonMark.CrossCrease };
             action.Click += delegate { Submit(); };
             Controls.Add(action);
             message = new Label { ForeColor = Amber, Location = new Point(pad, y), MaximumSize = new Size(width, 0), AutoSize = true };
@@ -659,7 +661,7 @@ namespace CrossCrease
             switchWay = new FlatButton { Kind = ButtonKind.Ghost };
             switchWay.Click += delegate { SetMode(mode == Mode.Code ? Mode.Password : Mode.Code); };
             Controls.Add(switchWay);
-            discordButton = new FlatButton { Kind = ButtonKind.Primary, Accent = DiscordBlurple };
+            discordButton = new FlatButton { Kind = ButtonKind.Primary, Accent = DiscordBlurple, Mark = ButtonMark.Discord };
             discordButton.Click += delegate { SignInWithDiscord(); };
             Controls.Add(discordButton);
             cancelDiscord = new FlatButton { Kind = ButtonKind.Secondary, Text = "Cancel", Visible = false };
