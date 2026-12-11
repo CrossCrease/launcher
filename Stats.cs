@@ -23,7 +23,7 @@ namespace CrossCrease
         public Func<Dictionary<string, string>> OwnNames; // game -> this player's name there
         Dictionary<string, object> players, stats;
         string game, chosen, wantedName;
-        bool loading, active;
+        bool loading, active, ownWanted;
 
         public StatsPage()
         {
@@ -44,6 +44,36 @@ namespace CrossCrease
                 if (value) { band.Invalidate(); Load(); poll.Start(); if (chosen != null) profile.Reload(); }
                 else poll.Stop();
             }
+        }
+
+        // Opens this player's own profile: in the shown game when they have a name there, else in the
+        // first game where they have played online.
+        public void OpenOwn()
+        {
+            ownWanted = true;
+            if (players != null) ApplyOwn();
+        }
+
+        void ApplyOwn()
+        {
+            ownWanted = false;
+            var own = OwnNames != null ? OwnNames() : null;
+            if (own == null || own.Count == 0) return;
+            var order = new List<string>();
+            if (game != null) order.Add(game);
+            foreach (var g in Web.Items(players, "games")) if (!order.Contains(Web.Str(g, "game"))) order.Add(Web.Str(g, "game"));
+            foreach (var id in order)
+            {
+                string name;
+                if (!own.TryGetValue(id, out name)) continue;
+                var entry = Web.Items(players, "games").Find(g => Web.Str(g, "game") == id);
+                if (entry != null && Web.Items(entry, "players").Exists(p => string.Equals(Web.Str(p, "name"), name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    SetGame(id, name);
+                    return;
+                }
+            }
+            if (game != null && own.ContainsKey(game)) SetGame(game, own[game]);
         }
 
         // Opens a game and a player (null: this player's own name, or the first player).
@@ -70,6 +100,7 @@ namespace CrossCrease
                     if (s != null) stats = s;
                     if (players == null) { list.Message = e1 ?? "Loading..."; list.Invalidate(); return; }
                     Apply();
+                    if (ownWanted) ApplyOwn();
                 });
             }) { IsBackground = true };
             worker.Start();
@@ -168,6 +199,10 @@ namespace CrossCrease
             for (int i = 0; i < players.Count; i++) index[players[i]] = i;
             ordered.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
+                // You first, then everyone else.
+                bool am = mine != null && string.Equals(Web.Str(a, "name"), mine, StringComparison.OrdinalIgnoreCase);
+                bool bm = mine != null && string.Equals(Web.Str(b, "name"), mine, StringComparison.OrdinalIgnoreCase);
+                if (am != bm) return am ? -1 : 1;
                 bool ao = Web.Bool(a, "online"), bo = Web.Bool(b, "online");
                 if (ao != bo) return ao ? -1 : 1;
                 int c = Web.Int(b, "games").CompareTo(Web.Int(a, "games"));
@@ -247,7 +282,7 @@ namespace CrossCrease
                     }
                     int tx = avatar.Right + Ui.S(12);
                     int top = r.Y + (r.Height - name.Height - small.Height) / 2;
-                    string you = n == mine ? "  (you)" : "";
+                    string you = string.Equals(n, mine, StringComparison.OrdinalIgnoreCase) ? "  (you)" : "";
                     Text(g, n + you, name, new Rectangle(tx, top, r.Right - tx - Ui.S(8), name.Height), Ui.Text);
                     int games = Web.Int(p, "games");
                     var versus = Web.Obj(p, "versus");
@@ -272,12 +307,23 @@ namespace CrossCrease
         string error;
         int generation;
         readonly Dictionary<string, Dictionary<string, object>> cache = new Dictionary<string, Dictionary<string, object>>();
+        // The player's games from the website's match list (game=, player=, page=): every game, with the
+        // saved team stats and goals of the ones that have them.
+        readonly List<Dictionary<string, object>> matchList = new List<Dictionary<string, object>>();
+        int gamesTotal, gamesPage;
+        bool gamesMore, gamesLoading, showAllGames;
+        readonly HashSet<string> openGames = new HashSet<string>(); // games whose full stats are open
+        const int GamesShown = 10;
 
         public void Show(string game, string name, Dictionary<string, object> listed, Dictionary<string, object> stats, string mine)
         {
             bool same = this.game == game && this.name == name;
             this.game = game; this.name = name; this.listed = listed; this.stats = stats; this.mine = mine;
-            if (!same) { scroll = 0; error = null; Dictionary<string, object> kept; page = name != null && cache.TryGetValue(game + ":" + name, out kept) ? kept : null; }
+            if (!same)
+            {
+                scroll = 0; error = null; Dictionary<string, object> kept; page = name != null && cache.TryGetValue(game + ":" + name, out kept) ? kept : null;
+                matchList.Clear(); gamesTotal = 0; gamesPage = 0; gamesMore = false; showAllGames = false; openGames.Clear();
+            }
             Invalidate();
             if (!same) Reload();
         }
@@ -300,6 +346,33 @@ namespace CrossCrease
                 });
             }) { IsBackground = true };
             worker.Start();
+            LoadGames(0);
+        }
+
+        // One page of the player's games; page 0 starts over.
+        void LoadGames(int number)
+        {
+            if (name == null || game == null || gamesLoading) return;
+            gamesLoading = true;
+            int gen = generation;
+            string g = game, n = name;
+            new Thread(delegate()
+            {
+                string e;
+                var answer = Web.Get("matches?game=" + Web.Escape(g) + "&player=" + Web.Escape(n) + "&page=" + number, out e);
+                Post(delegate
+                {
+                    gamesLoading = false;
+                    if (gen != generation || answer == null) { Invalidate(); return; }
+                    if (number == 0) matchList.Clear();
+                    // Only this game's results (the list may carry others when a filter is unknown).
+                    foreach (var r in Web.Items(answer, "results")) if (Web.Str(r, "game") == g && !matchList.Exists(x => Web.Str(x, "id") == Web.Str(r, "id"))) matchList.Add(r);
+                    gamesTotal = Web.Int(answer, "total");
+                    gamesMore = Web.Bool(answer, "more");
+                    gamesPage = number;
+                    Invalidate();
+                });
+            }) { IsBackground = true }.Start();
         }
 
         void Post(MethodInvoker work)
@@ -331,7 +404,7 @@ namespace CrossCrease
                 bool narrow = w < Ui.S(560);
                 int bw = SmallButton(g, narrow ? "crosscrease.com ↗" : "Open on crosscrease.com", x + w, y + Ui.S(14), delegate { try { Process.Start(url); } catch { } });
                 int textW = w - a - Ui.S(18) - bw - Ui.S(16);
-                bool you = name == mine;
+                bool you = string.Equals(name, mine, StringComparison.OrdinalIgnoreCase);
                 int nameW = Math.Min(Measure(g, name, big) + 2, textW - (you ? Ui.S(50) : 0));
                 Text(g, name, big, new Rectangle(tx, y + Ui.S(2), nameW, big.Height), Ui.Text);
                 var parts = new List<string> { Games.Name(game) };
@@ -444,12 +517,29 @@ namespace CrossCrease
                 y = Tiles(g, x, y, w, tiles) + Ui.S(30);
             }
 
-            // The newest games.
-            var recent = Web.Items(page, "recent");
+            // The newest games, each with its full stats on request; the website's player answer is
+            // the fallback until the match list is in.
+            var recent = matchList.Count > 0 ? matchList : Web.Items(page, "recent");
             if (recent.Count > 0)
             {
-                y = Heading(g, x, y, "Latest games", "");
-                foreach (var m in recent) y = Game(g, m, new Rectangle(x, y, w, Ui.S(50))) + Ui.S(6);
+                int total = Math.Max(gamesTotal, recent.Count);
+                y = Heading(g, x, y, "Latest games", total + (total == 1 ? " game" : " games"));
+                int count = showAllGames ? recent.Count : Math.Min(GamesShown, recent.Count);
+                for (int i = 0; i < count; i++) y = Game(g, recent[i], new Rectangle(x, y, w, Ui.S(50))) + Ui.S(6);
+                bool hidden = count < recent.Count || gamesMore;
+                if (hidden || showAllGames && recent.Count > GamesShown)
+                {
+                    y += Ui.S(6);
+                    string label = !showAllGames ? "Show all " + total + " games" : gamesMore ? (gamesLoading ? "Loading..." : "Show more games") : "Show fewer games";
+                    SmallButton(g, label, x + w, y, delegate
+                    {
+                        if (!showAllGames) { showAllGames = true; if (recent.Count <= GamesShown && gamesMore) LoadGames(gamesPage + 1); }
+                        else if (gamesMore) LoadGames(gamesPage + 1);
+                        else { showAllGames = false; }
+                        Invalidate();
+                    });
+                    y += Ui.S(32);
+                }
             }
             return y;
         }
@@ -502,6 +592,12 @@ namespace CrossCrease
 
         int Game(Graphics g, Dictionary<string, object> m, Rectangle r)
         {
+            var saved = Web.Obj(m, "teamStats");
+            bool hasStats = saved != null && (Web.Obj(saved, "values") != null && Web.Obj(saved, "values").Count > 0 || Web.Arr(saved, "goals").Count > 0);
+            string id = Web.Str(m, "id");
+            bool open = hasStats && openGames.Contains(id);
+            var head = r;
+            if (open) r = new Rectangle(r.X, r.Y, r.Width, r.Height + BoxScoreHeight(g, saved));
             Card(g, r, false, 8);
             var sides = Web.Items(m, "sides");
             int me = sides.FindIndex(s => Web.Arr(s, "players").Exists(p => p is string && string.Equals((string)p, name, StringComparison.OrdinalIgnoreCase)));
@@ -520,7 +616,7 @@ namespace CrossCrease
             using (var small = new Font("Segoe UI", 9f))
             using (var badgeFont = new Font("Segoe UI", 9f, FontStyle.Bold))
             {
-                var badge = new Rectangle(r.X + Ui.S(14), r.Y + (r.Height - Ui.S(28)) / 2, Ui.S(44), Ui.S(28));
+                var badge = new Rectangle(r.X + Ui.S(14), head.Y + (head.Height - Ui.S(28)) / 2, Ui.S(44), Ui.S(28));
                 using (var path = Ui.Rounded(badge, Ui.F(6)))
                 using (var brush = new SolidBrush(Color.FromArgb(60, color)))
                     g.FillPath(brush, path);
@@ -533,15 +629,134 @@ namespace CrossCrease
                 if (opp.Count > 0) vs += "  (" + string.Join(", ", opp) + ")";
                 int sw = Measure(g, score, bold);
                 Text(g, score, bold, new Rectangle(tx, r.Y + Ui.S(8), sw + 2, bold.Height), Ui.Text);
-                Text(g, vs, bold, new Rectangle(tx + sw + Ui.S(14), r.Y + Ui.S(8), r.Right - tx - sw - Ui.S(200), bold.Height), Ui.Muted);
+                Text(g, vs, bold, new Rectangle(tx + sw + Ui.S(14), r.Y + Ui.S(8), r.Right - tx - sw - Ui.S(300), bold.Height), Ui.Muted);
                 string team = Web.Str(mine, "team");
                 string tail = (team.Length > 0 ? "as " + team + " · " : "") + Web.Str(m, "mode") + (Web.Bool(m, "shootout") ? " · shootout" : Web.Bool(m, "overtime") ? " · overtime" : "");
                 if (outcome == "no result" && Web.Str(m, "note").Length > 0) tail += " · " + Web.Str(m, "note");
-                Text(g, tail, small, new Rectangle(tx, r.Y + Ui.S(8) + bold.Height, r.Right - tx - Ui.S(160), small.Height), Ui.Dim);
+                Text(g, tail, small, new Rectangle(tx, r.Y + Ui.S(8) + bold.Height, r.Right - tx - Ui.S(300), small.Height), Ui.Dim);
                 string when = Web.Ago(Web.Time(m, "endedAt") ?? Web.Time(m, "startedAt"));
-                Text(g, when, small, new Rectangle(r.Right - Ui.S(160), r.Y + (r.Height - small.Height) / 2, Ui.S(146), small.Height), Ui.Muted, TextFormatFlags.Right);
+                int right = r.Right - Ui.S(14);
+                if (hasStats)
+                {
+                    int bw = SmallButton(g, open ? "Hide stats" : "All stats", right, head.Y + (head.Height - Ui.S(32)) / 2, delegate
+                    {
+                        if (!openGames.Remove(id)) openGames.Add(id);
+                        Invalidate();
+                    }, false);
+                    right -= bw + Ui.S(12);
+                }
+                Text(g, when, small, new Rectangle(right - Ui.S(120), head.Y + (head.Height - small.Height) / 2, Ui.S(120), small.Height), Ui.Muted, TextFormatFlags.Right);
+            }
+            if (open)
+            {
+                var sides2 = Web.Items(m, "sides");
+                string home = sides2.Count > 0 && Web.Str(sides2[0], "team").Length > 0 ? Web.Str(sides2[0], "team") : "Home";
+                string away = sides2.Count > 1 && Web.Str(sides2[1], "team").Length > 0 ? Web.Str(sides2[1], "team") : "Away";
+                BoxScore(g, saved, new Rectangle(r.X + Ui.S(18), head.Bottom, r.Width - Ui.S(36), r.Bottom - head.Bottom - Ui.S(14)), home, away);
             }
             return r.Bottom;
+        }
+
+        // ----- a finished game's saved stats (the website's "Game stats") ---------------------------
+
+        // The rows of the team stats: label and the two values as text, plus the raw pair for the share bar.
+        static List<Tuple<string, string, string, double[]>> StatRows(Dictionary<string, object> values)
+        {
+            var rows = new List<Tuple<string, string, string, double[]>>();
+            Func<string, double[]> pair = key => { var a = Web.Arr(values, key); return a.Count == 2 ? new[] { Convert.ToDouble(a[0], CultureInfo.InvariantCulture), Convert.ToDouble(a[1], CultureInfo.InvariantCulture) } : null; };
+            Action<string, string, bool> count = delegate(string label, string key, bool share)
+            {
+                var v = pair(key);
+                if (v != null) rows.Add(Tuple.Create(label, ((int)v[0]).ToString(), ((int)v[1]).ToString(), share ? v : null));
+            };
+            count("Shots", "shots", true);
+            count("Hits", "hits", true);
+            count("Blocked shots", "blocked", true);
+            var passes = pair("passes"); var done = pair("passesDone");
+            if (passes != null && done != null)
+                rows.Add(Tuple.Create("Passing", Pct(done[0], passes[0]), Pct(done[1], passes[1]), (double[])null));
+            count("Faceoffs won", "faceoffs", true);
+            var attack = pair("attack");
+            if (attack != null) rows.Add(Tuple.Create("Time on attack", Clock(attack[0]), Clock(attack[1]), attack));
+            var pim = pair("pim"); // seconds: a minor is 120
+            if (pim != null) rows.Add(Tuple.Create("Penalty minutes", Minutes(pim[0]), Minutes(pim[1]), (double[])null));
+            var ppg = pair("ppGoals"); var ppc = pair("ppChances");
+            if (ppg != null && ppc != null) rows.Add(Tuple.Create("Power plays", (int)ppg[0] + "/" + (int)ppc[0], (int)ppg[1] + "/" + (int)ppc[1], (double[])null));
+            return rows;
+        }
+
+        static string Pct(double done, double tried) { return tried > 0 ? (Math.Round(1000 * done / tried) / 10).ToString(CultureInfo.InvariantCulture) + "%" : "\u2013"; }
+        static string Clock(double seconds) { int s = (int)Math.Round(seconds); return s / 60 + ":" + (s % 60).ToString("00"); }
+        static string Minutes(double seconds) { return seconds % 60 == 0 ? ((int)(seconds / 60)).ToString() : Clock(seconds); }
+        static string Period(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); }
+        static string GameClock(int ticks) { int sec = ticks / 30; return sec < 60 ? sec + "." + (ticks / 3 % 10) : sec / 60 + ":" + (sec % 60).ToString("00"); }
+
+        int BoxScoreHeight(Graphics g, Dictionary<string, object> saved)
+        {
+            int rows = StatRows(Web.Obj(saved, "values") ?? new Dictionary<string, object>()).Count;
+            int goals = Web.Arr(saved, "goals").Count;
+            bool beside = Width - Ui.S(64) >= Ui.S(620);
+            int statsH = rows > 0 ? Ui.S(30) + rows * Ui.S(26) : 0;
+            int goalsH = goals > 0 ? Ui.S(30) + goals * Ui.S(24) : 0;
+            return Ui.S(8) + (beside ? Math.Max(statsH, goalsH) : statsH + (statsH > 0 && goalsH > 0 ? Ui.S(14) : 0) + goalsH) + Ui.S(16);
+        }
+
+        void BoxScore(Graphics g, Dictionary<string, object> saved, Rectangle area, string home, string away)
+        {
+            using (var line = new Pen(Color.FromArgb(18, 255, 255, 255))) g.DrawLine(line, area.X, area.Y, area.Right, area.Y);
+            var rows = StatRows(Web.Obj(saved, "values") ?? new Dictionary<string, object>());
+            var goals = Web.Arr(saved, "goals");
+            bool beside = area.Width >= Ui.S(620);
+            int statsW = beside && goals.Count > 0 ? area.Width * 58 / 100 : area.Width;
+            int y = area.Y + Ui.S(12);
+            using (var label = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
+            using (var cell = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            using (var small = new Font("Segoe UI", 9f))
+            {
+                int statsBottom = y;
+                if (rows.Count > 0)
+                {
+                    int vw = Ui.S(70);
+                    Text(g, home.ToUpperInvariant(), label, new Rectangle(area.X, y, statsW / 2 - Ui.S(8), label.Height), Ui.Muted);
+                    Text(g, away.ToUpperInvariant(), label, new Rectangle(area.X + statsW / 2 + Ui.S(8), y, statsW / 2 - Ui.S(8), label.Height), Ui.Muted, TextFormatFlags.Right);
+                    int ry = y + Ui.S(30);
+                    foreach (var row in rows)
+                    {
+                        Text(g, row.Item2, cell, new Rectangle(area.X, ry, vw, cell.Height), Ui.Text);
+                        Text(g, row.Item3, cell, new Rectangle(area.X + statsW - vw, ry, vw, cell.Height), Ui.Text, TextFormatFlags.Right);
+                        var mid = new Rectangle(area.X + vw, ry, statsW - vw * 2, small.Height);
+                        Text(g, row.Item1, small, mid, Ui.Muted, TextFormatFlags.HorizontalCenter);
+                        if (row.Item4 != null && row.Item4[0] + row.Item4[1] > 0)
+                        {
+                            // The home team's share, as the game's stats screen draws it.
+                            var bar = new Rectangle(mid.X + mid.Width / 6, ry + small.Height + Ui.S(3), mid.Width * 2 / 3, Ui.S(3));
+                            using (var back = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillRectangle(back, bar);
+                            int fill = (int)Math.Round(bar.Width * row.Item4[0] / (row.Item4[0] + row.Item4[1]));
+                            using (var front = new SolidBrush(Ui.Theme)) g.FillRectangle(front, bar.X, bar.Y, fill, bar.Height);
+                        }
+                        ry += Ui.S(26);
+                    }
+                    statsBottom = ry;
+                }
+                if (goals.Count > 0)
+                {
+                    int gx = beside && rows.Count > 0 ? area.X + statsW + Ui.S(32) : area.X;
+                    int gy = beside || rows.Count == 0 ? y : statsBottom + Ui.S(14);
+                    int gw = area.Right - gx;
+                    Text(g, "GOALS", label, new Rectangle(gx, gy, gw, label.Height), Ui.Muted);
+                    gy += Ui.S(30);
+                    foreach (var item in goals)
+                    {
+                        var goal = Web.Arr(item);
+                        if (goal.Count < 2) continue;
+                        int period = Convert.ToInt32(goal[0]), ticks = Convert.ToInt32(goal[1]);
+                        string side = goal.Count > 2 ? goal[2] as string : null;
+                        Text(g, Period(period) + " \u00B7 " + GameClock(ticks), small, new Rectangle(gx, gy, Ui.S(96), small.Height), Ui.Dim);
+                        Text(g, side == "home" ? home : side == "away" ? away : "Team not known", cell, new Rectangle(gx + Ui.S(100), gy - Ui.S(1), gw - Ui.S(100), cell.Height), side == null ? Ui.Muted : Ui.Text);
+                        gy += Ui.S(24);
+                    }
+                }
+            }
         }
     }
 }

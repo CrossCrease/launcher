@@ -929,7 +929,7 @@ namespace CrossCrease
             using (var font = TabFont())
             {
                 if (profileName != null) chipWidth = Ui.S(8) + Ui.S(26) + Ui.S(9) + TextRenderer.MeasureText(profileName, font).Width + Ui.S(14);
-                else chipWidth = Ui.S(14) + Ui.S(18) + Ui.S(8) + TextRenderer.MeasureText("Join CrossCreaseNet", font).Width + Ui.S(16);
+                else chipWidth = Ui.S(14) + Marks.Measure(ButtonMark.CrossCrease, Ui.S(16)).Width + Ui.S(9) + TextRenderer.MeasureText("Join CrossCreaseNet", font).Width + Ui.S(16);
                 profileBox = new Rectangle(x - chipWidth, cy - h / 2, chipWidth, h);
                 x = profileBox.X - Ui.S(10);
                 if (UpdateButton.Visible)
@@ -1050,9 +1050,11 @@ namespace CrossCrease
                 }
                 else
                 {
-                    int m = Ui.S(18);
+                    // The CC mark is wider than tall: the text starts after its real width.
+                    int m = Ui.S(16), mw = Marks.Measure(ButtonMark.CrossCrease, m).Width;
                     Marks.Draw(g, ButtonMark.CrossCrease, new Point(profileBox.X + Ui.S(14), profileBox.Y + (profileBox.Height - m) / 2), m, 1f);
-                    TextRenderer.DrawText(g, "Join CrossCreaseNet", font, new Rectangle(profileBox.X + Ui.S(40), profileBox.Y, profileBox.Width - Ui.S(40), profileBox.Height),
+                    int tx = profileBox.X + Ui.S(14) + mw + Ui.S(9);
+                    TextRenderer.DrawText(g, "Join CrossCreaseNet", font, new Rectangle(tx, profileBox.Y, profileBox.Right - tx, profileBox.Height),
                         Ui.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
             }

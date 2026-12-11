@@ -669,6 +669,8 @@ namespace CrossCrease
             DrawTeamStats(g, area, rinkWidth, rink.Bottom, homeName, awayName);
         }
 
+        static string PenaltyMinutes(int seconds) { return seconds % 60 == 0 ? (seconds / 60).ToString() : seconds / 60 + ":" + (seconds % 60).ToString("00"); }
+
         static PointF Spot(long x, long z, Func<float, float, PointF> P) { return P(100 + z / 3.048f, 42.5f - x / 3.048f); }
 
         static string PeriodName(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); } // as matches.js
@@ -733,7 +735,9 @@ namespace CrossCrease
             int[] pa, pd, pg, pc;
             if (teamStats.TryGetValue("passes", out pa) && teamStats.TryGetValue("passesDone", out pd))
                 rows.Add(Tuple.Create("Passing", pd[0] + "/" + pa[0], pd[1] + "/" + pa[1]));
-            add("Penalty minutes", "pim");
+            int[] pim;
+            if (teamStats.TryGetValue("pim", out pim)) // seconds: a minor is 120
+                rows.Add(Tuple.Create("Penalty minutes", PenaltyMinutes(pim[0]), PenaltyMinutes(pim[1])));
             if (teamStats.TryGetValue("ppGoals", out pg) && teamStats.TryGetValue("ppChances", out pc))
                 rows.Add(Tuple.Create("Power plays", pg[0] + "/" + pc[0], pg[1] + "/" + pc[1]));
             using (var small = new Font("Segoe UI", 9f))

@@ -19,6 +19,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   any column. Synced with crosscrease.com's Leaderboards page; a click on a player opens their stats.
 - **Profile cards** in the friends list: rest the pointer on a player to see the full status line, their name and
   short stats in each game, and whether you are friends.
+- **Stats** opens on your own profile, with you first in the player list. **Latest games** shows every game
+  (**Show all N games**), and **All stats** on a game opens its team stats and goals as on crosscrease.com.
+- The **Join CrossCreaseNet** button no longer draws its CC mark over the first letter.
 - **Watch live rink** opens a game's rink on the Online page (with a red live dot); the rink no longer opens by itself.
 - **Stats page**: every player's stats per game, synced with crosscrease.com's Players page: Online Versus rank and
   record, goals, shutouts, streak and team stats, club hockey and Online Team Play leaderboards, latest games. **My

@@ -314,8 +314,12 @@ namespace CrossCrease
             leaderboardsPage = new LeaderboardsPage { Dock = DockStyle.Fill, Visible = false };
             leaderboardsPage.PlayerClicked += delegate(object sender, StatsEventArgs e) { ShowStats(e.Game, e.Name); };
             onlinePage.WatchStats += delegate(object sender, StatsEventArgs e) { ShowStats(e.Game, e.Name); };
-            statsPage.OwnNames = delegate { return friends.SelfLinks; };
-            topBar.PageChosen += delegate(object sender, PageEventArgs e) { ShowPage(e.Page); };
+            statsPage.OwnNames = OwnNames;
+            topBar.PageChosen += delegate(object sender, PageEventArgs e)
+            {
+                ShowPage(e.Page);
+                if (e.Page == LauncherPage.Stats) statsPage.OpenOwn(); // the Stats tab opens on your own profile
+            };
             topBar.ProfileClicked += delegate(object sender, PointEventArgs e) { ShowProfileMenu(e.Screen); };
             topBar.FriendsClicked += delegate { SetFriendsOpen(!friends.Visible); };
             profileMenu = new ContextMenuStrip
@@ -323,6 +327,21 @@ namespace CrossCrease
                 Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors()),
                 ShowImageMargin = false, BackColor = Color.FromArgb(28, 31, 38), ForeColor = Ui.Text, Font = new Font("Segoe UI", 10f)
             };
+        }
+
+        // This player's name in each game: the names their CrossCreaseNet ID uses there, and else the
+        // online ID set in the game's profile (NHL 17's "online_id").
+        Dictionary<string, string> OwnNames()
+        {
+            var names = new Dictionary<string, string>(friends.SelfLinks);
+            foreach (var item in items)
+            {
+                string id = item.Profile.id;
+                if (string.IsNullOrEmpty(id) || names.ContainsKey(id) || FindSetting(item.Profile, "online_id") == null) continue;
+                string value = SettingValue(item.Profile, "online_id");
+                if (!string.IsNullOrWhiteSpace(value)) names[id] = value.Trim();
+            }
+            return names;
         }
 
         void ShowPage(LauncherPage page)
@@ -349,7 +368,8 @@ namespace CrossCrease
         void ShowStats(string game, string name)
         {
             ShowPage(LauncherPage.Stats);
-            statsPage.Open(game, name);
+            if (name == null) statsPage.OpenOwn();
+            else statsPage.Open(game, name);
         }
 
         void ShowProfileMenu(Point screen)

@@ -121,11 +121,14 @@ copy of the website.
   (shots, hits, blocked shots, faceoffs, passing, penalty minutes, power plays). **Watch live rink** (with the red
   live dot) opens it, **Hide rink** closes it; up to four at a time. The page updates every 10 seconds, an open rink
   twice a second, and nothing is fetched while the page is hidden.
-- **Stats**: every player of a game (online first, with search) and the chosen player's stats: the Online Versus line
+- **Stats**: opens on your own profile (the name your CrossCreaseNet ID, or the game's online ID, uses there), with
+  you first in the list and then every other player of the game (online first, with search). The chosen player's stats: the Online Versus line
   where the server rates games (rank and rating, competitive and overall record, goals, shutouts, streak, and shots,
   hits, penalty minutes, power play, faceoffs and passing once games send team stats), otherwise the record of every
   online game; the club hockey and Online Team Play leaderboards (points, goals, assists, shots, hits, faceoffs,
-  penalty minutes, takeaways, saves, ice time, rank tiers); and the latest games. **My stats** opens your own name in
+  penalty minutes, takeaways, saves, ice time, rank tiers); and the latest games: ten at first, **Show all N games**
+  for every one, and **All stats** on a game opens its saved team stats (shots, hits, blocked shots, passing,
+  faceoffs, time on attack, penalty minutes, power plays) and its goals. **My stats** opens your own name in
   each game (the names your CrossCreaseNet ID uses there); clicking a player anywhere in the launcher opens theirs.
   **crosscrease.com ↗** opens the same player on the website.
 - **Leaderboards**, per game: what all finished online games added up to (goals a game, overtimes, shootouts, save
