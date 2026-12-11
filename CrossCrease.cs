@@ -158,6 +158,8 @@ namespace CrossCrease
         // A password or other secret: typed into a masked box and stored encrypted for the
         // Windows user (DPAPI) in the game's settings.json.
         public bool secret { get; set; }
+        // Rarely changed (for example the server address): Game settings keeps it under "Advanced".
+        public bool advanced { get; set; }
         // Offered when the player changes a saved value (for example renaming an online ID on the server).
         public SettingChange on_change { get; set; }
     }
@@ -1365,6 +1367,9 @@ namespace CrossCrease
         public event EventHandler SelectionChanged;
         public event EventHandler<ItemEventArgs> ItemActivated;
         public event EventHandler<ItemEventArgs> ItemMenuRequested;
+        // The small settings button on a hovered cover: opens that game's Game settings.
+        public event EventHandler<ItemEventArgs> ItemSettingsRequested;
+        bool gearHover;
 
         public LibraryView()
         {
@@ -1477,6 +1482,19 @@ namespace CrossCrease
             if (IsHandleCreated && !draggingThumb) UpdateHover(PointToClient(MousePosition));
         }
 
+        // Where the settings button sits on a cover, following the cover as it lifts.
+        RectangleF GearRect(int index)
+        {
+            var rect = CardRect(index);
+            float t = index < lift.Length ? lift[index] : 0f;
+            float scale = 1f + LiftScale * t, w = rect.Width * scale, h = rect.Height * scale;
+            float left = rect.X + (rect.Width - w) / 2f, top = rect.Y + (rect.Height - h) / 2f - Ui.F(8) * t;
+            float d = Ui.F(34);
+            return new RectangleF(left + w - d - Ui.F(8), top + Ui.F(8), d, d);
+        }
+
+        bool HasGear(int index) { return index >= 0 && index < items.Count && index == hover && items[index].State != GameState.Planned && ItemSettingsRequested != null; }
+
         int HitTest(Point point)
         {
             for (int i = 0; i < items.Count; i++)
@@ -1506,6 +1524,8 @@ namespace CrossCrease
                 Cursor = index >= 0 ? Cursors.Hand : Cursors.Default;
                 StartAnimation();
             }
+            bool overGear = HasGear(index) && GearRect(index).Contains(point);
+            if (overGear != gearHover) { gearHover = overGear; InvalidateCard(index); }
         }
 
         // ----- Animation -----------------------------------------------------------------
@@ -1600,6 +1620,11 @@ namespace CrossCrease
             int index = HitTest(e.Location);
             if (index < 0) return;
             Select(index);
+            if (e.Button == MouseButtons.Left && HasGear(index) && GearRect(index).Contains(e.Location))
+            {
+                ItemSettingsRequested(this, new ItemEventArgs { Item = items[index] });
+                return;
+            }
             if (e.Button == MouseButtons.Right && ItemMenuRequested != null)
                 ItemMenuRequested(this, new ItemEventArgs { Item = items[index], ScreenLocation = PointToScreen(e.Location) });
         }
@@ -1768,6 +1793,20 @@ namespace CrossCrease
             using (var path = Ui.Rounded(card, radius))
             using (var border = new Pen(Color.FromArgb((int)(26 + 64 * t), Ui.Mix(Color.White, item.Accent, 0.45f * t)), Math.Max(1f, Ui.Scale)))
                 g.DrawPath(border, path);
+
+            if (HasGear(index) && t > 0.05f)
+            {
+                // Fades in with the lift; a gear glyph from Windows' own icon font.
+                var gear = GearRect(index);
+                int alpha = (int)(255 * Math.Min(1f, t * 1.6f));
+                using (var fill = new SolidBrush(Color.FromArgb(alpha * (gearHover ? 235 : 190) / 255, gearHover ? Color.FromArgb(46, 52, 63) : Color.FromArgb(14, 16, 21))))
+                    g.FillEllipse(fill, gear);
+                using (var ring = new Pen(Color.FromArgb(alpha * 90 / 255, 255, 255, 255), Math.Max(1f, Ui.Scale)))
+                    g.DrawEllipse(ring, gear);
+                using (var icon = new Font("Segoe MDL2 Assets", 11f))
+                    TextRenderer.DrawText(g, "\uE713", icon, Rectangle.Round(gear), Color.FromArgb(alpha, Ui.Text),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
 
             if (isSelected)
             {
@@ -2256,6 +2295,7 @@ namespace CrossCrease
             hero = new HeroPanel { Dock = DockStyle.Top, TabIndex = 1 };
             hero.PrimaryButton.Click += delegate { ActivateItem(library.SelectedItem); };
             hero.SettingsButton.Click += delegate { ShowGameSettings(library.SelectedItem); };
+            library.ItemSettingsRequested += delegate(object sender, ItemEventArgs e) { ShowGameSettings(e.Item); };
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };

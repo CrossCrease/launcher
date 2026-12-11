@@ -4,6 +4,11 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
+  Downloads, Cover & shortcut, Help). Each menu entry shows where things stand ("900p · 60 fps", "Up to date") with an
+  amber dot when something needs you, and the window opens on that page (game not found, download needed) or else on
+  Play. Options sit on one row each; their explanations open from a small ⓘ. A setting a game marks `advanced` (NHL 17's
+  server address) sits under **Advanced**. A settings button now appears on a cover when you point at it.
 - **Friends list** on the right of the window: your CrossCreaseNet friends with the game and place each one is in (or
   "In the launcher"), friend requests with accept and decline, **Online now** (everyone else in a game or the launcher)
   and **All players** (every registered player), each with one click to add. Add a friend by name; right-click to remove,

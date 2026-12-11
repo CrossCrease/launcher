@@ -49,7 +49,8 @@
       "label": "Server",
       "description": "Type default to use the CrossCrease server, or enter a host name or IP address.",
       "pattern": "^[a-zA-Z0-9.:-]{1,253}$",
-      "default": "default"
+      "default": "default",
+      "advanced": true
     }
   ],
   "play_settings": ["online_id", "password", "server_address"],
