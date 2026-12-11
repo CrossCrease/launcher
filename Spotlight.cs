@@ -16,6 +16,9 @@ namespace CrossCrease
 
     public sealed class SpotLive { public string Score, Detail; }
 
+    // A finished online game: teams, score, who played, and when.
+    public sealed class SpotResult { public string Home, Away, Detail, Players; public int HomeScore, AwayScore; public bool Scored; }
+
     public sealed class SpotInfo
     {
         public string About, Tag;
@@ -27,6 +30,7 @@ namespace CrossCrease
         public DateTime? WeekEnd;
         public int StepMinutes = 60;
         public readonly List<SpotLive> Live = new List<SpotLive>();
+        public readonly List<SpotResult> Results = new List<SpotResult>();
     }
 
     // The spotlight at the top of the library: the selected game with its cover, what state it is in,
@@ -50,6 +54,8 @@ namespace CrossCrease
         public readonly FlatButton OnlineButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Online now" };
         public readonly FlatButton BoardsButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Leaderboards" };
         public event EventHandler LiveClicked;
+        // A latest result was clicked (the Online page lists them).
+        public event EventHandler ResultsClicked;
         FlatButton[] shownButtons = new FlatButton[0];
         readonly ToolTip tips = new ToolTip { InitialDelay = 250, AutoPopDelay = 15000 };
         Bitmap cache;
@@ -61,14 +67,14 @@ namespace CrossCrease
         readonly List<Rectangle> liveRects = new List<Rectangle>();
         readonly List<Rectangle> modeRects = new List<Rectangle>();
         bool showWeek;
-        int hoverMode = -1, hoverLive = -1, hoverClip = -1;
+        int hoverMode = -1, hoverLive = -1, hoverClip = -1, hoverResult = -1;
         // Text drawn shorter than it is (ending in "..."): where, and the whole text, shown on hover.
         readonly List<KeyValuePair<Rectangle, string>> clipped = new List<KeyValuePair<Rectangle, string>>();
 
         public HeroPanel()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = Ui.S(344);
+            Height = SpotHeight;
             BackColor = Ui.Background;
             foreach (var button in new[] { PrimaryButton, SettingsButton, FolderButton, OnlineButton, BoardsButton })
             {
@@ -79,7 +85,11 @@ namespace CrossCrease
 
         int PadX { get { return Ui.S(32); } }
         int PadY { get { return Ui.S(28); } }
-        public Size PosterSize { get { int h = Height - PadY * 2; return new Size(h * 2 / 3, h); } }
+        // The spotlight itself; the latest results add a row under it.
+        int SpotHeight { get { return Ui.S(344); } }
+        int ResultsHeight { get { return Ui.S(104); } }
+        bool HasResults { get { return Server && Info.Results.Count > 0; } }
+        public Size PosterSize { get { int h = SpotHeight - PadY * 2; return new Size(h * 2 / 3, h); } }
         bool Server { get { return Info != null && Info.HasServer && Item != null; } }
 
         public void SetButtons(params FlatButton[] buttons)
@@ -101,6 +111,8 @@ namespace CrossCrease
 
         public void SetContent()
         {
+            int height = SpotHeight + (HasResults ? ResultsHeight : 0);
+            if (Height != height) Height = height;
             DisposeCache();
             PerformLayout();
             Invalidate(true);
@@ -126,7 +138,7 @@ namespace CrossCrease
                 for (int i = 0; i < rows; i++) modeRects.Add(new Rectangle(x + Ui.S(8), inner + i * rowHeight, w - Ui.S(16), rowHeight));
                 int bottom = inner + rows * rowHeight + Ui.S(10);
                 bool week = Server && Info.Week != null && Info.Week.Length > 1 && Sum(Info.Week) > 0;
-                if (week && bottom + Ui.S(118) <= Height - PadY) { showWeek = true; bottom += Ui.S(118); }
+                if (week && bottom + Ui.S(118) <= SpotHeight - PadY) { showWeek = true; bottom += Ui.S(118); }
                 sideRect = new Rectangle(x, y, w, bottom - y);
                 infoRight = x - Ui.S(32);
             }
@@ -152,7 +164,7 @@ namespace CrossCrease
             liveRects.Clear();
             if (Server)
             {
-                int th = Ui.S(58), ty = Height - PadY - th, tx = infoX, tw = Ui.S(112), tg = Ui.S(8);
+                int th = Ui.S(58), ty = SpotHeight - PadY - th, tx = infoX, tw = Ui.S(112), tg = Ui.S(8);
                 foreach (var live in Info.Live)
                 {
                     int lw = Ui.S(250);
@@ -167,8 +179,21 @@ namespace CrossCrease
                     tx += tw + tg;
                 }
             }
+            // The latest results: one card each, as many as fit across.
+            resultRects.Clear();
+            if (HasResults)
+            {
+                int cw = Ui.S(236), ch = Ui.S(58), cg = Ui.S(10), cy = SpotHeight + Ui.S(30), cx = PadX;
+                for (int i = 0; i < Info.Results.Count; i++)
+                {
+                    if (cx + cw > Width - PadX) break;
+                    resultRects.Add(new Rectangle(cx, cy, cw, ch));
+                    cx += cw + cg;
+                }
+            }
             DisposeCache();
         }
+        readonly List<Rectangle> resultRects = new List<Rectangle>();
 
         static int Sum(int[] values) { int s = 0; foreach (int v in values) s += v; return s; }
 
@@ -196,8 +221,23 @@ namespace CrossCrease
         {
             base.OnMouseMove(e);
             int live = liveRects.FindIndex(delegate(Rectangle r) { return r.Contains(e.Location); });
+            int result = resultRects.FindIndex(delegate(Rectangle r) { return r.Contains(e.Location); });
+            if (result != hoverResult)
+            {
+                hoverResult = result;
+                DisposeCache();
+                Invalidate();
+                tips.Hide(this);
+                if (result >= 0 && result < Info.Results.Count)
+                {
+                    var x = Info.Results[result];
+                    string tip = x.Home + "  " + (x.Scored ? x.HomeScore + " \u2013 " + x.AwayScore : "v") + "  " + x.Away +
+                        (string.IsNullOrEmpty(x.Players) ? "" : "\n" + x.Players) + "\n" + x.Detail;
+                    tips.Show(tip, this, resultRects[result].Left, resultRects[result].Bottom + Ui.S(4));
+                }
+            }
             int mode = Info != null && Info.Modes.Count > 0 ? modeRects.FindIndex(delegate(Rectangle r) { return r.Contains(e.Location); }) : -1;
-            Cursor = live >= 0 ? Cursors.Hand : Cursors.Default;
+            Cursor = live >= 0 || result >= 0 ? Cursors.Hand : Cursors.Default;
             if (live != hoverLive) { hoverLive = live; DisposeCache(); Invalidate(); }
             if (mode != hoverMode)
             {
@@ -223,7 +263,7 @@ namespace CrossCrease
             base.OnMouseLeave(e);
             tips.Hide(this);
             hoverClip = -1;
-            if (hoverMode >= 0 || hoverLive >= 0) { hoverMode = hoverLive = -1; DisposeCache(); Invalidate(); }
+            if (hoverMode >= 0 || hoverLive >= 0 || hoverResult >= 0) { hoverMode = hoverLive = hoverResult = -1; DisposeCache(); Invalidate(); }
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
@@ -231,6 +271,8 @@ namespace CrossCrease
             base.OnMouseClick(e);
             if (e.Button == MouseButtons.Left && LiveClicked != null && liveRects.Exists(delegate(Rectangle r) { return r.Contains(e.Location); }))
                 LiveClicked(this, EventArgs.Empty);
+            if (e.Button == MouseButtons.Left && ResultsClicked != null && resultRects.Exists(delegate(Rectangle r) { return r.Contains(e.Location); }))
+                ResultsClicked(this, EventArgs.Empty);
         }
 
         // ----- painting ------------------------------------------------------------------------------
@@ -267,6 +309,7 @@ namespace CrossCrease
                 DrawCover(g);
                 DrawInfo(g);
                 if (Server) DrawStrip(g);
+                if (HasResults) DrawResults(g);
                 if (!sideRect.IsEmpty) DrawSide(g);
                 if (Progress >= 0f)
                 {
@@ -491,6 +534,34 @@ namespace CrossCrease
             }
         }
 
+        // "Latest results": the score in a box (the winner's side brighter), the teams, mode and when.
+        void DrawResults(Graphics g)
+        {
+            using (var headFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            using (var scoreFont = new Font("Segoe UI", 12f, FontStyle.Bold))
+            using (var teamFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            using (var smallFont = new Font("Segoe UI", 8.5f))
+            {
+                Draw(g, "LATEST RESULTS", headFont, Ui.Muted, PadX, SpotHeight + Ui.S(6));
+                for (int i = 0; i < resultRects.Count && i < Info.Results.Count; i++)
+                {
+                    var r = resultRects[i];
+                    var x = Info.Results[i];
+                    Tile(g, r, Color.Empty, i == hoverResult);
+                    var box = new Rectangle(r.X + Ui.S(8), r.Y + Ui.S(8), Ui.S(56), r.Height - Ui.S(16));
+                    using (var path = Ui.Rounded(box, Ui.F(7)))
+                    using (var fill = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(fill, path);
+                    string score = x.Scored ? x.HomeScore + "\u2013" + x.AwayScore : "\u2013";
+                    Clip(g, score, scoreFont, Ui.Text, box, false, true, true);
+                    int tx = box.Right + Ui.S(10), tw = r.Right - tx - Ui.S(10);
+                    bool homeWon = x.Scored && x.HomeScore > x.AwayScore, awayWon = x.Scored && x.AwayScore > x.HomeScore;
+                    Clip(g, x.Home, teamFont, homeWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(6), tw, Ui.S(18)));
+                    Clip(g, x.Away, teamFont, awayWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(22), tw, Ui.S(18)));
+                    Clip(g, x.Detail, smallFont, Ui.Dim, new Rectangle(tx, r.Y + Ui.S(39), tw, Ui.S(16)));
+                }
+            }
+        }
+
         void DrawSide(Graphics g)
         {
             var r = sideRect;
@@ -648,7 +719,7 @@ namespace CrossCrease
             return string.Join("\n", lines.ToArray());
         }
 
-        static void Clip(Graphics g, string text, Font font, Color color, Rectangle area, bool alignRight = false, bool center = false)
+        static void Clip(Graphics g, string text, Font font, Color color, Rectangle area, bool alignRight = false, bool center = false, bool middle = false)
         {
             if (string.IsNullOrEmpty(text) || area.Width <= 0) return;
             using (var brush = new SolidBrush(color))
@@ -656,6 +727,7 @@ namespace CrossCrease
             {
                 if (alignRight) format.Alignment = StringAlignment.Far;
                 if (center) format.LineAlignment = StringAlignment.Center;
+                if (middle) format.Alignment = StringAlignment.Center;
                 g.DrawString(text, font, brush, area, format);
             }
         }
@@ -678,6 +750,7 @@ namespace CrossCrease
         readonly Dictionary<string, Dictionary<string, object>> webGames = new Dictionary<string, Dictionary<string, object>>();
         readonly Dictionary<string, Dictionary<string, object>> webServers = new Dictionary<string, Dictionary<string, object>>();
         readonly Dictionary<string, List<Dictionary<string, object>>> webLive = new Dictionary<string, List<Dictionary<string, object>>>();
+        List<Dictionary<string, object>> webResults = new List<Dictionary<string, object>>(); // newest first, every game
         System.Windows.Forms.Timer webPoll;
         bool webLoading;
 
@@ -718,6 +791,7 @@ namespace CrossCrease
                         {
                             webLive.Clear();
                             foreach (var game in Web.Items(matches, "games")) webLive[Web.Str(game, "game")] = Web.Items(game, "live");
+                            webResults = Web.Items(matches, "results");
                         }
                         RefreshSpotlight();
                     });
@@ -798,6 +872,34 @@ namespace CrossCrease
                     }
                     info.Live.Add(new SpotLive { Score = score, Detail = detail });
                 }
+            foreach (var m in webResults)
+            {
+                if (Web.Str(m, "game") != id) continue;
+                if (info.Results.Count >= 6) break;
+                var sides = Web.Items(m, "sides");
+                var home = sides.Count > 0 ? sides[0] : null;
+                var away = sides.Count > 1 ? sides[1] : null;
+                var players = new List<string>();
+                foreach (var side in sides)
+                {
+                    var names = new List<string>();
+                    foreach (var p in Web.Arr(side, "players")) if (p is string) names.Add((string)p);
+                    players.Add(names.Count > 0 ? string.Join(", ", names.ToArray()) : "?");
+                }
+                string detail = Web.Str(m, "mode");
+                if (Web.Bool(m, "shootout")) detail += " \u00B7 shootout";
+                else if (Web.Bool(m, "overtime")) detail += " \u00B7 overtime";
+                string when = Web.Ago(Web.Time(m, "endedAt") ?? Web.Time(m, "startedAt"));
+                if (when.Length > 0) detail += (detail.Length > 0 ? " \u00B7 " : "") + when;
+                info.Results.Add(new SpotResult {
+                    Home = Web.Str(home, "team") == "" ? "Home" : Web.Str(home, "team"),
+                    Away = Web.Str(away, "team") == "" ? "Away" : Web.Str(away, "team"),
+                    HomeScore = Web.Int(home, "score"), AwayScore = Web.Int(away, "score"),
+                    Scored = Web.Has(home, "score") && Web.Has(away, "score"),
+                    Players = players.Count > 1 ? players[0] + " v " + players[1] : "",
+                    Detail = detail
+                });
+            }
             return info;
         }
 

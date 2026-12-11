@@ -2312,6 +2312,7 @@ namespace CrossCrease
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
             hero.OnlineButton.Click += delegate { OpenOnline(); };
             hero.LiveClicked += delegate { OpenOnline(); };
+            hero.ResultsClicked += delegate { OpenOnline(); };
             hero.BoardsButton.Click += delegate
             {
                 var item = library.SelectedItem;
