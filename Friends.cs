@@ -20,6 +20,8 @@ namespace CrossCrease
     sealed class FriendPerson
     {
         public string Id = "", Name = "", Status = "offline", Game = "", GameName = "", Where = "", Relation = "none";
+        // The names this player uses in each game (game id -> name), to open their stats.
+        public Dictionary<string, string> Links = new Dictionary<string, string>();
         public bool Online { get { return Status != "offline" && Status.Length > 0; } }
     }
 
@@ -30,6 +32,7 @@ namespace CrossCrease
         public List<FriendPerson> Outgoing = new List<FriendPerson>();
         public List<FriendPerson> OnlineNow = new List<FriendPerson>();
         public List<FriendPerson> Everyone = new List<FriendPerson>();
+        public Dictionary<string, string> SelfLinks = new Dictionary<string, string>();
         public int OnlineCount, EveryoneTotal, Registered;
     }
 
@@ -51,6 +54,10 @@ namespace CrossCrease
         public event EventHandler JoinRequested, CloseRequested, SignedOut;
         // Incoming friend requests changed (the top bar's Friends button shows the count).
         public event EventHandler CountsChanged;
+        // "View stats" on a player: their name in a game.
+        public event EventHandler<StatsEventArgs> StatsRequested;
+        // This player's own names per game (from CrossCreaseNet), for "My stats".
+        public Dictionary<string, string> SelfLinks { get { return snap != null ? snap.SelfLinks : new Dictionary<string, string>(); } }
 
         readonly TextBox search = new TextBox();
         readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = SlowSeconds * 1000 };
@@ -191,6 +198,9 @@ namespace CrossCrease
             int status = me.Call(new Dictionary<string, object> { { "op", "state" } }, out answer);
             if (status != 200) { signedOut = status == 401 && Flag(answer, "signedOut"); error = CrossCreaseId.Problem(status, answer); return null; }
             var snap = new FriendsSnapshot();
+            object self;
+            if (answer.TryGetValue("self", out self) && self is Dictionary<string, object>)
+                foreach (var link in Items((Dictionary<string, object>)self, "links")) snap.SelfLinks[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
             foreach (var f in Items(answer, "friends")) snap.Friends.Add(Person(f, "friend"));
             foreach (var f in Items(answer, "incoming")) snap.Incoming.Add(Person(f, "received"));
             foreach (var f in Items(answer, "outgoing")) snap.Outgoing.Add(Person(f, "sent"));
@@ -245,6 +255,7 @@ namespace CrossCrease
             if (p.Status.Length == 0) p.Status = "offline";
             object where;
             if (item.TryGetValue("where", out where)) p.Where = WhereText(where as Dictionary<string, object>);
+            foreach (var link in Items(item, "links")) p.Links[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
             return p;
         }
 
@@ -363,6 +374,16 @@ namespace CrossCrease
         void ShowPersonMenu(FriendPerson p, Point screen)
         {
             menu.Items.Clear();
+            // Stats per game the player has a name in; the game they are playing first.
+            var games = new List<string>(p.Links.Keys);
+            games.Sort((a, b) => (b == p.Game).CompareTo(a == p.Game) != 0 ? (b == p.Game).CompareTo(a == p.Game) : string.CompareOrdinal(a, b));
+            foreach (var game in games)
+            {
+                string g = game, n = p.Links[game];
+                menu.Items.Add("View " + Games.Name(g) + " stats" + (n != p.Name ? " (" + n + ")" : ""), null,
+                    delegate { if (StatsRequested != null) StatsRequested(this, new StatsEventArgs { Game = g, Name = n }); });
+            }
+            if (games.Count > 0) menu.Items.Add(new ToolStripSeparator());
             if (p.Relation == "friend")
             {
                 menu.Items.Add("Remove " + p.Name + " from friends", null, delegate
@@ -905,7 +926,7 @@ namespace CrossCrease
             friends.CloseRequested += delegate { SetFriendsOpen(false); };
             friends.SignedOut += delegate { RefreshCrossCreaseNetButton(); };
             friends.CountsChanged += delegate { UpdateFriendsButton(); };
-            topBar.FriendsButton.Click += delegate { SetFriendsOpen(!friends.Visible); };
+            friends.StatsRequested += delegate(object sender, StatsEventArgs e) { ShowStats(e.Game, e.Name); };
             friends.Start();
             UpdateFriendsButton();
         }
@@ -922,11 +943,7 @@ namespace CrossCrease
 
         void UpdateFriendsButton()
         {
-            int incoming = friends.IncomingCount;
-            topBar.FriendsButton.Text = incoming > 0 ? "Friends (" + incoming + ")" : "Friends";
-            topBar.FriendsButton.Kind = friends.Visible ? ButtonKind.Secondary : ButtonKind.Ghost;
-            topBar.PerformLayout();
-            topBar.Invalidate(true);
+            topBar.SetFriends(friends.Visible, friends.IncomingCount);
         }
     }
 }

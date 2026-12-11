@@ -231,11 +231,7 @@ namespace CrossCrease
         void RefreshCrossCreaseNetButton()
         {
             var id = CrossCreaseId.Load();
-            topBar.IdButton.Text = id == null ? "Join CrossCreaseNet" : id.Name;
-            topBar.IdButton.Kind = id == null ? ButtonKind.Secondary : ButtonKind.Ghost;
-            topBar.IdButton.Mark = id == null ? ButtonMark.CrossCrease : ButtonMark.None;
-            topBar.PerformLayout();
-            topBar.Invalidate(true);
+            topBar.SetProfile(id == null ? null : id.Id, id == null ? null : id.Name);
         }
 
         void ShowCrossCreaseNet()

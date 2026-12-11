@@ -416,6 +416,32 @@ namespace CrossCrease
 
         public static readonly Color Blue = Color.FromArgb(92, 170, 255);
 
+        // A player's round avatar: their initial on a colour of their own (from the id), tinted toward the theme.
+        public static void DrawAvatar(Graphics g, Rectangle a, string id, string name)
+        {
+            int hash = 0;
+            foreach (char c in id ?? name ?? "") hash = hash * 31 + c;
+            var color = Mix(FromHsl(Math.Abs(hash % 360), 0.38f, 0.40f), Theme, 0.15f);
+            using (var brush = new SolidBrush(color)) g.FillEllipse(brush, a);
+            string letter = !string.IsNullOrEmpty(name) ? name.Substring(0, 1).ToUpperInvariant() : "?";
+            using (var font = new Font("Segoe UI Semibold", Math.Max(7f, a.Height / Scale * 0.34f), FontStyle.Bold))
+                TextRenderer.DrawText(g, letter, font, a, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
+        }
+
+        // Two people (the friends icon), drawn as lines so it stays sharp at every scale.
+        public static void DrawPeople(Graphics g, Rectangle r, Color color)
+        {
+            float w = r.Width;
+            using (var pen = new Pen(color, F(1.6f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.DrawEllipse(pen, r.X + w * 0.12f, r.Y + w * 0.08f, w * 0.38f, w * 0.38f);
+                g.DrawArc(pen, r.X - w * 0.02f, r.Y + w * 0.56f, w * 0.66f, w * 0.7f, 195, 150);
+                g.DrawArc(pen, r.X + w * 0.56f, r.Y + w * 0.12f, w * 0.3f, w * 0.3f, 270, 220);
+                g.DrawArc(pen, r.X + w * 0.5f, r.Y + w * 0.6f, w * 0.52f, w * 0.6f, 230, 110);
+            }
+        }
+
         public static string StateCaption(LibraryItem item)
         {
             if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update required";
@@ -855,63 +881,73 @@ namespace CrossCrease
         }
     }
 
+    public enum LauncherPage { Library, Online, Stats }
+
+    // The top bar: logo, the page tabs (Library, Online, Stats), and on the right a launcher update
+    // when there is one, the player's CrossCreaseNet chip (avatar and name, or Join) and the friends
+    // button. The chip opens a menu that also holds the rarely needed tools (reload games, import a
+    // profile, the profiles folder).
     sealed class TopBar : Control
     {
-        public readonly FlatButton ImportButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Import profile" };
-        public readonly FlatButton RefreshButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Refresh" };
-        public readonly FlatButton FolderButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Profiles folder" };
         // Shown when a newer launcher release exists.
         public readonly FlatButton UpdateButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Launcher update", Visible = false };
-        // CrossCreaseNet: "Join CrossCreaseNet", or the signed-in CrossCrease name.
-        public readonly FlatButton IdButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Join CrossCreaseNet", Mark = ButtonMark.CrossCrease };
-        // Shows or hides the friends list on the right (Friends.cs); "Friends (2)" with open requests.
-        public readonly FlatButton FriendsButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Friends" };
+
+        public event EventHandler<PageEventArgs> PageChosen;
+        public event EventHandler<PointEventArgs> ProfileClicked;
+        public event EventHandler FriendsClicked;
+
+        LauncherPage page = LauncherPage.Library;
+        string profileName, profileId; // null: not signed in to CrossCreaseNet
+        int requests;
+        bool friendsOpen;
+        object hot; // the tab (LauncherPage), "profile" or "friends" under the mouse
+        readonly Dictionary<LauncherPage, Rectangle> tabs = new Dictionary<LauncherPage, Rectangle>();
+        Rectangle profileBox, friendsBox;
+
+        public LauncherPage Page { get { return page; } set { page = value; Invalidate(); } }
+        public void SetProfile(string id, string name) { profileId = id; profileName = name; PerformLayout(); Invalidate(); }
+        public void SetFriends(bool open, int incoming) { friendsOpen = open; requests = incoming; Invalidate(); }
 
         public TopBar()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Ui.S(54);
             BackColor = Ui.Background;
-            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton, IdButton, FriendsButton })
-            {
-                button.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
-                Controls.Add(button);
-            }
+            UpdateButton.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
+            Controls.Add(UpdateButton);
         }
+
+        static Font TabFont() { return new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold); }
 
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            int h = Ui.S(34), gap = Ui.S(4);
-            var order = new[] { FriendsButton, IdButton, FolderButton, RefreshButton, ImportButton, UpdateButton };
-            // In a narrow window the buttons must not run over the logo: Profiles folder goes first,
-            // then Import profile (both rarely needed); CrossCreaseNet, Refresh and a launcher update
-            // always stay.
-            var hidden = new List<FlatButton>();
-            foreach (var drop in new[] { null, FolderButton, ImportButton })
+            int h = Ui.S(36), cy = Height / 2, x = Width - Ui.S(22);
+            friendsBox = new Rectangle(x - h, cy - h / 2, h, h);
+            x = friendsBox.X - Ui.S(8);
+            int chipWidth;
+            using (var font = TabFont())
             {
-                if (drop != null) hidden.Add(drop);
-                int total = 0;
-                foreach (var button in order)
-                    if (IsShown(button) && !hidden.Contains(button)) total += button.PreferredWidth() + gap;
-                if (Width - Ui.S(22) - total >= BrandRight() + Ui.S(16)) break;
-            }
-            int x = Width - Ui.S(22);
-            foreach (var button in order)
-            {
-                bool show = IsShown(button) && !hidden.Contains(button);
-                if (button != UpdateButton) button.Visible = show;
-                if (!show) continue;
-                int w = button.PreferredWidth();
-                x -= w;
-                button.SetBounds(x, (Height - h) / 2, w, h);
-                x -= gap;
+                if (profileName != null) chipWidth = Ui.S(8) + Ui.S(26) + Ui.S(9) + TextRenderer.MeasureText(profileName, font).Width + Ui.S(14);
+                else chipWidth = Ui.S(14) + Ui.S(18) + Ui.S(8) + TextRenderer.MeasureText("Join CrossCreaseNet", font).Width + Ui.S(16);
+                profileBox = new Rectangle(x - chipWidth, cy - h / 2, chipWidth, h);
+                x = profileBox.X - Ui.S(10);
+                if (UpdateButton.Visible)
+                {
+                    int w = UpdateButton.PreferredWidth();
+                    UpdateButton.SetBounds(x - w, cy - h / 2, w, h);
+                }
+                // Tabs after the logo.
+                int tx = BrandRight() + Ui.S(26);
+                tabs.Clear();
+                foreach (LauncherPage p in new[] { LauncherPage.Library, LauncherPage.Online, LauncherPage.Stats })
+                {
+                    int w = TextRenderer.MeasureText(p.ToString(), font).Width + Ui.S(24);
+                    tabs[p] = new Rectangle(tx, 0, w, Height);
+                    tx += w;
+                }
             }
         }
-
-        // Import profile, Refresh and Profiles folder are always offered; the update button only when
-        // the launcher made it visible.
-        bool IsShown(FlatButton button) { return button == UpdateButton ? UpdateButton.Visible : true; }
 
         // Right edge of the logo and version text.
         int BrandRight()
@@ -922,6 +958,33 @@ namespace CrossCrease
             using (var versionFont = new Font("Segoe UI", 8.5f))
                 right += Ui.F(8) + TextRenderer.MeasureText("v" + BuildInfo.Version, versionFont).Width;
             return (int)Math.Ceiling(right);
+        }
+
+        object HitAt(Point p)
+        {
+            foreach (var pair in tabs) if (pair.Value.Contains(p)) return pair.Key;
+            if (profileBox.Contains(p)) return "profile";
+            if (friendsBox.Contains(p)) return "friends";
+            return null;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var now = HitAt(e.Location);
+            if (!Equals(now, hot)) { hot = now; Cursor = now != null ? Cursors.Hand : Cursors.Default; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = null; Invalidate(); }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button != MouseButtons.Left) return;
+            var hit = HitAt(e.Location);
+            if (hit is LauncherPage) { if (PageChosen != null) PageChosen(this, new PageEventArgs { Page = (LauncherPage)hit }); }
+            else if ("profile".Equals(hit)) { if (ProfileClicked != null) ProfileClicked(this, new PointEventArgs { Screen = PointToScreen(new Point(profileBox.Left, profileBox.Bottom + Ui.S(4))) }); }
+            else if ("friends".Equals(hit)) { if (FriendsClicked != null) FriendsClicked(this, EventArgs.Empty); }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -954,8 +1017,75 @@ namespace CrossCrease
                 var versionSize = g.MeasureString(version, versionFont);
                 g.DrawString(version, versionFont, dim, right + Ui.F(8), cy - versionSize.Height / 2f + Ui.F(4));
             }
+
+            using (var font = TabFont())
+            {
+                // Tabs: the chosen one in full white with a line in the theme colour under it.
+                foreach (var pair in tabs)
+                {
+                    bool chosen = pair.Key == page, over = Equals(hot, pair.Key);
+                    TextRenderer.DrawText(g, pair.Key.ToString(), font, pair.Value, chosen || over ? Ui.Text : Ui.Muted,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    if (chosen)
+                    {
+                        int w = pair.Value.Width - Ui.S(24), h = Math.Max(2, Ui.S(3));
+                        using (var path = Ui.Rounded(new RectangleF(pair.Value.X + Ui.S(12), Height - h, w, h + Ui.F(3)), Ui.F(1.5f)))
+                        using (var brush = new SolidBrush(Ui.Mix(Ui.Theme, Color.White, 0.3f)))
+                            g.FillPath(brush, path);
+                    }
+                }
+
+                // The player's chip.
+                bool overProfile = Equals(hot, "profile");
+                using (var path = Ui.Rounded(profileBox, profileBox.Height / 2f))
+                using (var brush = new SolidBrush(Color.FromArgb(overProfile ? 52 : 30, 255, 255, 255)))
+                    g.FillPath(brush, path);
+                if (profileName != null)
+                {
+                    int a = Ui.S(26);
+                    var avatar = new Rectangle(profileBox.X + Ui.S(5), profileBox.Y + (profileBox.Height - a) / 2, a, a);
+                    Ui.DrawAvatar(g, avatar, profileId, profileName);
+                    TextRenderer.DrawText(g, profileName, font, new Rectangle(avatar.Right + Ui.S(9), profileBox.Y, profileBox.Right - avatar.Right - Ui.S(9), profileBox.Height),
+                        Ui.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+                }
+                else
+                {
+                    int m = Ui.S(18);
+                    Marks.Draw(g, ButtonMark.CrossCrease, new Point(profileBox.X + Ui.S(14), profileBox.Y + (profileBox.Height - m) / 2), m, 1f);
+                    TextRenderer.DrawText(g, "Join CrossCreaseNet", font, new Rectangle(profileBox.X + Ui.S(40), profileBox.Y, profileBox.Width - Ui.S(40), profileBox.Height),
+                        Ui.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+            }
+
+            // Friends: a round icon button, filled while the list is open, with a badge for requests.
+            bool overFriends = Equals(hot, "friends");
+            using (var path = Ui.Rounded(friendsBox, friendsBox.Height / 2f))
+            using (var brush = new SolidBrush(Color.FromArgb(friendsOpen ? (overFriends ? 70 : 52) : (overFriends ? 40 : 0), 255, 255, 255)))
+                g.FillPath(brush, path);
+            Ui.DrawPeople(g, Rectangle.Inflate(friendsBox, -Ui.S(9), -Ui.S(9)), friendsOpen || overFriends ? Ui.Text : Ui.Muted);
+            if (requests > 0)
+            {
+                string count = requests > 9 ? "9+" : requests.ToString();
+                using (var small = new Font("Segoe UI", 7.5f, FontStyle.Bold))
+                {
+                    int bw = Math.Max(Ui.S(16), TextRenderer.MeasureText(count, small).Width + Ui.S(6)), bh = Ui.S(16);
+                    var badge = new Rectangle(friendsBox.Right - bw + Ui.S(4), friendsBox.Y - Ui.S(2), bw, bh);
+                    using (var path = Ui.Rounded(badge, bh / 2f))
+                    using (var brush = new SolidBrush(Ui.Amber))
+                    using (var ring = new Pen(Ui.TopBarColor, Ui.F(2)))
+                    {
+                        g.FillPath(brush, path);
+                        g.DrawPath(ring, path);
+                    }
+                    TextRenderer.DrawText(g, count, small, badge, Color.FromArgb(20, 16, 8),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+            }
         }
     }
+
+    public sealed class PageEventArgs : EventArgs { public LauncherPage Page; }
+    public sealed class PointEventArgs : EventArgs { public Point Screen; }
 
     // Slim selection bar: thumbnail, title, one status line, and actions on the right.
     sealed class HeroPanel : Control
@@ -2035,6 +2165,7 @@ namespace CrossCrease
             hero.SetContent();
             library.Invalidate();
             if (friends != null) friends.Invalidate();
+            if (onlinePage != null) { onlinePage.Invalidate(true); statsPage.Invalidate(true); }
             ApplyCaptionColor();
         }
 
@@ -2042,6 +2173,14 @@ namespace CrossCrease
         {
             base.OnShown(e);
             library.Focus();
+            // "--page online" / "--page stats": open on that page (for a desktop shortcut).
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 1; i + 1 < args.Length; i++)
+                if (args[i] == "--page")
+                {
+                    if (args[i + 1] == "online") ShowPage(LauncherPage.Online);
+                    else if (args[i + 1] == "stats") ShowPage(LauncherPage.Stats);
+                }
             if (shortcutGame != null)
             {
                 var item = ItemById(shortcutGame);
@@ -2117,19 +2256,18 @@ namespace CrossCrease
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };
-            topBar.ImportButton.Click += delegate { ImportProfile(); };
-            topBar.RefreshButton.Click += delegate { ReloadProfiles(); };
-            topBar.FolderButton.Click += delegate { OpenProfilesFolder(); };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
-            topBar.IdButton.Click += delegate { ShowCrossCreaseNet(); };
             RefreshCrossCreaseNetButton();
 
             BuildFriends();
+            BuildPages();
 
             // Docking runs from the last added: the top bar spans the window, the friends list takes
             // the right side below it, the selection bar and the library the rest.
             Controls.Add(library);
             Controls.Add(hero);
+            Controls.Add(onlinePage);
+            Controls.Add(statsPage);
             Controls.Add(friends);
             Controls.Add(topBar);
 
@@ -2180,6 +2318,7 @@ namespace CrossCrease
             if (index < 0) index = items.FindIndex(delegate(LibraryItem item) { return item.State == GameState.Ready; });
             if (index < 0) index = 0;
             library.SetItems(items, index);
+            foreach (var item in items) Games.Set(item.Profile.id, item.Profile.name, item.Accent); // names and colours on Online and Stats
             RefreshShortcutIcons();
         }
 

@@ -1,0 +1,756 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace CrossCrease
+{
+    // The Online page: what is happening on the CrossCrease game servers right now, from the same
+    // answers as crosscrease.com's Matches page: each server's state, the games being played (with
+    // the live rink where the game sends positions), the players looking for a game, and the latest
+    // results.
+    sealed class OnlinePage : Control
+    {
+        readonly PageBand band = new PageBand { Dock = DockStyle.Top, Title = "Online", Label = "Live from the CrossCrease servers" };
+        readonly OnlineView view = new OnlineView { Dock = DockStyle.Fill };
+        public event EventHandler<StatsEventArgs> WatchStats;
+
+        public OnlinePage()
+        {
+            Controls.Add(view);
+            Controls.Add(band);
+            band.Chips.Add(new KeyValuePair<string, string>("", "All games"));
+            band.Chosen = "";
+            band.ChipChosen += delegate(object s, ChipEventArgs e) { band.Chosen = e.Key; band.Invalidate(); view.Filter = e.Key; view.ScrollToTop(); };
+            view.GamesSeen += delegate
+            {
+                // A chip per game server the website knows.
+                band.Chips.RemoveRange(1, band.Chips.Count - 1);
+                foreach (var game in view.GameIds) band.Chips.Add(new KeyValuePair<string, string>(game, Games.Name(game)));
+                band.Invalidate();
+            };
+            view.PlayerClicked += delegate(object s, StatsEventArgs e) { if (WatchStats != null) WatchStats(this, e); };
+        }
+
+        public bool Active { set { view.Active = value; if (value) band.Invalidate(); } }
+
+        protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(Ui.Background); }
+    }
+
+    sealed class OnlineView : Canvas
+    {
+        readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = 10000 };   // the website keeps answers 10 s
+        readonly System.Windows.Forms.Timer livePoll = new System.Windows.Forms.Timer { Interval = 500 }; // open rinks, like the website
+        readonly System.Windows.Forms.Timer frame = new System.Windows.Forms.Timer { Interval = 33 };     // rink playback
+        Dictionary<string, object> stats, matches;
+        string error;
+        bool loading, active;
+        int generation;
+        public string Filter = "";
+        public readonly List<string> GameIds = new List<string>();
+        public event EventHandler GamesSeen;
+        public event EventHandler<StatsEventArgs> PlayerClicked;
+        readonly Dictionary<string, Rink> rinks = new Dictionary<string, Rink>(); // "game:match" -> open rink
+        bool liveBusy;
+        readonly HashSet<string> closed = new HashSet<string>(); // rinks the player hid stay hidden
+
+        public OnlineView()
+        {
+            poll.Tick += delegate { Load(); };
+            livePoll.Tick += delegate { PollRinks(); };
+            frame.Tick += delegate { foreach (var rink in rinks.Values) if (!rink.Area.IsEmpty) Invalidate(rink.Area); };
+        }
+
+        public bool Active
+        {
+            set
+            {
+                active = value;
+                if (value) { Load(); poll.Start(); if (rinks.Count > 0) { livePoll.Start(); frame.Start(); } }
+                else { poll.Stop(); livePoll.Stop(); frame.Stop(); }
+            }
+        }
+
+        void Load()
+        {
+            if (loading) return;
+            loading = true;
+            int gen = ++generation;
+            var worker = new Thread(delegate()
+            {
+                string e1, e2;
+                var s = Web.Get("stats", out e1);
+                var m = Web.Get("matches?page=0", out e2);
+                Post(delegate
+                {
+                    loading = false;
+                    if (gen != generation) return;
+                    if (s != null) stats = s;
+                    if (m != null) matches = m;
+                    error = e1 ?? e2;
+                    var seen = new List<string>();
+                    foreach (var server in Web.Items(stats, "servers")) seen.Add(Web.Str(server, "game"));
+                    if (string.Join(",", seen) != string.Join(",", GameIds))
+                    {
+                        GameIds.Clear();
+                        GameIds.AddRange(seen);
+                        if (GamesSeen != null) GamesSeen(this, EventArgs.Empty);
+                    }
+                    // A rink whose game ended closes.
+                    var liveKeys = new HashSet<string>();
+                    foreach (var g in Web.Items(matches, "games"))
+                        foreach (var l in Web.Items(g, "live")) liveKeys.Add(Web.Str(g, "game") + ":" + Web.Str(l, "id"));
+                    foreach (var key in new List<string>(rinks.Keys)) if (!liveKeys.Contains(key)) rinks.Remove(key);
+                    // The first game with a rink feed opens its rink by itself.
+                    if (rinks.Count == 0)
+                        foreach (var g in Web.Items(matches, "games"))
+                        {
+                            if (Filter != "" && Web.Str(g, "game") != Filter) continue;
+                            var first = Web.Items(g, "live").Find(l => Web.Bool(l, "rink") && !closed.Contains(Web.Str(g, "game") + ":" + Web.Str(l, "id")));
+                            if (first != null) { ToggleRink(Web.Str(g, "game"), Web.Str(first, "id")); break; }
+                        }
+                    if (rinks.Count == 0) { livePoll.Stop(); frame.Stop(); }
+                    Invalidate();
+                });
+            }) { IsBackground = true };
+            worker.Start();
+        }
+
+        void Post(MethodInvoker work)
+        {
+            try { if (IsHandleCreated && !IsDisposed) BeginInvoke(work); }
+            catch (InvalidOperationException) { }
+        }
+
+        // ----- live rinks -------------------------------------------------------------------------
+
+        void ToggleRink(string game, string match)
+        {
+            string key = game + ":" + match;
+            if (rinks.ContainsKey(key)) { rinks.Remove(key); closed.Add(key); }
+            else
+            {
+                if (rinks.Count >= 4) return; // the website answers for at most four at a time
+                rinks[key] = new Rink { Game = game, Match = match };
+            }
+            if (rinks.Count > 0 && active) { livePoll.Start(); frame.Start(); PollRinks(); }
+            else { livePoll.Stop(); frame.Stop(); }
+            Invalidate();
+        }
+
+        void PollRinks()
+        {
+            if (liveBusy || rinks.Count == 0) return;
+            liveBusy = true;
+            // One request per game, naming its open matches, with the oldest "since" among them.
+            var byGame = new Dictionary<string, List<Rink>>();
+            foreach (var rink in rinks.Values)
+            {
+                if (!byGame.ContainsKey(rink.Game)) byGame[rink.Game] = new List<Rink>();
+                byGame[rink.Game].Add(rink);
+            }
+            var worker = new Thread(delegate()
+            {
+                var answers = new List<Tuple<List<Rink>, Dictionary<string, object>, long>>();
+                foreach (var pair in byGame)
+                {
+                    long since = long.MaxValue;
+                    string path = "live?game=" + Web.Escape(pair.Key);
+                    foreach (var rink in pair.Value) { path += "&match=" + Web.Escape(rink.Match); since = Math.Min(since, rink.Since); }
+                    if (since > 0 && since != long.MaxValue) path += "&since=" + since;
+                    string ignored;
+                    var answer = Web.Get(path, out ignored);
+                    answers.Add(Tuple.Create(pair.Value, answer, Rink.LocalMs()));
+                }
+                Post(delegate
+                {
+                    liveBusy = false;
+                    foreach (var a in answers)
+                    {
+                        if (a.Item2 == null) continue;
+                        var found = Web.Obj(a.Item2, "matches");
+                        long now = Web.Num(a.Item2, "now").HasValue ? (long)Web.Num(a.Item2, "now").Value : 0;
+                        foreach (var rink in a.Item1)
+                            if (rinks.ContainsValue(rink)) rink.Take(found != null ? Web.Obj(found, rink.Match) : null, now, a.Item3);
+                    }
+                });
+            }) { IsBackground = true };
+            worker.Start();
+        }
+
+        // ----- drawing ----------------------------------------------------------------------------
+
+        protected override int PaintContent(Graphics g, int y)
+        {
+            int pad = Ui.S(32), x = pad, w = Width - pad * 2;
+            y += Ui.S(22);
+            foreach (var rink in rinks.Values) rink.Area = Rectangle.Empty;
+            if (stats == null && matches == null)
+            {
+                Text(g, error ?? "Loading...", Font, new Rectangle(x, y, w, Ui.S(24)), error != null ? Ui.Amber : Ui.Muted);
+                return y + Ui.S(24);
+            }
+            if (error != null) { Text(g, error, Font, new Rectangle(x, y, w, Ui.S(24)), Ui.Amber); y += Ui.S(32); }
+
+            // Servers: one tile each.
+            var servers = Web.Items(stats, "servers").FindAll(s => Filter == "" || Web.Str(s, "game") == Filter);
+            if (servers.Count > 0)
+            {
+                int gap = Ui.S(12), tw = Math.Max(Ui.S(220), (w - gap * (servers.Count - 1)) / servers.Count), th = Ui.S(76);
+                int tx = x;
+                foreach (var server in servers)
+                {
+                    if (tx + tw > x + w + 1) { tx = x; y += th + gap; }
+                    DrawServer(g, server, new Rectangle(tx, y, tw, th));
+                    tx += tw + gap;
+                }
+                y += th + Ui.S(30);
+            }
+
+            // Playing now.
+            var live = new List<Tuple<string, Dictionary<string, object>>>();
+            var searching = new List<Tuple<string, Dictionary<string, object>>>();
+            foreach (var game in Web.Items(matches, "games"))
+            {
+                string id = Web.Str(game, "game");
+                if (Filter != "" && id != Filter) continue;
+                foreach (var l in Web.Items(game, "live")) live.Add(Tuple.Create(id, l));
+                foreach (var s in Web.Items(game, "searching")) searching.Add(Tuple.Create(id, s));
+            }
+            y = Heading(g, x, y, "Playing now", live.Count.ToString());
+            if (live.Count == 0) { y = Empty(g, x, y, w, "Nobody is playing an online game right now."); }
+            foreach (var l in live) y = DrawLive(g, l.Item1, l.Item2, new Rectangle(x, y, w, 0)) + Ui.S(10);
+            y += Ui.S(20);
+
+            // Looking for a game: the open lobbies.
+            int waitingPlayers = 0;
+            foreach (var s in searching) waitingPlayers += Web.Arr(s.Item2, "players").Count;
+            y = Heading(g, x, y, "Looking for a game", waitingPlayers.ToString());
+            if (searching.Count == 0) y = Empty(g, x, y, w, "Nobody is searching for a game. Start one and others will see you here.");
+            foreach (var s in searching) y = DrawSearching(g, s.Item1, s.Item2, new Rectangle(x, y, w, Ui.S(56))) + Ui.S(8);
+            y += Ui.S(22);
+
+            // Latest results.
+            var results = Web.Items(matches, "results").FindAll(r => Filter == "" || Web.Str(r, "game") == Filter);
+            y = Heading(g, x, y, "Latest results", "");
+            if (results.Count == 0) y = Empty(g, x, y, w, "No results yet.");
+            int shown = 0;
+            foreach (var r in results)
+            {
+                if (++shown > 25) break;
+                y = DrawResult(g, r, new Rectangle(x, y, w, Ui.S(58))) + Ui.S(6);
+            }
+            using (var small = new Font("Segoe UI", 9f))
+            {
+                y += Ui.S(10);
+                var link = new Rectangle(x, y, Measure(g, "Every match on crosscrease.com →", small), small.Height);
+                Text(g, "Every match on crosscrease.com →", small, link, Hot(link) ? Ui.Text : Ui.Muted);
+                Hit(link, delegate { Open(Web.Site + "/matches/"); });
+                y += small.Height;
+            }
+            return y;
+        }
+
+        static void Open(string url) { try { Process.Start(url); } catch { } }
+
+        int Empty(Graphics g, int x, int y, int w, string text)
+        {
+            Text(g, text, Font, new Rectangle(x, y, w, Ui.S(22)), Ui.Muted);
+            return y + Ui.S(30);
+        }
+
+        void DrawServer(Graphics g, Dictionary<string, object> s, Rectangle r)
+        {
+            string game = Web.Str(s, "game");
+            Card(g, r, false);
+            // The game's colour as a strip on the left.
+            using (var path = Ui.Rounded(new Rectangle(r.X, r.Y, Ui.S(4), r.Height), Ui.F(2)))
+            using (var brush = new SolidBrush(Games.Color(game)))
+                g.FillPath(brush, path);
+            bool up = Web.Bool(s, "online");
+            using (var title = new Font("Segoe UI", 12f, FontStyle.Bold))
+            using (var small = new Font("Segoe UI", 9f))
+            {
+                int tx = r.X + Ui.S(18);
+                Text(g, Games.Name(game), title, new Rectangle(tx, r.Y + Ui.S(12), r.Width - Ui.S(130), title.Height), Ui.Text);
+                int dot = Ui.S(8);
+                var status = up ? "Online" : "Offline";
+                int sw = Measure(g, status, small);
+                int sx = r.Right - Ui.S(16) - sw;
+                using (var brush = new SolidBrush(up ? Ui.Green : Ui.Grey))
+                    g.FillEllipse(brush, sx - dot - Ui.S(6), r.Y + Ui.S(12) + (small.Height - dot) / 2 + Ui.S(3), dot, dot);
+                Text(g, status, small, new Rectangle(sx, r.Y + Ui.S(15), sw + 2, small.Height), up ? Ui.Text : Ui.Muted);
+                int players = Web.Int(s, "playersOnline"), games = Web.Int(s, "activeGames");
+                string line = up ? players + (players == 1 ? " player" : " players") + " online · " + games + (games == 1 ? " game" : " games") + " on"
+                                 : "Not reachable right now";
+                Text(g, line, small, new Rectangle(tx, r.Y + Ui.S(44), r.Width - Ui.S(36), small.Height), Ui.Muted);
+            }
+        }
+
+        static string SideName(Dictionary<string, object> side, string fallback)
+        {
+            string team = Web.Str(side, "team");
+            return team.Length > 0 ? team : fallback;
+        }
+
+        static string Players(Dictionary<string, object> side)
+        {
+            var names = new List<string>();
+            foreach (var p in Web.Arr(side, "players")) if (p is string) names.Add((string)p);
+            return string.Join(", ", names);
+        }
+
+        // Clicks on a player name open their stats: the first player of a side.
+        void PlayersHit(Rectangle r, string game, Dictionary<string, object> side)
+        {
+            var list = Web.Arr(side, "players");
+            if (list.Count > 0 && list[0] is string)
+            {
+                string name = (string)list[0];
+                Hit(r, delegate { if (PlayerClicked != null) PlayerClicked(this, new StatsEventArgs { Game = game, Name = name }); });
+            }
+        }
+
+        int DrawLive(Graphics g, string game, Dictionary<string, object> m, Rectangle area)
+        {
+            string id = Web.Str(m, "id"), key = game + ":" + id;
+            Rink rink;
+            rinks.TryGetValue(key, out rink);
+            var sides = Web.Items(m, "sides");
+            var home = sides.Count > 0 ? sides[0] : null;
+            var away = sides.Count > 1 ? sides[1] : null;
+            int head = Ui.S(70);
+            int rinkHeight = 0, rinkWidth = 0;
+            if (rink != null)
+            {
+                rinkWidth = Math.Min(area.Width - Ui.S(36), Ui.S(720));
+                bool beside = area.Width - Ui.S(36) - rinkWidth >= Ui.S(230);
+                if (!beside) rinkWidth = area.Width - Ui.S(36);
+                rinkHeight = rinkWidth * 85 / 200 + Ui.S(40) + (beside ? 0 : Ui.S(150));
+            }
+            var r = new Rectangle(area.X, area.Y, area.Width, head + (rink != null ? rinkHeight + Ui.S(18) : 0));
+            Card(g, r, false);
+            using (var bold = new Font("Segoe UI Semibold", 11f, FontStyle.Bold))
+            using (var small = new Font("Segoe UI", 9f))
+            using (var score = new Font("Segoe UI", 16f, FontStyle.Bold))
+            {
+                int x = r.X + Ui.S(18), top = r.Y + Ui.S(14);
+                int tagW = GameTag(g, game, x, top);
+                string mode = Web.Str(m, "mode");
+                bool starting = Web.Str(m, "state") == "starting";
+                string when = starting ? "Starting" : "Playing · " + Web.Minutes(Web.Time(m, "startedAt"));
+                Text(g, mode + "  ·  " + when, small, new Rectangle(x + tagW + Ui.S(10), top + Ui.S(2), Ui.S(320), small.Height), Ui.Muted);
+                // Live dot.
+                using (var brush = new SolidBrush(starting ? Ui.Amber : Color.FromArgb(235, 80, 80)))
+                    g.FillEllipse(brush, x + tagW + Ui.S(10) + Measure(g, mode + "  ·  " + when, small) + Ui.S(8), top + Ui.S(7), Ui.S(7), Ui.S(7));
+
+                // Home vs Away on one line under it.
+                int ly = top + Ui.S(26);
+                int colW = (r.Width - Ui.S(36) - Ui.S(200)) / 2;
+                string homeName = SideName(home, "Home"), awayName = SideName(away, "Away");
+                string homePlayers = Players(home), awayPlayers = Players(away);
+                var hr = new Rectangle(x, ly, colW, bold.Height);
+                Text(g, homeName + (homePlayers.Length > 0 && homePlayers != homeName ? "  " : ""), bold, hr, Ui.Text);
+                int hn = Measure(g, homeName + "  ", bold);
+                var hpr = new Rectangle(x + hn, ly + Ui.S(2), Math.Max(0, colW - hn), small.Height);
+                if (homePlayers != homeName) { Text(g, homePlayers, small, hpr, Hot(hpr) ? Ui.Text : Ui.Muted); PlayersHit(hpr, game, home); }
+                string vs = (Web.Has(home, "score") ? Web.Int(home, "score").ToString() : "–") + "  :  " + (Web.Has(away, "score") ? Web.Int(away, "score").ToString() : "–");
+                if (rink != null && rink.Score != null) vs = rink.Score[0] + "  :  " + rink.Score[1];
+                int vw = Measure(g, vs, score);
+                int vx = x + colW + Ui.S(10);
+                Text(g, vs, score, new Rectangle(vx, ly - Ui.S(6), vw + 2, score.Height), Ui.Text);
+                int ax = vx + vw + Ui.S(14);
+                var ar = new Rectangle(ax, ly, colW, bold.Height);
+                Text(g, awayName, bold, ar, Ui.Text);
+                int an = Measure(g, awayName + "  ", bold);
+                var apr = new Rectangle(ax + an, ly + Ui.S(2), Math.Max(0, r.Right - Ui.S(170) - ax - an), small.Height);
+                if (awayPlayers != awayName) { Text(g, awayPlayers, small, apr, Hot(apr) ? Ui.Text : Ui.Muted); PlayersHit(apr, game, away); }
+
+                if (Web.Bool(m, "rink"))
+                    SmallButton(g, rink != null ? "Hide rink" : "Watch live rink", r.Right - Ui.S(16), r.Y + Ui.S(18), delegate { ToggleRink(game, id); }, rink == null);
+            }
+            if (rink != null)
+            {
+                var rr = new Rectangle(r.X + Ui.S(18), r.Y + head, r.Width - Ui.S(36), rinkHeight);
+                rink.Area = rr;
+                rink.Draw(g, rr, rinkWidth, SideName(home, "Home"), SideName(away, "Away"));
+            }
+            return r.Bottom;
+        }
+
+        int DrawSearching(Graphics g, string game, Dictionary<string, object> s, Rectangle r)
+        {
+            Card(g, r, false);
+            using (var bold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
+            using (var small = new Font("Segoe UI", 9f))
+            {
+                int x = r.X + Ui.S(18), cy = r.Y + r.Height / 2;
+                int tagW = GameTag(g, game, x, cy - Ui.S(10));
+                x += tagW + Ui.S(12);
+                string mode = Web.Str(s, "mode");
+                int mw = Math.Min(Ui.S(220), Measure(g, mode, bold) + 2);
+                Text(g, mode, bold, new Rectangle(x, cy - bold.Height / 2, mw, bold.Height), Ui.Text);
+                x += mw + Ui.S(16);
+                // Each player as a small chip with their avatar; a click opens their stats.
+                foreach (var p in Web.Arr(s, "players"))
+                {
+                    string name = p as string;
+                    if (name == null) continue;
+                    int a = Ui.S(22), nw = Measure(g, name, small);
+                    var chip = new Rectangle(x, cy - Ui.S(14), a + nw + Ui.S(16), Ui.S(28));
+                    if (chip.Right > r.Right - Ui.S(130)) break;
+                    using (var path = Ui.Rounded(chip, chip.Height / 2f))
+                    using (var brush = new SolidBrush(Color.FromArgb(Hot(chip) ? 40 : 22, 255, 255, 255)))
+                        g.FillPath(brush, path);
+                    Ui.DrawAvatar(g, new Rectangle(chip.X + Ui.S(3), chip.Y + Ui.S(3), a, a), name, name);
+                    Text(g, name, small, new Rectangle(chip.X + a + Ui.S(9), chip.Y, nw + 2, chip.Height), Ui.Text, TextFormatFlags.VerticalCenter);
+                    string n = name;
+                    Hit(chip, delegate { if (PlayerClicked != null) PlayerClicked(this, new StatsEventArgs { Game = game, Name = n }); });
+                    x = chip.Right + Ui.S(8);
+                }
+                string wait = "Waiting " + Web.Minutes(Web.Time(s, "since"));
+                int ww = Measure(g, wait, small);
+                Text(g, wait, small, new Rectangle(r.Right - Ui.S(18) - ww, cy - small.Height / 2, ww + 2, small.Height), Ui.Muted);
+            }
+            return r.Bottom;
+        }
+
+        int DrawResult(Graphics g, Dictionary<string, object> m, Rectangle r)
+        {
+            string game = Web.Str(m, "game");
+            Card(g, r, false, 8);
+            var sides = Web.Items(m, "sides");
+            var home = sides.Count > 0 ? sides[0] : null;
+            var away = sides.Count > 1 ? sides[1] : null;
+            string outcome = Web.Str(m, "outcome");
+            bool hasScore = Web.Has(home, "score") && Web.Has(away, "score");
+            int hs = Web.Int(home, "score"), aws = Web.Int(away, "score");
+            bool homeWon = hasScore ? hs > aws : Web.Bool(home, "winner"), awayWon = hasScore ? aws > hs : Web.Bool(away, "winner");
+            using (var bold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
+            using (var regular = new Font("Segoe UI", 10.5f))
+            using (var small = new Font("Segoe UI", 9f))
+            using (var score = new Font("Segoe UI", 13f, FontStyle.Bold))
+            {
+                int x = r.X + Ui.S(18), cy = r.Y + r.Height / 2;
+                int tagW = GameTag(g, game, x, cy - Ui.S(10));
+                int left = x + Math.Max(tagW, Ui.S(62)) + Ui.S(14);
+                int right = r.Right - Ui.S(170);
+                int mid = left + (right - left) / 2;
+                string s = hasScore ? hs + " – " + aws : outcome == "forfeit" ? "Forfeit" : "No result";
+                int sw = Measure(g, s, score);
+                Text(g, s, score, new Rectangle(mid - sw / 2, cy - score.Height / 2, sw + 2, score.Height), hasScore ? Ui.Text : Ui.Muted);
+                // Home on the left of the score (right-aligned), away on the right.
+                int colW = mid - sw / 2 - Ui.S(16) - left;
+                var hn = new Rectangle(left, r.Y + Ui.S(10), colW, bold.Height);
+                Text(g, SideName(home, "Home"), homeWon ? bold : regular, hn, homeWon ? Ui.Text : Ui.Muted, TextFormatFlags.Right);
+                var hp = new Rectangle(left, r.Y + Ui.S(10) + bold.Height, colW, small.Height);
+                Text(g, Players(home), small, hp, Hot(hp) ? Ui.Text : Ui.Dim, TextFormatFlags.Right);
+                PlayersHit(hp, game, home);
+                int ax = mid + sw / 2 + Ui.S(16);
+                var an = new Rectangle(ax, r.Y + Ui.S(10), right - ax, bold.Height);
+                Text(g, SideName(away, "Away"), awayWon ? bold : regular, an, awayWon ? Ui.Text : Ui.Muted);
+                var ap = new Rectangle(ax, r.Y + Ui.S(10) + bold.Height, right - ax, small.Height);
+                Text(g, Players(away), small, ap, Hot(ap) ? Ui.Text : Ui.Dim);
+                PlayersHit(ap, game, away);
+                // Mode, extra time and when, on the right.
+                string extra = Web.Bool(m, "shootout") ? "SO" : Web.Bool(m, "overtime") ? "OT" : "";
+                string when = Web.Ago(Web.Time(m, "endedAt") ?? Web.Time(m, "startedAt"));
+                Text(g, Web.Str(m, "mode"), small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12), r.Right - right - Ui.S(28), small.Height), Ui.Muted, TextFormatFlags.Right);
+                Text(g, (extra.Length > 0 ? extra + " · " : "") + when, small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12) + small.Height + Ui.S(2), r.Right - right - Ui.S(28), small.Height), Ui.Dim, TextFormatFlags.Right);
+            }
+            return r.Bottom;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { poll.Dispose(); livePoll.Dispose(); frame.Dispose(); }
+            base.Dispose(disposing);
+        }
+    }
+
+    // One open live rink: the frames the website sent, played back slightly behind real time like
+    // the website's Matches page, and drawn from above (positions in decimetres, X across the rink,
+    // Z along it; the rink drawn in feet, 200 x 85, as matches.js and share.py draw it).
+    sealed class Rink
+    {
+        public string Game, Match;
+        public Rectangle Area;
+        public long Since;
+        readonly List<long[]> puck = new List<long[]>();          // ms, x, z, clock (-1 unknown)
+        readonly List<Tuple<long, int[], int[]>> skaters = new List<Tuple<long, int[], int[]>>();
+        readonly List<object[]> goals = new List<object[]>();     // ms, period, clock, net
+        public int[] Score;
+        Dictionary<string, int[]> teamStats = new Dictionary<string, int[]>();
+        int period, clock;
+        string homeDefends;
+        long offset;     // server ms - local ms
+        bool synced;
+        const long Delay = 1500;
+
+        public static long LocalMs() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
+
+        public void Take(Dictionary<string, object> m, long serverNow, long received)
+        {
+            if (serverNow > 0)
+            {
+                long o = serverNow - received;
+                offset = synced ? (offset * 7 + o) / 8 : o;
+                synced = true;
+            }
+            if (m == null) return;
+            period = Web.Int(m, "period");
+            clock = Web.Int(m, "clock");
+            homeDefends = Web.Str(m, "homeDefends");
+            long last = puck.Count > 0 ? puck[puck.Count - 1][0] : 0;
+            foreach (var f in Web.Arr(m, "puck"))
+            {
+                var a = Web.Arr(f);
+                if (a.Count < 3) continue;
+                long ms = Convert.ToInt64(a[0]);
+                if (ms <= last) continue;
+                puck.Add(new[] { ms, Convert.ToInt64(a[1]), Convert.ToInt64(a[2]), a.Count > 3 ? Convert.ToInt64(a[3]) : -1 });
+                last = ms;
+            }
+            long lastS = skaters.Count > 0 ? skaters[skaters.Count - 1].Item1 : 0;
+            foreach (var f in Web.Arr(m, "skaters"))
+            {
+                var a = Web.Arr(f);
+                if (a.Count != 3) continue;
+                long ms = Convert.ToInt64(a[0]);
+                if (ms <= lastS) continue;
+                skaters.Add(Tuple.Create(ms, Ints(a[1]), Ints(a[2])));
+                lastS = ms;
+            }
+            goals.Clear();
+            foreach (var f in Web.Arr(m, "goals")) { var a = Web.Arr(f); if (a.Count == 4) goals.Add(new object[] { Convert.ToInt64(a[0]), a[1], a[2], a[3] as string }); }
+            var stats = Web.Arr(m, "stats");
+            if (stats.Count > 0)
+            {
+                var latest = Web.Arr(stats[stats.Count - 1]);
+                var values = latest.Count == 2 ? latest[1] as Dictionary<string, object> : null;
+                if (values != null)
+                {
+                    teamStats = new Dictionary<string, int[]>();
+                    foreach (var pair in values) { var v = Web.Arr(pair.Value); if (v.Count == 2) teamStats[pair.Key] = new[] { Convert.ToInt32(v[0]), Convert.ToInt32(v[1]) }; }
+                    int[] s;
+                    if (teamStats.TryGetValue("score", out s)) Score = s;
+                }
+            }
+            // Keep about 20 seconds.
+            long keep = Math.Max(last, lastS) - 20000;
+            puck.RemoveAll(f => f[0] < keep);
+            skaters.RemoveAll(f => f.Item1 < keep);
+            Since = Math.Max(0, Math.Min(last, lastS));
+        }
+
+        static int[] Ints(object value)
+        {
+            var list = Web.Arr(value);
+            var result = new int[list.Count];
+            for (int i = 0; i < list.Count; i++) result[i] = Convert.ToInt32(list[i]);
+            return result;
+        }
+
+        // ----- drawing -----
+
+        static readonly Color Ice = Color.FromArgb(27, 33, 44);
+        static readonly Color RedLine = Color.FromArgb(150, 214, 64, 69);
+        static readonly Color BlueLine = Color.FromArgb(150, 61, 120, 230);
+
+        public void Draw(Graphics g, Rectangle area, int rinkWidth, string homeName, string awayName)
+        {
+            long at = LocalMs() + offset - Delay;
+            int rinkHeight = rinkWidth * 85 / 200;
+            var rink = new Rectangle(area.X, area.Y + Ui.S(34), rinkWidth, rinkHeight);
+            float s = rink.Width / 200f;
+            Func<float, float, PointF> P = (fx, fy) => new PointF(rink.X + fx * s, rink.Y + fy * s);
+
+            // Top line: score, period and clock.
+            int ticks = clock;
+            long[] pk = PuckAt(at);
+            if (pk != null && pk[3] >= 0) ticks = (int)pk[3];
+            string time = PeriodName(period) + " \u00B7 " + (ticks / 30 / 60) + ":" + (ticks / 30 % 60).ToString("00");
+            using (var bold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
+            using (var small = new Font("Segoe UI", 9f))
+            {
+                Canvas.Text(g, time, bold, new Rectangle(area.X, area.Y + Ui.S(4), rinkWidth, bold.Height), Ui.Text, TextFormatFlags.HorizontalCenter);
+                Canvas.Text(g, homeName, small, new Rectangle(area.X, area.Y + Ui.S(7), rinkWidth / 2 - Ui.S(60), small.Height), Ui.Muted);
+                Canvas.Text(g, awayName, small, new Rectangle(area.X + rinkWidth / 2 + Ui.S(60), area.Y + Ui.S(7), rinkWidth / 2 - Ui.S(60), small.Height), Ui.Muted, TextFormatFlags.Right);
+            }
+
+            var sk = SkatersAt(at);
+            var state = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 28 * s))
+            {
+                using (var ice = new SolidBrush(Ice)) g.FillPath(ice, path);
+                g.SetClip(path, CombineMode.Intersect);
+                using (var red = new SolidBrush(RedLine)) g.FillRectangle(red, P(99.5f, 0).X, rink.Y, s, rink.Height);
+                using (var blue = new SolidBrush(BlueLine))
+                    foreach (float bx in new[] { 74.5f, 124.5f }) g.FillRectangle(blue, P(bx, 0).X, rink.Y, s, rink.Height);
+                using (var thin = new Pen(RedLine, Math.Max(1f, 0.35f * s)))
+                {
+                    foreach (float gx in new[] { 11f, 189f }) g.DrawLine(thin, P(gx, 5.75f), P(gx, 79.25f));
+                    foreach (int side in new[] { 1, -1 })
+                    {
+                        float gx = side == 1 ? 11f : 189f;
+                        foreach (float cy in new[] { 20.5f, 64.5f })
+                        {
+                            var c = P(gx + side * 20, cy);
+                            g.DrawEllipse(thin, c.X - 15 * s, c.Y - 15 * s, 30 * s, 30 * s);
+                        }
+                    }
+                }
+                using (var crease = new SolidBrush(Color.FromArgb(55, 61, 120, 230)))
+                {
+                    var l = P(11, 42.5f); g.FillPie(crease, l.X - 6 * s, l.Y - 6 * s, 12 * s, 12 * s, -90, 180);
+                    var r = P(189, 42.5f); g.FillPie(crease, r.X - 6 * s, r.Y - 6 * s, 12 * s, 12 * s, 90, 180);
+                }
+                using (var centre = new Pen(BlueLine, Math.Max(1f, 0.35f * s)))
+                {
+                    var c = P(100, 42.5f);
+                    g.DrawEllipse(centre, c.X - 15 * s, c.Y - 15 * s, 30 * s, 30 * s);
+                }
+                // Nets.
+                using (var net = new Pen(Color.FromArgb(150, 220, 225, 235), Math.Max(1f, 0.4f * s)))
+                {
+                    g.DrawRectangle(net, P(11 - 3.33f, 39.5f).X, P(0, 39.5f).Y, 3.33f * s, 6 * s);
+                    g.DrawRectangle(net, P(189, 39.5f).X, P(0, 39.5f).Y, 3.33f * s, 6 * s);
+                }
+                // A goal: the net lights up for six seconds.
+                var goal = RecentGoal(at);
+                if (goal != null)
+                {
+                    float gx = (string)goal[3] == "+z" ? 189 : 11 - 3.33f;
+                    using (var glow = new SolidBrush(Color.FromArgb(160, 235, 70, 70))) g.FillRectangle(glow, P(gx, 39.5f).X, P(0, 39.5f).Y, 3.33f * s, 6 * s);
+                }
+
+                // Skaters: home filled, away as rings; the puck on top.
+                if (sk != null)
+                {
+                    float rad = 2.1f * s;
+                    using (var homeBrush = new SolidBrush(Color.FromArgb(235, 240, 243, 247)))
+                        for (int i = 0; i + 1 < sk.Item1.Length; i += 2) { var p = Spot(sk.Item1[i], sk.Item1[i + 1], P); g.FillEllipse(homeBrush, p.X - rad, p.Y - rad, rad * 2, rad * 2); }
+                    using (var awayPen = new Pen(Color.FromArgb(235, 240, 243, 247), Math.Max(1.2f, 0.55f * s)))
+                        for (int i = 0; i + 1 < sk.Item2.Length; i += 2) { var p = Spot(sk.Item2[i], sk.Item2[i + 1], P); g.DrawEllipse(awayPen, p.X - rad, p.Y - rad, rad * 2, rad * 2); }
+                }
+                if (pk != null)
+                {
+                    var p = Spot(pk[1], pk[2], P);
+                    float rad = Math.Max(Ui.F(3f), 1.3f * s);
+                    using (var ring = new SolidBrush(Color.FromArgb(240, 250, 210, 80))) g.FillEllipse(ring, p.X - rad - Ui.F(1.5f), p.Y - rad - Ui.F(1.5f), (rad + Ui.F(1.5f)) * 2, (rad + Ui.F(1.5f)) * 2);
+                    using (var dark = new SolidBrush(Color.FromArgb(12, 14, 18))) g.FillEllipse(dark, p.X - rad, p.Y - rad, rad * 2, rad * 2);
+                }
+                if (goal != null)
+                {
+                    // Which team scored: the one that does not defend that net this period.
+                    string scorer = homeDefends == "+z" || homeDefends == "-z" ? ((string)goal[3] == homeDefends ? awayName : homeName) : "";
+                    using (var big = Ui.HeavyFont(18f))
+                    {
+                        string text = scorer.Length > 0 ? "GOAL · " + scorer.ToUpperInvariant() : "GOAL";
+                        int w = Canvas.Measure(g, text, big) + Ui.S(30), h = big.Height + Ui.S(12);
+                        var banner = new Rectangle(rink.X + (rink.Width - w) / 2, rink.Y + (rink.Height - h) / 2, w, h);
+                        using (var bp = Ui.Rounded(banner, Ui.F(8)))
+                        using (var bb = new SolidBrush(Color.FromArgb(225, 200, 45, 50))) g.FillPath(bb, bp);
+                        TextRenderer.DrawText(g, text, big, banner, Color.White, Canvas.Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    }
+                }
+            }
+            g.Restore(state);
+            using (var boards = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, 0.6f * s)))
+            using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 28 * s))
+                g.DrawPath(boards, path);
+            if (pk == null && sk == null)
+                using (var small = new Font("Segoe UI", 9f))
+                    Canvas.Text(g, synced ? "Waiting for positions from the game..." : "Connecting...", small, rink, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            DrawTeamStats(g, area, rinkWidth, rink.Bottom, homeName, awayName);
+        }
+
+        static PointF Spot(long x, long z, Func<float, float, PointF> P) { return P(100 + z / 3.048f, 42.5f - x / 3.048f); }
+
+        static string PeriodName(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); } // as matches.js
+
+        Tuple<int[], int[]> SkatersAt(long at)
+        {
+            if (skaters.Count == 0) return null;
+            int i = skaters.FindLastIndex(f => f.Item1 <= at);
+            if (i < 0) return Tuple.Create(skaters[0].Item2, skaters[0].Item3);
+            if (i == skaters.Count - 1) return Tuple.Create(skaters[i].Item2, skaters[i].Item3);
+            var a = skaters[i]; var b = skaters[i + 1];
+            float t = (at - a.Item1) / (float)Math.Max(1, b.Item1 - a.Item1);
+            return Tuple.Create(Lerp(a.Item2, b.Item2, t), Lerp(a.Item3, b.Item3, t));
+        }
+
+        static int[] Lerp(int[] a, int[] b, float t)
+        {
+            if (a.Length != b.Length) return t < 0.5f ? a : b;
+            var r = new int[a.Length];
+            for (int i = 0; i + 1 < a.Length; i += 2)
+            {
+                // More than 10 m between two frames is a faceoff reset, not movement.
+                long dx = b[i] - a[i], dz = b[i + 1] - a[i + 1];
+                bool jump = dx * dx + dz * dz > 10000;
+                r[i] = jump ? (t < 0.5f ? a[i] : b[i]) : (int)Math.Round(a[i] + dx * t);
+                r[i + 1] = jump ? (t < 0.5f ? a[i + 1] : b[i + 1]) : (int)Math.Round(a[i + 1] + dz * t);
+            }
+            return r;
+        }
+
+        long[] PuckAt(long at)
+        {
+            if (puck.Count == 0) return null;
+            int i = puck.FindLastIndex(f => f[0] <= at);
+            if (i < 0) return puck[0];
+            if (i == puck.Count - 1) return puck[i];
+            var a = puck[i]; var b = puck[i + 1];
+            float t = (at - a[0]) / (float)Math.Max(1, b[0] - a[0]);
+            long dx = b[1] - a[1], dz = b[2] - a[2];
+            if (dx * dx + dz * dz > 10000) return t < 0.5f ? a : b;
+            return new[] { at, a[1] + (long)(dx * t), a[2] + (long)(dz * t), a[3] };
+        }
+
+        object[] RecentGoal(long at)
+        {
+            foreach (var goal in goals) { long ms = (long)goal[0]; if (ms <= at && at - ms < 6000) return goal; }
+            return null;
+        }
+
+        void DrawTeamStats(Graphics g, Rectangle area, int rinkWidth, int rinkBottom, string homeName, string awayName)
+        {
+            bool beside = area.Width - rinkWidth >= Ui.S(230);
+            var box = beside ? new Rectangle(area.X + rinkWidth + Ui.S(28), area.Y + Ui.S(34), Math.Min(Ui.S(340), area.Width - rinkWidth - Ui.S(28)), rinkWidth * 85 / 200)
+                             : new Rectangle(area.X, rinkBottom + Ui.S(14), Math.Min(area.Width, Ui.S(720)), Ui.S(140));
+            var rows = new List<Tuple<string, string, string>>();
+            Action<string, string> add = delegate(string label, string key)
+            {
+                int[] v;
+                if (teamStats.TryGetValue(key, out v)) rows.Add(Tuple.Create(label, v[0].ToString(), v[1].ToString()));
+            };
+            add("Shots", "shots"); add("Hits", "hits"); add("Blocked shots", "blocked"); add("Faceoffs won", "faceoffs");
+            int[] pa, pd, pg, pc;
+            if (teamStats.TryGetValue("passes", out pa) && teamStats.TryGetValue("passesDone", out pd))
+                rows.Add(Tuple.Create("Passing", pd[0] + "/" + pa[0], pd[1] + "/" + pa[1]));
+            add("Penalty minutes", "pim");
+            if (teamStats.TryGetValue("ppGoals", out pg) && teamStats.TryGetValue("ppChances", out pc))
+                rows.Add(Tuple.Create("Power plays", pg[0] + "/" + pc[0], pg[1] + "/" + pc[1]));
+            using (var small = new Font("Segoe UI", 9f))
+            using (var bold = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            {
+                if (rows.Count == 0) { Canvas.Text(g, "Team stats appear once the game reports them.", small, new Rectangle(box.X, box.Y, box.Width, small.Height), Ui.Dim); return; }
+                int columns = beside ? 1 : 2, colW = (box.Width - (columns - 1) * Ui.S(24)) / columns, rowH = Ui.S(24);
+                int perColumn = (rows.Count + columns - 1) / columns;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    int cx = box.X + (i / perColumn) * (colW + Ui.S(24)), cy = box.Y + (i % perColumn) * rowH;
+                    Canvas.Text(g, rows[i].Item2, bold, new Rectangle(cx, cy, Ui.S(56), bold.Height), Ui.Text);
+                    Canvas.Text(g, rows[i].Item1, small, new Rectangle(cx + Ui.S(56), cy + Ui.S(1), colW - Ui.S(112), small.Height), Ui.Muted, TextFormatFlags.HorizontalCenter);
+                    Canvas.Text(g, rows[i].Item3, bold, new Rectangle(cx + colW - Ui.S(56), cy, Ui.S(56), bold.Height), Ui.Text, TextFormatFlags.Right);
+                }
+            }
+        }
+    }
+}

@@ -46,7 +46,7 @@ CrossCrease never downloads or distributes game files, firmware, keys or saves. 
   - **Shortcut**: **Create shortcut…** (or **Update shortcut…**), see below.
   - **Report a problem**: **Report a problem…**, see below.
 - **Right-click** a cover for quick actions: game settings, play, game files, start with the game update, open the game folder, check for updates, remove downloads, create a shortcut, report a problem, and the cover image.
-- Arrow keys move through the library. **F5** or **Refresh** rescans the profiles folder and checks for updates.
+- Arrow keys move through the library. **F5** (or **Reload games** in the profile menu, your name or **Join CrossCreaseNet** at the top right) rescans the profiles folder and checks for updates. The same menu has **Import game profile…** and **Open profiles folder**.
 
 ### Game shortcuts
 
@@ -76,11 +76,11 @@ Cover states:
 
 ### CrossCreaseNet (friends across games)
 
-**Join CrossCreaseNet** in the top bar creates your CrossCrease ID in one click (just a name; no password needed) or
+**Join CrossCreaseNet** (top right) creates your CrossCrease ID in one click (just a name; no password needed) or
 signs this PC in to an ID you already have: with a **sign-in code** made on a PC that is signed in (here or under Your ID,
 the person icon in any game's F3 panel; it works once, for 10 minutes), or with your name and password if the ID has
 one. It is the same screen as the friends panel's in every CrossCrease game: one ID, one friends list, chat and where
-your friends are playing, across NHL 17, NHL 20 and NHL 27. Once signed in, the button shows your name; click it to make
+your friends are playing, across NHL 17, NHL 20 and NHL 27. Once signed in, the button shows your name; its menu has **My stats** and **CrossCreaseNet account…**, where you make
 a sign-in code for another PC, connect or disconnect Discord, add or change the password, or sign out on this PC. An ID
 without a password or Discord lives on the PCs signed in to it: the dialog says so until one is added.
 
@@ -100,17 +100,39 @@ name they use there and where they are (for example "NHL 17 as IceQueen_17 · On
 launcher". Friend requests show at the top with accept and decline; **Online now** lists everyone else who is in a
 CrossCrease game or in the launcher, and **All players** every other registered player, 50 at a time. **+** sends a
 friend request; **Add a friend by name** finds players by their CrossCrease name or a game name (Enter adds an exact
-match). Click or right-click a player to remove a friend, cancel a request or block. **Friends** in the top bar shows or
-hides the list (`"friends_open"` in `%LOCALAPPDATA%\CrossCrease\launcher.json`) and counts open requests. While the
+match). Click or right-click a player to open their stats in a game they play (**View NHL 27 stats**), remove a friend, cancel a
+request or block. The people icon at the top right shows or hides the list (`"friends_open"` in `%LOCALAPPDATA%\CrossCrease\launcher.json`) and counts open requests. While the
 launcher is open, friends see you as "In the launcher" (it tells the ID service every 15 seconds, and when it closes);
 a running game's status wins. The list updates itself: every 5 seconds while it is on screen in the active window, otherwise every 15.
 Chat and Online Versus challenges stay in the games' F3 panel.
+
+### Online and Stats
+
+The tabs next to the CrossCrease logo switch between **Library**, **Online** and **Stats**. Both pages read the same
+public answers as crosscrease.com (`https://crosscrease.com/dashboard/api/public/`), so they always show what the
+website shows; for tests, `CROSSCREASE_WEB_API` (only `http://127.0.0.1`, `localhost` or `[::1]`) points them at a local
+copy of the website.
+
+- **Online**: each game server's state, **Playing now** (every online game with teams, players and score),
+  **Looking for a game** (players waiting in a lobby) and **Latest results**, for all games or one. A game whose
+  runtime sends positions shows its **live rink** from above: skaters, the puck, period, clock, goals and team stats
+  (shots, hits, blocked shots, faceoffs, passing, penalty minutes, power plays). The first such game opens by itself;
+  **Hide rink** closes it, **Watch live rink** opens more (up to four). The page updates every 10 seconds, an open rink
+  twice a second, and nothing is fetched while the page is hidden.
+- **Stats**: every player of a game (online first, with search) and the chosen player's stats: the Online Versus line
+  where the server rates games (rank and rating, competitive and overall record, goals, shutouts, streak, and shots,
+  hits, penalty minutes, power play, faceoffs and passing once games send team stats), otherwise the record of every
+  online game; the club hockey and Online Team Play leaderboards (points, goals, assists, shots, hits, faceoffs,
+  penalty minutes, takeaways, saves, ice time, rank tiers); and the latest games. **My stats** opens your own name in
+  each game (the names your CrossCreaseNet ID uses there); clicking a player anywhere in the launcher opens theirs.
+  **crosscrease.com ↗** opens the same player on the website.
+- `CrossCrease.exe --page online` or `--page stats` opens the launcher on that page (for a desktop shortcut).
 
 ## Downloads and updates
 
 Each game project publishes its packages as GitHub release assets together with a small **feed** file that lists them. Feeds use stable `releases/latest/download/...` addresses, so the launcher always sees the newest release.
 
-- **At startup** (and on **Refresh**) the launcher reads the feed of every game that has one, plus the launcher's own feed. This happens in the background and never blocks the library. Without an internet connection the launcher works as before; affected games say that the download server could not be reached.
+- **At startup** (and on **F5**) the launcher reads the feed of every game that has one, plus the launcher's own feed. This happens in the background and never blocks the library. Without an internet connection the launcher works as before; affected games say that the download server could not be reached.
 - **Updates** are offered on the game's cover and in the selection bar. When an update is available, the main button reads **Update and play** and installs it before the game starts (the prompt offers **Update and play** or **Cancel**) and lists what the newer releases fix (from the feed's `changes`). Without a connection, or with a launcher too old to install the update, the installed version still starts. Updating keeps the previous version on disk and removes anything older.
 - **Roll back to x.y.z** (Game settings → CrossCrease downloads) switches to the kept version. The newer one stays on disk, and updating to it again needs no download.
 - If a version folder is deleted by hand, the launcher repairs its records and uses the version that is still there. Normally you never need to touch the `packages` folder.
@@ -283,19 +305,19 @@ Then run `.\publish_to_games.ps1`. It attaches the published launcher ZIP to the
   Cover priority is: the player's own cover, then the downloaded cover, then `cover`, then the generated cover.
 - Covers are sorted by name in natural order (NHL 15, NHL 16, … NHL 27).
 
-Use **Import profile** to copy another JSON profile into the launcher, or place JSON files directly in the `profiles` folder and press **Refresh**.
+Use **Import game profile…** (profile menu at the top right) to copy another JSON profile into the launcher, or place JSON files directly in the `profiles` folder and press **F5**.
 
 ## Troubleshooting
 
 - **"This package is encrypted for a PlayStation 4 console":** the `.pkg` comes from the PlayStation Store and only works on the console it was bought for. Use a package made from your own game for PC or homebrew use.
 - **"Not enough space" when installing from .pkg:** the unpacked game needs about as much space as the `.pkg` files. Choose a folder on another drive, or free up space.
 - **"No download has been published for this game yet":** the game project has no release with a feed yet. Developers can test with a local feed (see above).
-- **"Could not reach the download server":** check your internet connection, then press **Refresh**. Already-installed games still start.
+- **"Could not reach the download server":** check your internet connection, then press **F5**. Already-installed games still start.
 - **"Failed its integrity check":** the download was damaged or changed. Nothing was installed; try again.
 - **A game still says Set up:** select it and press the button in the bar. It names the step that is missing (your game files or the runtime download).
 - **The game starts without its update:** the update must sit next to the base game folder, with the same name plus `-UPDATE`, and **Start with the game update** must be on in **Game settings** (NHL 17 starts the base game by default).
 - **NHL 17 does not start, or a window flashes and nothing happens:** every **Play** writes `%LOCALAPPDATA%\CrossCrease\games\nhl17\logs\online-<date-time>\launch.log`, and a start that fails also shows a message. If no new `online-…` folder appears, the start program did not run: update the launcher and press **Set up** to get the current runtime. The emulator's own log is `games\nhl17\user\log\shad_log.txt`. Under Linux with Proton or Wine these folders are inside the prefix, for example `…/pfx/drive_c/users/steamuser/AppData/Local/CrossCrease/`; for Proton's own log, set the launch option `PROTON_LOG=1 %command%` (it writes `~/steam-<appid>.log`).
-- **A custom cover does not appear:** make sure it is a PNG, JPG, or BMP file, then use **Refresh**.
+- **A custom cover does not appear:** make sure it is a PNG, JPG, or BMP file, then press **F5**.
 - **No covers appear:** check that `profiles\*.json` sits next to `CrossCrease.exe` and contains valid JSON.
 
 ## Attribution

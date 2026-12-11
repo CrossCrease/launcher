@@ -9,6 +9,14 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   and **All players** (every registered player), each with one click to add. Add a friend by name; right-click to remove,
   cancel or block. **Friends** in the top bar shows or hides it and counts open requests. Friends see you as "In the
   launcher" while it is open. Needs the ID service's `players` operation (crosscrease-id branch `launcher-friends`).
+- **Cleaner top bar**: **Library**, **Online** and **Stats** tabs next to the logo; your name (or **Join
+  CrossCreaseNet**) and the friends icon on the right, with a badge for open friend requests. Import profile, Refresh
+  and Profiles folder moved into the profile menu (**Reload games** is still F5).
+- **Online page**: game servers, games being played, players looking for a game and the latest results, live from
+  crosscrease.com, with the **live rink** (skaters, puck, clock, goals, team stats) for games that send positions.
+- **Stats page**: every player's stats per game, synced with crosscrease.com's Players page: Online Versus rank and
+  record, goals, shutouts, streak and team stats, club hockey and Online Team Play leaderboards, latest games. **My
+  stats** in the profile menu, **View … stats** on any friend or player. Needs the ID service's `links` (same branch).
 
 ## 0.17.0 — CrossCreaseNet
 
