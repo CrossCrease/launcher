@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Join CrossCreaseNet** in the top bar: create your CrossCrease ID (name and password) or sign in, the same as in every game's friends panel (F3). One ID for friends, chat and where friends are playing in NHL 17, NHL 20 and NHL 27. Games link to it on their own.
+
 ## 0.16.0 — NHL 20 early support (pre-release)
 
 - **NHL 20 replaces NHL 15 as the next game in the library, with early support:** its cover carries the CrossCrease logo, **Set up** installs NHL 20 from your own PS4 .pkg files, and **Play** starts it offline in the CrossCrease runtime. NHL 20 is new to CrossCrease and may not run properly yet.

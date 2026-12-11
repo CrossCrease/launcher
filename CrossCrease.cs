@@ -832,13 +832,15 @@ namespace CrossCrease
         public readonly FlatButton FolderButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Profiles folder" };
         // Shown when a newer launcher release exists.
         public readonly FlatButton UpdateButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Launcher update", Visible = false };
+        // CrossCreaseNet: "Join CrossCreaseNet", or the signed-in CrossCrease name.
+        public readonly FlatButton IdButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Join CrossCreaseNet" };
 
         public TopBar()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Ui.S(54);
             BackColor = Ui.Background;
-            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton })
+            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton, IdButton })
             {
                 button.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
                 Controls.Add(button);
@@ -849,9 +851,10 @@ namespace CrossCrease
         {
             base.OnLayout(e);
             int h = Ui.S(34), gap = Ui.S(4);
-            var order = new[] { FolderButton, RefreshButton, ImportButton, UpdateButton };
+            var order = new[] { IdButton, FolderButton, RefreshButton, ImportButton, UpdateButton };
             // In a narrow window the buttons must not run over the logo: Profiles folder goes first,
-            // then Import profile (both rarely needed); Refresh and a launcher update always stay.
+            // then Import profile (both rarely needed); CrossCreaseNet, Refresh and a launcher update
+            // always stay.
             var hidden = new List<FlatButton>();
             foreach (var drop in new[] { null, FolderButton, ImportButton })
             {
@@ -2077,6 +2080,8 @@ namespace CrossCrease
             topBar.RefreshButton.Click += delegate { ReloadProfiles(); };
             topBar.FolderButton.Click += delegate { OpenProfilesFolder(); };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
+            topBar.IdButton.Click += delegate { ShowCrossCreaseNet(); };
+            RefreshCrossCreaseNetButton();
 
             Controls.Add(library);
             Controls.Add(hero);

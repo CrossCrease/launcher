@@ -74,6 +74,19 @@ Cover states:
 | Update required | Colour, blue dot | A newer runtime is out. **Update and play** installs it and starts the game. |
 | Set up | Greyscale, blue dot | A supported game that still needs your game files and/or the CrossCrease runtime. |
 
+### CrossCreaseNet (friends across games)
+
+**Join CrossCreaseNet** in the top bar creates your CrossCrease ID (a name and a password) or signs this PC in to one you
+made in a game. It is the same screen as the friends panel's (F3) in every CrossCrease game: one ID, one friends list,
+chat and where your friends are playing, across NHL 17, NHL 20 and NHL 27. Once signed in, the button shows your name;
+click it to sign out on this PC.
+
+The name and password go only to the CrossCrease ID service (`https://id.crosscrease.com/v1`) over HTTPS. The PC keeps the
+ID and a secret for this PC (not the password) in `%APPDATA%\CrossCrease\crosscrease-id.json`, shared with every
+CrossCrease game; a game links its account to that ID on its own the next time it runs. The file survives launcher
+updates. For tests, `CROSSCREASE_ID_FILE` and `CROSSCREASE_ID_URL` (HTTPS, or `http://127.0.0.1...`) override file and
+address.
+
 ## Downloads and updates
 
 Each game project publishes its packages as GitHub release assets together with a small **feed** file that lists them. Feeds use stable `releases/latest/download/...` addresses, so the launcher always sees the newest release.
