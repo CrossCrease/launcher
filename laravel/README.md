@@ -1,14 +1,16 @@
-# CrossCrease, web edition
+# CrossCrease launcher, Laravel edition
 
-The CrossCrease launcher in the browser: every CrossCrease NHL game in one library, what works in each, who is online, running games and lobbies, player stats and leaderboards. It is built on the same stack as the UNIT3D tracker software, and looks like the desktop launcher.
+A lightweight desktop app that does what the CrossCrease launcher does: every CrossCrease NHL game in one library, what works in each, game settings, who is online, running games and lobbies, player stats, leaderboards and friends. It is built on the stack of the UNIT3D tracker software (Laravel, Livewire, Alpine, Sass, Vite) and looks like the desktop launcher.
 
-It is an **experiment on the `laravel-launcher` branch**, not a release. The desktop launcher (`CrossCrease.exe`, the rest of this repository) stays the way to set up and play games: the web edition hands every game to it.
+It runs in its own window, `CrossCreaseApp.exe`: a small Windows program that starts PHP's built-in web server on this PC only and shows the app with WebView2, the browser engine that comes with Windows. There is no address bar or browser around it, and PHP stops when the window closes.
+
+It lives on the **`laravel-launcher` branch** and is not part of a release. Setting up games, downloads, covers, shortcuts and adding friends stay in the desktop launcher (`CrossCrease.exe`, the rest of this repository); **Play** hands every game to it.
 
 ## Stack
 
 Taken from UNIT3D (github.com/HDInnovations/UNIT3D), checked against its `composer.json` and `package.json` on 2026-12-11:
 
-| | UNIT3D | Web edition |
+| | UNIT3D | This app |
 | --- | --- | --- |
 | PHP | 8.4 or newer | 8.4 or newer |
 | Framework | Laravel ^12.40 | Laravel ^12.40 (12.77 installed) |
@@ -21,7 +23,7 @@ Taken from UNIT3D (github.com/HDInnovations/UNIT3D), checked against its `compos
 | Live updates | Laravel Echo with a socket.io server | Livewire polling of crosscrease.com |
 | Sign-in | Laravel Fortify | none |
 
-The last three are left out on purpose. The web edition is a single-user app on the player's own PC with no data of its own: everything comes from crosscrease.com, the CrossCrease ID file and the desktop launcher's files. A database server, Redis, an Echo/socket.io server or a sign-in would be extra programs for every player to install and run, against the rule that a player should not need to set anything up. Your CrossCrease ID is the sign-in. If the web edition is ever hosted for many players, those parts belong in it then.
+The last three are left out on purpose. The launcher is a single-user app on the player's own PC with no data of its own: everything comes from crosscrease.com, the CrossCrease ID file and the desktop launcher's files. A database server, Redis, an Echo/socket.io server or a sign-in would be extra programs for every player to install and run, against the rule that a player should not need to set anything up. Your CrossCrease ID is the sign-in. If it is ever hosted for many players, those parts belong in it then.
 
 ## What it shows
 
@@ -48,13 +50,19 @@ The last three are left out on purpose. The web edition is a single-user app on 
   - a table of every player that sorts by any column;
   - club hockey and Online Team Play leaders;
   - the most active, latest seen and newest players.
+- **Game settings** (the button beside Play): the same pages as the desktop launcher's Game settings window, opening on the one that needs attention:
+  - **Play**: render resolution, frame rate and the other choices and toggles of the game's profile;
+  - **Player**: the online ID and server (changing an online ID that is set asks first, as in the desktop launcher; renaming it on the server and the password stay in CrossCrease.exe, which keeps the password encrypted);
+  - **Game files** and **Downloads**: where the game is and which CrossCrease downloads are installed, with **Set up** or **Download in CrossCrease** when something is missing.
+
+  They are saved in the desktop launcher's own file (`%LOCALAPPDATA%\CrossCrease\games\<game>\settings.json`, same keys), so Play from either launcher uses them.
 - **Friends** (the panel on the right, **F** to show or hide): your CrossCreaseNet friends, read only, with where each one is. Rest the pointer on a friend for their profile card. Adding friends and answering requests stay in the desktop launcher and in every game's F3 panel.
 - **Ctrl K**: find any game, player or page.
 
 Everything comes from the same places the desktop launcher reads:
 
 - the game profiles in `..\profiles`;
-- the desktop launcher's data in `%LOCALAPPDATA%\CrossCrease`: saved game locations, downloaded packages and covers, read only;
+- the desktop launcher's data in `%LOCALAPPDATA%\CrossCrease`: saved game locations, downloaded packages and covers, read only, and each game's `settings.json`, which **Game settings** changes;
 - this PC's CrossCrease ID, `%APPDATA%\CrossCrease\crosscrease-id.json`;
 - crosscrease.com's public answers, the same ones its Stats pages use.
 
@@ -64,19 +72,55 @@ Everything comes from the same places the desktop launcher reads:
 
 CrossCrease.exe is found by itself in this repository's `dist\` and in `Documents\CrossCrease`, `Desktop\CrossCrease` and `Downloads\CrossCrease` (up to three folders deep). Otherwise, enter it once in **Settings**. The choice is kept in `%LOCALAPPDATA%\CrossCrease\web-launcher.json`.
 
-## Run it
+## Set up
 
-It needs PHP 8.4 or newer and Composer, plus Node.js for the first build. PHP needs the `curl`, `fileinfo`, `mbstring`, `openssl` and `zip` extensions on. On Windows, PHP 8.5 from winget (`winget install PHP.PHP.NTS.8.5`) works once these are enabled in its `php.ini`.
+Needed on the development PC:
+
+- PHP 8.4 or newer (NTS x64) with the `curl`, `fileinfo`, `mbstring` and `openssl` extensions on. With winget: `winget install PHP.PHP.NTS.8.5`, then copy `php.ini-development` to `php.ini` in its folder and enable those extensions and `extension_dir = "ext"`.
+- Composer, and Node.js for the CSS and JS build.
+- Windows 10 or 11 with the WebView2 runtime (part of Windows 11 and current Windows 10) for the window.
 
 ```powershell
 cd laravel
-composer setup        # installs everything, makes .env and its key, builds the CSS and JS
-composer serve        # http://127.0.0.1:8730
+composer setup        # composer install, .env and its key, npm install, npm run build
 ```
 
-Or double-click `start.cmd`: it opens the browser and serves the app.
+## Run
 
-The app answers only this PC. Requests must come from 127.0.0.1 or ::1 and name 127.0.0.1 or localhost (`app/Http/Middleware/LocalOnly.php`), because Play starts programs. PHP on Windows ships without trusted certificates, so the app uses Windows' own certificate store for HTTPS unless `php.ini` names a certificate file.
+In its window, from the repository:
+
+```powershell
+cd laravel
+.\desktop\build.ps1         # builds desktop\bin\CrossCreaseApp.exe (the C# compiler that comes with Windows)
+.\desktop\bin\CrossCreaseApp.exe
+```
+
+`start.cmd` does the same with a double-click. It uses the `php.exe` on PATH, or the one named in `CROSSCREASE_PHP`. Set `CROSSCREASE_APP_DEV=1` for developer tools and the right-click menu.
+
+In a browser while working on the pages (Vite reloads the CSS and JS):
+
+```powershell
+composer dev          # http://127.0.0.1:8730 and the Vite dev server
+```
+
+## Build a folder that runs on its own
+
+```powershell
+cd laravel
+.\desktop\package.ps1       # writes desktop\dist\CrossCrease (about 65 MB)
+```
+
+The folder holds `CrossCreaseApp.exe` with the WebView2 libraries, `php\` (PHP with only the files and extensions the app loads, and its own `php.ini`), `app\` (the Laravel app without development packages) and `profiles\` and `assets\`. Copy it anywhere and start `CrossCreaseApp.exe`; nothing else needs installing. The script builds the folder only: it installs and publishes nothing.
+
+## How the window keeps it private
+
+- PHP listens on `127.0.0.1` and a free port chosen at each start, never on the network.
+- The window makes a new random secret at each start and adds it to every request it sends (`X-CrossCrease-App`). Laravel refuses any request without it (`app/Http/Middleware/LocalOnly.php`), so a browser or another program on the PC cannot use the app, even though Play starts programs. Requests must also come from 127.0.0.1 or ::1 and name 127.0.0.1 or localhost.
+- PHP runs in a Windows job object: it stops when the window closes or the window's process ends. CrossCrease.exe and games started by Play leave the job and keep running.
+- Links to anything else open in the player's own browser.
+- The app's data (its key, sessions, logs, compiled views, the WebView2 profile, window size) is kept in `%LOCALAPPDATA%\CrossCrease\app`, so the app folder can be read only.
+
+PHP on Windows ships without trusted certificates, so the app uses Windows' own certificate store for HTTPS unless `php.ini` names a certificate file.
 
 ## Settings for testing
 
@@ -87,6 +131,7 @@ The app answers only this PC. Requests must come from 127.0.0.1 or ::1 and name 
 | `CROSSCREASE_DATA_DIRECTORY` | The desktop launcher's data folder. |
 | `CROSSCREASE_ID_FILE` | The CrossCrease ID file. |
 | `CROSSCREASE_WEB_API`, `CROSSCREASE_ID_URL` | A local test server instead of crosscrease.com / net.crosscrease.com. Only `http://127.0.0.1`, `localhost` or `[::1]` addresses are accepted, as in the desktop launcher. |
+| `CROSSCREASE_PHP` | The `php.exe` the window starts when it has no `php\` folder beside it. |
 
 ## Where the code is
 
@@ -96,12 +141,14 @@ The app answers only this PC. Requests must come from 127.0.0.1 or ::1 and name 
   - `WebApi.php`: crosscrease.com, cached for a few seconds;
   - `CrossCreaseNet.php`: friends, with signed requests like the desktop launcher's;
   - `Launcher.php`: finding and starting CrossCrease.exe;
+  - `GameSettings.php`: a game's settings, in the desktop launcher's file;
   - `Fmt.php`: numbers, times and game words.
-- `app/Livewire/`: one component per page, plus the friends panel and the search palette. Their views are in `resources/views/livewire/`.
+- `app/Livewire/`: one component per page, plus the game settings dialog, the friends panel and the search palette. Their views are in `resources/views/livewire/`.
 - `resources/js/app.js`: the Alpine pieces (keyboard, tilt, week chart, hover card, palette, sortable table).
 - `resources/sass/`: all styles; `main.scss` lists the partials.
+- `desktop/`: the window (`App.cs`), its build (`build.ps1`) and the package script (`package.ps1`).
 
 ```powershell
-composer test         # Pest: local-only guard, pages, covers, formatting
+composer test         # Pest: local-only and window-secret guards, pages, covers, game settings, formatting
 npm run build         # after changing CSS or JS
 ```

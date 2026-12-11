@@ -1,5 +1,5 @@
 @echo off
-rem CrossCrease, web edition: serves it on this PC only and opens it in the browser.
+rem CrossCrease, Laravel edition: opens the app in its own window (builds the window the first time).
 cd /d "%~dp0"
-start "" http://127.0.0.1:8730
-php artisan serve --host=127.0.0.1 --port=8730
+if not exist desktop\bin\CrossCreaseApp.exe powershell -NoProfile -ExecutionPolicy Bypass -File desktop\build.ps1 || exit /b 1
+start "" desktop\bin\CrossCreaseApp.exe

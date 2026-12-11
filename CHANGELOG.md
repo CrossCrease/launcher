@@ -4,9 +4,11 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- **Web edition (experiment, branch `laravel-launcher`)**: the library, what works in each game, online games, stats,
-  leaderboards and friends in the browser, on the UNIT3D stack: Laravel 12, Livewire 3, Alpine, Sass, Vite (`laravel/`). Play hands the game to
-  CrossCrease.exe. Not part of the release package.
+- **Laravel edition (branch `laravel-launcher`, `laravel/`)**: a lightweight desktop app on the UNIT3D stack (Laravel 12,
+  Livewire 3, Alpine, Sass, Vite) with the library, game settings, online games, stats, leaderboards and friends. It opens
+  in its own window (`CrossCreaseApp.exe`, WebView2) that starts PHP on this PC only and stops it on close;
+  `desktop\package.ps1` builds a folder that runs on its own. Play hands the game to CrossCrease.exe. Not part of the
+  release package.
 - **Friends list** on the right of the window: your CrossCreaseNet friends with the game and place each one is in (or
   "In the launcher"), friend requests with accept and decline, **Online now** (everyone else in a game or the launcher)
   and **All players** (every registered player), each with one click to add. Add a friend by name; right-click to remove,

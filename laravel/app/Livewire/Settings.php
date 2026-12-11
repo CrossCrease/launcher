@@ -50,7 +50,7 @@ class Settings extends Component
             'rows' => [
                 ['Your CrossCrease ID', $id ? $id['name'].' (from '.config('crosscrease.id_file').')' : 'None on this PC yet: join CrossCreaseNet in the CrossCrease launcher.'],
                 ['Game profiles', config('crosscrease.profiles')],
-                ['Launcher data', config('crosscrease.data_dir').' (game locations, covers, downloads; read only here)'],
+                ['Launcher data', config('crosscrease.data_dir').' (game locations, covers, downloads; only game settings are changed here)'],
                 ['This app\'s settings', Launcher::settingsFile()],
                 ['Stats and online games', config('crosscrease.web_api')],
             ],
