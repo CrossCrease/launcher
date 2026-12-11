@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- CrossCreaseNet: join in one click (a name, no password); sign in with a one-time code from another PC; the signed-in
+  view makes sign-in codes and adds or changes the password.
 - **Join CrossCreaseNet** in the top bar: create your CrossCrease ID (name and password) or sign in, the same as in every game's friends panel (F3). One ID for friends, chat and where friends are playing in NHL 17, NHL 20 and NHL 27. Games link to it on their own.
 
 ## 0.16.0 — NHL 20 early support (pre-release)

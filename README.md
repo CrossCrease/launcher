@@ -76,12 +76,15 @@ Cover states:
 
 ### CrossCreaseNet (friends across games)
 
-**Join CrossCreaseNet** in the top bar creates your CrossCrease ID (a name and a password) or signs this PC in to one you
-made in a game. It is the same screen as the friends panel's (F3) in every CrossCrease game: one ID, one friends list,
-chat and where your friends are playing, across NHL 17, NHL 20 and NHL 27. Once signed in, the button shows your name;
-click it to sign out on this PC.
+**Join CrossCreaseNet** in the top bar creates your CrossCrease ID in one click (just a name; no password needed) or
+signs this PC in to an ID you already have: with a **sign-in code** made on a PC that is signed in (here or under Your ID,
+the person icon in any game's F3 panel; it works once, for 10 minutes), or with your name and password if the ID has
+one. It is the same screen as the friends panel's in every CrossCrease game: one ID, one friends list, chat and where
+your friends are playing, across NHL 17, NHL 20 and NHL 27. Once signed in, the button shows your name; click it to make
+a sign-in code for another PC, add or change the password, or sign out on this PC. An ID without a password lives on the
+PCs signed in to it: the dialog says so until a password is added.
 
-The name and password go only to the CrossCrease ID service (`https://id.crosscrease.com/v1`) over HTTPS. The PC keeps the
+Names, passwords and codes go only to the CrossCrease ID service (`https://id.crosscrease.com/v1`) over HTTPS. The PC keeps the
 ID and a secret for this PC (not the password) in `%APPDATA%\CrossCrease\crosscrease-id.json`, shared with every
 CrossCrease game; a game links its account to that ID on its own the next time it runs. The file survives launcher
 updates. For tests, `CROSSCREASE_ID_FILE` and `CROSSCREASE_ID_URL` (only `http://127.0.0.1`, `localhost` or `[::1]`) override file and
