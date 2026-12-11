@@ -33,15 +33,15 @@ namespace CrossCrease
             }
         }
 
-        // CROSSCREASE_ID_URL: another HTTPS address, or a local test service on this PC.
+        // CROSSCREASE_ID_URL: a local test service only (http://127.0.0.1, localhost or [::1], any
+        // port and path). Anything else is ignored, so a changed environment cannot send names and
+        // passwords to another host.
         public static string ServiceUrl
         {
             get
             {
                 string over = Environment.GetEnvironmentVariable("CROSSCREASE_ID_URL") ?? "";
-                if (over.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-                    over.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
-                    over.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase)) return over;
+                if (Regex.IsMatch(over, @"^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]{1,5})?(/[A-Za-z0-9/_.-]*)?$")) return over;
                 return DefaultUrl;
             }
         }
@@ -65,7 +65,7 @@ namespace CrossCrease
             string path = FilePath;
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var doc = new Dictionary<string, object> { { "schema", 1 }, { "id", Id }, { "name", Name }, { "secret", Secret } };
-            string temporary = path + ".tmp";
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp"; // games may write it too
             File.WriteAllText(temporary, new JavaScriptSerializer().Serialize(doc) + "\n", new UTF8Encoding(false));
             if (File.Exists(path)) File.Replace(temporary, path, null);
             else File.Move(temporary, path);
@@ -74,6 +74,30 @@ namespace CrossCrease
         public static void Remove()
         {
             try { File.Delete(FilePath); } catch { }
+        }
+
+        // Signs this PC out on the service too (its secret stops working), then forgets the ID here.
+        public void SignOut()
+        {
+            Dictionary<string, object> answer;
+            Post(Signed(new Dictionary<string, object> { { "op", "signout" } }), out answer);
+            Remove();
+        }
+
+        // A player request: {"id", "time", "payload", "signature"}, HMAC-SHA256 with this PC's secret.
+        Dictionary<string, object> Signed(Dictionary<string, object> data)
+        {
+            string payload = new JavaScriptSerializer().Serialize(data);
+            long stamp = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            string signature;
+            using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Secret)))
+            {
+                byte[] hash = mac.ComputeHash(Encoding.UTF8.GetBytes("crosscrease-id-v1\n" + stamp + "\n" + payload));
+                var hex = new StringBuilder();
+                foreach (byte b in hash) hex.Append(b.ToString("x2"));
+                signature = hex.ToString();
+            }
+            return new Dictionary<string, object> { { "id", Id }, { "time", stamp }, { "payload", payload }, { "signature", signature } };
         }
 
         static string Str(Dictionary<string, object> doc, string key)
@@ -219,7 +243,8 @@ namespace CrossCrease
             {
                 if (MessageBox.Show(this, "Sign out of " + current.Name + " on this PC? Your games stay linked to it; sign in again to use friends here.",
                     "Sign out", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-                CrossCreaseId.Remove();
+                Cursor = Cursors.WaitCursor;
+                current.SignOut();
                 DialogResult = DialogResult.OK;
             };
             Controls.Add(signOut);

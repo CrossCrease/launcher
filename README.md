@@ -84,8 +84,8 @@ click it to sign out on this PC.
 The name and password go only to the CrossCrease ID service (`https://id.crosscrease.com/v1`) over HTTPS. The PC keeps the
 ID and a secret for this PC (not the password) in `%APPDATA%\CrossCrease\crosscrease-id.json`, shared with every
 CrossCrease game; a game links its account to that ID on its own the next time it runs. The file survives launcher
-updates. For tests, `CROSSCREASE_ID_FILE` and `CROSSCREASE_ID_URL` (HTTPS, or `http://127.0.0.1...`) override file and
-address.
+updates. For tests, `CROSSCREASE_ID_FILE` and `CROSSCREASE_ID_URL` (only `http://127.0.0.1`, `localhost` or `[::1]`) override file and
+address. **Sign out on this PC** also revokes the PC's secret on the ID service.
 
 ## Downloads and updates
 
