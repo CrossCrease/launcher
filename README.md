@@ -239,6 +239,10 @@ To use your own image, right-click a cover and choose **Choose cover image…**.
 
 Official publisher box art may be used this way as local user data on your own PC, but it must never be committed to the repository or included in a release.
 
+## Web edition (experiment)
+
+`laravel\` holds an experimental web edition of the launcher, built with Laravel and Livewire. It shows the library, what works in each game, online games, stats, leaderboards and friends in the browser, on this PC only, and hands **Play** to `CrossCrease.exe --play <game id>`. It is not part of the release package. See [laravel/README.md](laravel/README.md).
+
 ## Build and release
 
 ```powershell

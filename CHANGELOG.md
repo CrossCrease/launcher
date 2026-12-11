@@ -4,6 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Web edition (experiment, branch `laravel-launcher`)**: the library, what works in each game, online games, stats,
+  leaderboards and friends in the browser, built with Laravel and Livewire (`laravel/`). Play hands the game to
+  CrossCrease.exe. Not part of the release package.
 - **Friends list** on the right of the window: your CrossCreaseNet friends with the game and place each one is in (or
   "In the launcher"), friend requests with accept and decline, **Online now** (everyone else in a game or the launcher)
   and **All players** (every registered player), each with one click to add. Add a friend by name; right-click to remove,
