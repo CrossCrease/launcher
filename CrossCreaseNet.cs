@@ -87,6 +87,11 @@ namespace CrossCrease
         // A player request: {"id", "time", "payload", "signature"}, HMAC-SHA256 with this PC's secret.
         Dictionary<string, object> Signed(Dictionary<string, object> data)
         {
+            // A fresh request id: the ID service refuses a signature it has already seen (replay guard).
+            var rid = new byte[16];
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(rid);
+            data = new Dictionary<string, object>(data);
+            data["rid"] = BitConverter.ToString(rid).Replace("-", "").ToLowerInvariant();
             string payload = new JavaScriptSerializer().Serialize(data);
             long stamp = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
             string signature;

@@ -4,6 +4,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- CrossCreaseNet: every signed request carries a random request id, so the ID service can refuse a copied request.
 - CrossCreaseNet: the name hint says a CrossCrease name starts with a letter (the service already required it).
 
 - CrossCreaseNet: sign-in buttons redesigned like the friends panel's: Join CrossCreaseNet, Sign in and the top bar's
