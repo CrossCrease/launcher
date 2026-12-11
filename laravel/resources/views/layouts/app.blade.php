@@ -14,7 +14,7 @@
     <header class="topbar">
         <a href="{{ route('library') }}" wire:navigate class="brand" aria-label="CrossCrease library">
             <img src="{{ route('brand', 'crosscrease-wordmark.png') }}" alt="CrossCrease" class="brand-mark">
-            <span class="brand-version">web {{ \App\Support\Launcher::VERSION }}</span>
+            <span class="brand-version">{{ \App\Support\Launcher::VERSION }}</span>
         </a>
         <nav class="tabs" aria-label="Pages">
             @foreach (['library' => 'Library', 'online' => 'Online', 'stats' => 'Stats', 'leaderboards' => 'Leaderboards'] as $route => $label)

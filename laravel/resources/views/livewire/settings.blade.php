@@ -1,5 +1,5 @@
 <div class="page-wrap settings">
-    <header class="band"><div><h1>Settings</h1><p>CrossCrease, web edition</p></div></header>
+    <header class="band"><div><h1>Settings</h1><p>CrossCrease app {{ \App\Support\Launcher::VERSION }}</p></div></header>
 
     <section class="panel">
         <h2>The CrossCrease launcher</h2>
@@ -17,7 +17,7 @@
                 <button class="button" type="button" wire:click="open" @disabled(! $found['path'])>Open CrossCrease</button>
             </div>
             @error('path')<p class="field-error">{{ $message }}</p>@enderror
-            <p class="muted">Leave it empty to let the web edition find it by itself. Tip: Shift + right-click CrossCrease.exe in Explorer and choose Copy as path.</p>
+            <p class="muted">Leave it empty to let the app find it by itself. Tip: Shift + right-click CrossCrease.exe in Explorer and choose Copy as path.</p>
         </form>
     </section>
 

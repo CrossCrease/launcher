@@ -1,6 +1,6 @@
 <?php
 
-// Where the web launcher finds its data. Everything has a working default; the environment
+// Where the launcher finds its data. Everything has a working default; the environment
 // variables are for testing and for unusual setups (see README.md, "Settings").
 
 $local = getenv('LOCALAPPDATA') ?: sys_get_temp_dir();

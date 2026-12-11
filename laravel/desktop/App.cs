@@ -119,6 +119,12 @@ namespace CrossCrease.App
             var storage = Path.Combine(Paths.Data, "storage");
             foreach (var sub in new[] { @"framework\cache\data", @"framework\sessions", @"framework\views", "logs", @"bootstrap\cache" })
                 Directory.CreateDirectory(Path.Combine(storage, sub));
+            // Laravel's lists of packages and services are made again on every start (it takes milliseconds), so an
+            // updated or moved app never uses the lists of another copy.
+            foreach (var file in Directory.GetFiles(Path.Combine(storage, @"bootstrap\cache"), "*.php"))
+            {
+                try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
 
             var router = Path.Combine(laravel, @"vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php");
             var info = new ProcessStartInfo(php,
