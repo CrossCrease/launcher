@@ -102,6 +102,9 @@ namespace CrossCrease
         readonly List<HitArea> hits = new List<HitArea>();
         HitArea hovered;
 
+        protected float RecordingPulse;
+        protected readonly List<Rectangle> RecordingAreas = new List<Rectangle>();
+
         protected Canvas()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
@@ -146,9 +149,11 @@ namespace CrossCrease
                 blend.Factors = new[] { 0f, 0.55f, 1f };
                 blend.Positions = new[] { 0f, 0.4f, 1f };
                 wash.Blend = blend;
+                wash.WrapMode = WrapMode.TileFlipXY; // no seam of the start colour at the far edge
                 g.FillRectangle(wash, 0, 0, Width, washHeight);
             }
             hits.Clear();
+            RecordingAreas.Clear();
             PaintFixed(g);
             int top = FixedTop;
             var state = g.Save();
@@ -262,11 +267,13 @@ namespace CrossCrease
         }
 
         // A small action button drawn on the canvas (registered as a hit); returns its width.
-        public int SmallButton(Graphics g, string text, int right, int y, Action click, bool primary = false)
+        // recording: a red "live" dot before the text, its halo pulsing with RecordingPulse (0..1).
+        public int SmallButton(Graphics g, string text, int right, int y, Action click, bool primary = false, bool recording = false)
         {
             using (var font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
             {
-                int w = Measure(g, text, font) + Ui.S(28), h = Ui.S(32);
+                int dot = recording ? Ui.S(8) : 0, dotGap = recording ? Ui.S(9) : 0;
+                int w = Measure(g, text, font) + Ui.S(28) + dot + dotGap, h = Ui.S(32);
                 var r = new Rectangle(right - w, y, w, h);
                 bool hot = Hot(r);
                 Color fill = primary ? (hot ? Ui.Mix(Ui.Theme, Color.White, 0.16f) : Ui.Theme) : Color.FromArgb(hot ? 60 : 38, 255, 255, 255);
@@ -274,7 +281,18 @@ namespace CrossCrease
                 using (var brush = new SolidBrush(fill))
                     g.FillPath(brush, path);
                 Color fore = primary && Ui.Luma(Ui.Theme) > 0.55f ? Color.FromArgb(12, 14, 18) : Ui.Text;
-                TextRenderer.DrawText(g, text, font, r, fore, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                var textArea = r;
+                if (recording)
+                {
+                    float cx = r.X + Ui.S(14) + dot / 2f, cy = r.Y + h / 2f, halo = dot / 2f + Ui.F(5) * RecordingPulse;
+                    using (var ring = new SolidBrush(Color.FromArgb((int)(110 * (1 - RecordingPulse)), 255, 70, 70)))
+                        g.FillEllipse(ring, cx - halo, cy - halo, halo * 2, halo * 2);
+                    using (var red = new SolidBrush(Color.FromArgb(255, 72, 72)))
+                        g.FillEllipse(red, cx - dot / 2f, cy - dot / 2f, dot, dot);
+                    textArea = new Rectangle(r.X + Ui.S(14) + dot + dotGap, r.Y, r.Width - Ui.S(28) - dot - dotGap, h);
+                    RecordingAreas.Add(r);
+                }
+                TextRenderer.DrawText(g, text, font, textArea, fore, Flags | (recording ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter);
                 Hit(r, click);
                 return w;
             }
@@ -286,12 +304,15 @@ namespace CrossCrease
         LauncherPage currentPage = LauncherPage.Library;
         OnlinePage onlinePage;
         StatsPage statsPage;
+        LeaderboardsPage leaderboardsPage;
         ContextMenuStrip profileMenu;
 
         void BuildPages()
         {
             onlinePage = new OnlinePage { Dock = DockStyle.Fill, Visible = false };
             statsPage = new StatsPage { Dock = DockStyle.Fill, Visible = false };
+            leaderboardsPage = new LeaderboardsPage { Dock = DockStyle.Fill, Visible = false };
+            leaderboardsPage.PlayerClicked += delegate(object sender, StatsEventArgs e) { ShowStats(e.Game, e.Name); };
             onlinePage.WatchStats += delegate(object sender, StatsEventArgs e) { ShowStats(e.Game, e.Name); };
             statsPage.OwnNames = delegate { return friends.SelfLinks; };
             topBar.PageChosen += delegate(object sender, PageEventArgs e) { ShowPage(e.Page); };
@@ -312,12 +333,15 @@ namespace CrossCrease
             hero.Visible = library.Visible = page == LauncherPage.Library;
             onlinePage.Visible = page == LauncherPage.Online;
             statsPage.Visible = page == LauncherPage.Stats;
+            leaderboardsPage.Visible = page == LauncherPage.Leaderboards;
             // A page fills what the top bar and the friends list leave: docked last, so first in z-order.
             if (page == LauncherPage.Online) onlinePage.BringToFront();
             if (page == LauncherPage.Stats) statsPage.BringToFront();
+            if (page == LauncherPage.Leaderboards) leaderboardsPage.BringToFront();
             ResumeLayout(true);
             onlinePage.Active = page == LauncherPage.Online;
             statsPage.Active = page == LauncherPage.Stats;
+            leaderboardsPage.Active = page == LauncherPage.Leaderboards;
             if (page == LauncherPage.Library) library.Focus();
         }
 

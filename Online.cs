@@ -55,12 +55,18 @@ namespace CrossCrease
         public event EventHandler<StatsEventArgs> PlayerClicked;
         readonly Dictionary<string, Rink> rinks = new Dictionary<string, Rink>(); // "game:match" -> open rink
         bool liveBusy;
-        readonly HashSet<string> closed = new HashSet<string>(); // rinks the player hid stay hidden
+        // The red dot on "Watch live rink" pulses while the page is on screen.
+        readonly System.Windows.Forms.Timer pulse = new System.Windows.Forms.Timer { Interval = 50 };
 
         public OnlineView()
         {
             poll.Tick += delegate { Load(); };
             livePoll.Tick += delegate { PollRinks(); };
+            pulse.Tick += delegate
+            {
+                RecordingPulse = (float)((Environment.TickCount % 1600) / 1600.0);
+                foreach (var r in RecordingAreas) Invalidate(Rectangle.Inflate(r, 2, 2));
+            };
             frame.Tick += delegate { foreach (var rink in rinks.Values) if (!rink.Area.IsEmpty) Invalidate(rink.Area); };
         }
 
@@ -69,8 +75,8 @@ namespace CrossCrease
             set
             {
                 active = value;
-                if (value) { Load(); poll.Start(); if (rinks.Count > 0) { livePoll.Start(); frame.Start(); } }
-                else { poll.Stop(); livePoll.Stop(); frame.Stop(); }
+                if (value) { Load(); poll.Start(); pulse.Start(); if (rinks.Count > 0) { livePoll.Start(); frame.Start(); } }
+                else { poll.Stop(); livePoll.Stop(); frame.Stop(); pulse.Stop(); }
             }
         }
 
@@ -104,14 +110,6 @@ namespace CrossCrease
                     foreach (var g in Web.Items(matches, "games"))
                         foreach (var l in Web.Items(g, "live")) liveKeys.Add(Web.Str(g, "game") + ":" + Web.Str(l, "id"));
                     foreach (var key in new List<string>(rinks.Keys)) if (!liveKeys.Contains(key)) rinks.Remove(key);
-                    // The first game with a rink feed opens its rink by itself.
-                    if (rinks.Count == 0)
-                        foreach (var g in Web.Items(matches, "games"))
-                        {
-                            if (Filter != "" && Web.Str(g, "game") != Filter) continue;
-                            var first = Web.Items(g, "live").Find(l => Web.Bool(l, "rink") && !closed.Contains(Web.Str(g, "game") + ":" + Web.Str(l, "id")));
-                            if (first != null) { ToggleRink(Web.Str(g, "game"), Web.Str(first, "id")); break; }
-                        }
                     if (rinks.Count == 0) { livePoll.Stop(); frame.Stop(); }
                     Invalidate();
                 });
@@ -130,7 +128,7 @@ namespace CrossCrease
         void ToggleRink(string game, string match)
         {
             string key = game + ":" + match;
-            if (rinks.ContainsKey(key)) { rinks.Remove(key); closed.Add(key); }
+            if (rinks.ContainsKey(key)) rinks.Remove(key);
             else
             {
                 if (rinks.Count >= 4) return; // the website answers for at most four at a time
@@ -343,7 +341,8 @@ namespace CrossCrease
                 bool starting = Web.Str(m, "state") == "starting";
                 string when = starting ? "Starting" : "Playing · " + Web.Minutes(Web.Time(m, "startedAt"));
                 Text(g, mode + "  ·  " + when, small, new Rectangle(x + tagW + Ui.S(10), top + Ui.S(2), Ui.S(320), small.Height), Ui.Muted);
-                // Live dot.
+                // Live dot, unless the rink button carries it.
+                if (!Web.Bool(m, "rink") || rink != null)
                 using (var brush = new SolidBrush(starting ? Ui.Amber : Color.FromArgb(235, 80, 80)))
                     g.FillEllipse(brush, x + tagW + Ui.S(10) + Measure(g, mode + "  ·  " + when, small) + Ui.S(8), top + Ui.S(7), Ui.S(7), Ui.S(7));
 
@@ -370,7 +369,7 @@ namespace CrossCrease
                 if (awayPlayers != awayName) { Text(g, awayPlayers, small, apr, Hot(apr) ? Ui.Text : Ui.Muted); PlayersHit(apr, game, away); }
 
                 if (Web.Bool(m, "rink"))
-                    SmallButton(g, rink != null ? "Hide rink" : "Watch live rink", r.Right - Ui.S(16), r.Y + Ui.S(18), delegate { ToggleRink(game, id); }, rink == null);
+                    SmallButton(g, rink != null ? "Hide rink" : "Watch live rink", r.Right - Ui.S(16), r.Y + Ui.S(18), delegate { ToggleRink(game, id); }, rink == null, rink == null);
             }
             if (rink != null)
             {
@@ -466,7 +465,7 @@ namespace CrossCrease
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { poll.Dispose(); livePoll.Dispose(); frame.Dispose(); }
+            if (disposing) { poll.Dispose(); livePoll.Dispose(); frame.Dispose(); pulse.Dispose(); }
             base.Dispose(disposing);
         }
     }

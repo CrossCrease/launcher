@@ -103,12 +103,14 @@ friend request; **Add a friend by name** finds players by their CrossCrease name
 match). Click or right-click a player to open their stats in a game they play (**View NHL 27 stats**), remove a friend, cancel a
 request or block. The people icon at the top right shows or hides the list (`"friends_open"` in `%LOCALAPPDATA%\CrossCrease\launcher.json`) and counts open requests. While the
 launcher is open, friends see you as "In the launcher" (it tells the ID service every 15 seconds, and when it closes);
-a running game's status wins. The list updates itself: every 5 seconds while it is on screen in the active window, otherwise every 15.
+a running game's status wins. Resting the pointer on a player shows their profile card next to the list: the full
+line of what they are doing, the name they use in each game with a short stat line from crosscrease.com (Versus rank,
+rating and record, or online games), and whether you are friends. The list updates itself: every 5 seconds while it is on screen in the active window, otherwise every 15.
 Chat and Online Versus challenges stay in the games' F3 panel.
 
 ### Online and Stats
 
-The tabs next to the CrossCrease logo switch between **Library**, **Online** and **Stats**. Both pages read the same
+The tabs next to the CrossCrease logo switch between **Library**, **Online**, **Stats** and **Leaderboards**. Both pages read the same
 public answers as crosscrease.com (`https://crosscrease.com/dashboard/api/public/`), so they always show what the
 website shows; for tests, `CROSSCREASE_WEB_API` (only `http://127.0.0.1`, `localhost` or `[::1]`) points them at a local
 copy of the website.
@@ -116,8 +118,8 @@ copy of the website.
 - **Online**: each game server's state, **Playing now** (every online game with teams, players and score),
   **Looking for a game** (players waiting in a lobby) and **Latest results**, for all games or one. A game whose
   runtime sends positions shows its **live rink** from above: skaters, the puck, period, clock, goals and team stats
-  (shots, hits, blocked shots, faceoffs, passing, penalty minutes, power plays). The first such game opens by itself;
-  **Hide rink** closes it, **Watch live rink** opens more (up to four). The page updates every 10 seconds, an open rink
+  (shots, hits, blocked shots, faceoffs, passing, penalty minutes, power plays). **Watch live rink** (with the red
+  live dot) opens it, **Hide rink** closes it; up to four at a time. The page updates every 10 seconds, an open rink
   twice a second, and nothing is fetched while the page is hidden.
 - **Stats**: every player of a game (online first, with search) and the chosen player's stats: the Online Versus line
   where the server rates games (rank and rating, competitive and overall record, goals, shutouts, streak, and shots,
@@ -126,7 +128,16 @@ copy of the website.
   penalty minutes, takeaways, saves, ice time, rank tiers); and the latest games. **My stats** opens your own name in
   each game (the names your CrossCreaseNet ID uses there); clicking a player anywhere in the launcher opens theirs.
   **crosscrease.com ↗** opens the same player on the website.
-- `CrossCrease.exe --page online` or `--page stats` opens the launcher on that page (for a desktop shortcut).
+- **Leaderboards**, per game: what all finished online games added up to (goals a game, overtimes, shootouts, save
+  percentage, hits, passes); the **Online Versus rank ladder** with every ranked player placed at their rating and how
+  many players hold each rank; leader cards (rating, wins, goals, games, shutouts, win streak, highest rating, goal
+  difference, goals and goals against per game, win percentage, and shots, hits, penalty minutes, power play and
+  faceoffs once games send team stats); club hockey and Online Team Play leaders, season ranks and clubs; the most
+  active, most recently seen and newest players; and full tables that sort by any column (points per game, shooting
+  and save percentage, ice time per game and more). A game whose server rates no Versus games gets its leaders from
+  each player's record of online games. Click any player for their stats.
+- `CrossCrease.exe --page online`, `--page stats` or `--page leaderboards` opens the launcher on that page (for a
+  desktop shortcut).
 
 ## Downloads and updates
 

@@ -14,6 +14,12 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   and Profiles folder moved into the profile menu (**Reload games** is still F5).
 - **Online page**: game servers, games being played, players looking for a game and the latest results, live from
   crosscrease.com, with the **live rink** (skaters, puck, clock, goals, team stats) for games that send positions.
+- **Leaderboards page** per game: all-time totals, the Online Versus rank ladder with every ranked player on it,
+  leader cards, club hockey and Online Team Play leaders, most active and newest players, and full tables that sort by
+  any column. Synced with crosscrease.com's Leaderboards page; a click on a player opens their stats.
+- **Profile cards** in the friends list: rest the pointer on a player to see the full status line, their name and
+  short stats in each game, and whether you are friends.
+- **Watch live rink** opens a game's rink on the Online page (with a red live dot); the rink no longer opens by itself.
 - **Stats page**: every player's stats per game, synced with crosscrease.com's Players page: Online Versus rank and
   record, goals, shutouts, streak and team stats, club hockey and Online Team Play leaderboards, latest games. **My
   stats** in the profile menu, **View … stats** on any friend or player. Needs the ID service's `links` (same branch).

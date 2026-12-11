@@ -75,6 +75,9 @@ namespace CrossCrease
         readonly List<Row> rows = new List<Row>();
         Row hoverRow; HitKind hoverHit;
         bool closeHover;
+        // The profile card of the person under the pointer, after a short rest (or at once while one shows).
+        readonly ProfileCard card = new ProfileCard();
+        readonly System.Windows.Forms.Timer cardDelay = new System.Windows.Forms.Timer { Interval = 450 };
 
         enum RowKind { Header, Person, Text, Button }
         enum HitKind { None, Row, Add, Accept, Decline, Cancel, Action }
@@ -96,6 +99,8 @@ namespace CrossCrease
             BackColor = Ui.Background;
             ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 10f);
+            cardDelay.Tick += delegate { cardDelay.Stop(); ShowCard(); };
+            VisibleChanged += delegate { if (!Visible) HideCard(); };
             Width = OpenWidth;
             search.BorderStyle = BorderStyle.None;
             search.BackColor = Ui.Background;
@@ -829,7 +834,15 @@ namespace CrossCrease
             bool c = CloseBox.Contains(e.Location);
             if (row != hoverRow || hit != hoverHit || c != closeHover)
             {
+                bool personChanged = (row == null ? null : row.Person) != (hoverRow == null ? null : hoverRow.Person);
                 hoverRow = row; hoverHit = hit; closeHover = c;
+                if (personChanged)
+                {
+                    cardDelay.Stop();
+                    if (row == null || row.Person == null) HideCard();
+                    else if (card.Visible) ShowCard();
+                    else cardDelay.Start();
+                }
                 Cursor = c || hit == HitKind.Action || hit == HitKind.Add || hit == HitKind.Accept || hit == HitKind.Decline || hit == HitKind.Cancel ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
@@ -839,12 +852,29 @@ namespace CrossCrease
         {
             base.OnMouseLeave(e);
             hoverRow = null; hoverHit = HitKind.None; closeHover = false;
+            HideCard();
             Invalidate();
         }
+
+        void ShowCard()
+        {
+            var row = hoverRow;
+            var form = FindForm();
+            if (row == null || row.Person == null || form == null || !form.ContainsFocus && Form.ActiveForm != form) return;
+            var p = row.Person;
+            string relation = row.Section == "incoming" || p.Relation == "received" ? "Wants to be your friend"
+                : row.Section == "outgoing" || p.Relation == "sent" ? "Request sent"
+                : row.Section == "friend" || p.Relation == "friend" ? "Friend" : "";
+            var r = new Rectangle(Pad - Ui.S(10), row.Top - scroll, Width - Pad * 2 + Ui.S(20), row.Height);
+            card.ShowFor(form, p, StatusText(p), StatusColor(p), relation, RectangleToScreen(r));
+        }
+
+        public void HideCard() { cardDelay.Stop(); if (card.Visible) card.Hide(); }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            HideCard();
             if (e.Button == MouseButtons.Left && !search.Focused) Focus();
         }
 
@@ -872,6 +902,7 @@ namespace CrossCrease
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
+            HideCard();
             scroll -= e.Delta * Ui.S(54) / 120;
             ClampScroll();
             HitKind hit;
@@ -882,7 +913,7 @@ namespace CrossCrease
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { poll.Dispose(); searchDelay.Dispose(); menu.Dispose(); }
+            if (disposing) { poll.Dispose(); searchDelay.Dispose(); menu.Dispose(); cardDelay.Dispose(); card.Dispose(); }
             base.Dispose(disposing);
         }
     }
@@ -930,6 +961,10 @@ namespace CrossCrease
             friends.Start();
             UpdateFriendsButton();
         }
+
+        // A profile card belongs to the window in front: it goes when the launcher loses focus or moves.
+        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); if (friends != null) friends.HideCard(); }
+        protected override void OnMove(EventArgs e) { base.OnMove(e); if (friends != null) friends.HideCard(); }
 
         void SetFriendsOpen(bool open)
         {

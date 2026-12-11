@@ -881,7 +881,7 @@ namespace CrossCrease
         }
     }
 
-    public enum LauncherPage { Library, Online, Stats }
+    public enum LauncherPage { Library, Online, Stats, Leaderboards }
 
     // The top bar: logo, the page tabs (Library, Online, Stats), and on the right a launcher update
     // when there is one, the player's CrossCreaseNet chip (avatar and name, or Join) and the friends
@@ -940,7 +940,7 @@ namespace CrossCrease
                 // Tabs after the logo.
                 int tx = BrandRight() + Ui.S(26);
                 tabs.Clear();
-                foreach (LauncherPage p in new[] { LauncherPage.Library, LauncherPage.Online, LauncherPage.Stats })
+                foreach (LauncherPage p in new[] { LauncherPage.Library, LauncherPage.Online, LauncherPage.Stats, LauncherPage.Leaderboards })
                 {
                     int w = TextRenderer.MeasureText(p.ToString(), font).Width + Ui.S(24);
                     tabs[p] = new Rectangle(tx, 0, w, Height);
@@ -2165,7 +2165,7 @@ namespace CrossCrease
             hero.SetContent();
             library.Invalidate();
             if (friends != null) friends.Invalidate();
-            if (onlinePage != null) { onlinePage.Invalidate(true); statsPage.Invalidate(true); }
+            if (onlinePage != null) { onlinePage.Invalidate(true); statsPage.Invalidate(true); leaderboardsPage.Invalidate(true); }
             ApplyCaptionColor();
         }
 
@@ -2173,13 +2173,14 @@ namespace CrossCrease
         {
             base.OnShown(e);
             library.Focus();
-            // "--page online" / "--page stats": open on that page (for a desktop shortcut).
+            // "--page online" / "stats" / "leaderboards": open on that page (for a desktop shortcut).
             var args = Environment.GetCommandLineArgs();
             for (int i = 1; i + 1 < args.Length; i++)
                 if (args[i] == "--page")
                 {
                     if (args[i + 1] == "online") ShowPage(LauncherPage.Online);
                     else if (args[i + 1] == "stats") ShowPage(LauncherPage.Stats);
+                    else if (args[i + 1] == "leaderboards") ShowPage(LauncherPage.Leaderboards);
                 }
             if (shortcutGame != null)
             {
@@ -2268,6 +2269,7 @@ namespace CrossCrease
             Controls.Add(hero);
             Controls.Add(onlinePage);
             Controls.Add(statsPage);
+            Controls.Add(leaderboardsPage);
             Controls.Add(friends);
             Controls.Add(topBar);
 
