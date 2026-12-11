@@ -32,13 +32,16 @@ namespace CrossCrease
         public const string Site = "https://crosscrease.com";
 
         // GETs one endpoint ("stats", "matches?page=0", ...). Null and a message when it fails.
-        public static Dictionary<string, object> Get(string path, out string error)
+        public static Dictionary<string, object> Get(string path, out string error) { return GetUrl(Base + path, out error); }
+
+        // GETs a JSON file at a full crosscrease.com address (for example the website's games list).
+        public static Dictionary<string, object> GetUrl(string url, out string error)
         {
             error = null;
             try
             {
                 try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { } // TLS 1.2
-                var request = (HttpWebRequest)WebRequest.Create(Base + path);
+                var request = (HttpWebRequest)WebRequest.Create(url);
                 request.UserAgent = PackageStore.UserAgent;
                 request.Timeout = request.ReadWriteTimeout = 15000;
                 request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;

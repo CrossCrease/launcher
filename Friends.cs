@@ -978,7 +978,7 @@ namespace CrossCrease
 
         void UpdateFriendsButton()
         {
-            topBar.SetFriends(friends.Visible, friends.IncomingCount);
+            topBar.SetFriends(friends.Visible, friends.IncomingCount, friends.FriendsOnline);
         }
     }
 }

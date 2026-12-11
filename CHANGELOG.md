@@ -4,6 +4,15 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Library spotlight:** the selected game now fills the top of the library: a large cover on a blurred backdrop
+  of it, system and season, the website's word for how far it is ("Playable"), its state and actions, the
+  website's description, and for games with a CrossCrease server a strip of live numbers (a running game you
+  can click to watch, players online, games on, games played) plus **Online now** and **Leaderboards**
+  buttons. A side card lists what works in the game (from crosscrease.com's games list, a note on hover)
+  and players online over the last seven days.
+- **Library shelves:** covers sit on two shelves, Ready to play and Set up to play, with a filter (All, Ready
+  to play, Needs setup, each with its count). Under them, totals for your library and the CrossCrease servers.
+- **Friends online count:** when friends are online, the friends button shows a green dot and how many.
 - **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
   Downloads, Cover & shortcut, Help). Each menu entry shows where things stand ("900p · 60 fps", "Up to date") with an
   amber dot when something needs you, and the window opens on that page (game not found, download needed) or else on

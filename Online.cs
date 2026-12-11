@@ -37,6 +37,9 @@ namespace CrossCrease
 
         public bool Active { set { view.Active = value; if (value) band.Invalidate(); } }
 
+        // Opens on one game (from the library's spotlight).
+        public void ShowGame(string game) { band.Chosen = game ?? ""; view.Filter = game ?? ""; view.ScrollToTop(); band.Invalidate(); }
+
         protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(Ui.Background); }
     }
 
