@@ -133,8 +133,7 @@ copy of the website.
   each game (the names your CrossCreaseNet ID uses there); clicking a player anywhere in the launcher opens theirs.
   **crosscrease.com ↗** opens the same player on the website.
 - **Leaderboards**, per game: what all finished online games added up to (goals a game, overtimes, shootouts, save
-  percentage, hits, passes); the **Online Versus rank ladder** with every ranked player placed at their rating and how
-  many players hold each rank; leader cards (rating, wins, goals, games, shutouts, win streak, highest rating, goal
+  percentage, hits, passes); the **Online Versus ranks** as a table, two cards wide beside the rating leaders: every rank from the highest down, the rating it starts at, the players who hold it and how many; leader cards (rating, wins, goals, games, shutouts, win streak, highest rating, goal
   difference, goals and goals against per game, win percentage, and shots, hits, penalty minutes, power play and
   faceoffs once games send team stats); club hockey and Online Team Play leaders, season ranks and clubs; the most
   active, most recently seen and newest players; and full tables that sort by any column (points per game, shooting
