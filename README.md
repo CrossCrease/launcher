@@ -95,6 +95,16 @@ CrossCrease game; a game links its account to that ID on its own the next time i
 updates. For tests, `CROSSCREASE_ID_FILE` and `CROSSCREASE_ID_URL` (only `http://127.0.0.1`, `localhost` or `[::1]`) override file and
 address. **Sign out on this PC** also revokes the PC's secret on the ID service.
 
+**Friends list.** The right side of the window lists your CrossCreaseNet friends: online first, each with the game, the
+name they use there and where they are (for example "NHL 17 as IceQueen_17 · Online Versus · TOR 2-1 MTL"), or "In the
+launcher". Friend requests show at the top with accept and decline; **Online now** lists everyone else who is in a
+CrossCrease game or in the launcher, and **All players** every other registered player, 50 at a time. **+** sends a
+friend request; **Add a friend by name** finds players by their CrossCrease name or a game name (Enter adds an exact
+match). Click or right-click a player to remove a friend, cancel a request or block. **Friends** in the top bar shows or
+hides the list (`"friends_open"` in `%LOCALAPPDATA%\CrossCrease\launcher.json`) and counts open requests. While the
+launcher is open, friends see you as "In the launcher" (it tells the ID service every 15 seconds, and when it closes);
+a running game's status wins. Chat and Online Versus challenges stay in the games' F3 panel.
+
 ## Downloads and updates
 
 Each game project publishes its packages as GitHub release assets together with a small **feed** file that lists them. Feeds use stable `releases/latest/download/...` addresses, so the launcher always sees the newest release.

@@ -240,8 +240,12 @@ namespace CrossCrease
 
         void ShowCrossCreaseNet()
         {
-            using (var dialog = new CrossCreaseNetDialog(CrossCreaseId.Load())) dialog.ShowDialog(DialogOwner);
+            var before = CrossCreaseId.Load();
+            using (var dialog = new CrossCreaseNetDialog(before)) dialog.ShowDialog(DialogOwner);
             RefreshCrossCreaseNetButton();
+            var after = CrossCreaseId.Load();
+            if ((before == null) != (after == null) || (before != null && before.Id != after.Id)) friends.Start(); // joined, signed in or out
+            if (after != null && !friends.Visible) SetFriendsOpen(true);
         }
     }
 

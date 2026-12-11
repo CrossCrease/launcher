@@ -864,13 +864,15 @@ namespace CrossCrease
         public readonly FlatButton UpdateButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Launcher update", Visible = false };
         // CrossCreaseNet: "Join CrossCreaseNet", or the signed-in CrossCrease name.
         public readonly FlatButton IdButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Join CrossCreaseNet", Mark = ButtonMark.CrossCrease };
+        // Shows or hides the friends list on the right (Friends.cs); "Friends (2)" with open requests.
+        public readonly FlatButton FriendsButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Friends" };
 
         public TopBar()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Ui.S(54);
             BackColor = Ui.Background;
-            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton, IdButton })
+            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton, IdButton, FriendsButton })
             {
                 button.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
                 Controls.Add(button);
@@ -881,7 +883,7 @@ namespace CrossCrease
         {
             base.OnLayout(e);
             int h = Ui.S(34), gap = Ui.S(4);
-            var order = new[] { IdButton, FolderButton, RefreshButton, ImportButton, UpdateButton };
+            var order = new[] { FriendsButton, IdButton, FolderButton, RefreshButton, ImportButton, UpdateButton };
             // In a narrow window the buttons must not run over the logo: Profiles folder goes first,
             // then Import profile (both rarely needed); CrossCreaseNet, Refresh and a launcher update
             // always stay.
@@ -1953,6 +1955,7 @@ namespace CrossCrease
         {
             int count = Math.Max(1, items.Count);
             int width = Math.Max(Ui.S(1100), Math.Min(Ui.S(1240), library.WidthFor(count)));
+            if (friends.Visible) width += friends.OpenWidth;
             int height = topBar.Height + hero.Height + library.HeightFor(count, width) + Ui.S(12);
             height = Math.Max(Ui.S(500), Math.Min(Ui.S(820), height));
             ClientSize = new Size(Math.Min(width, workArea.Width * 9 / 10), Math.Min(height, workArea.Height * 9 / 10));
@@ -2084,6 +2087,12 @@ namespace CrossCrease
             if (Opacity > 0 && IsHandleCreated) BeginInvoke(new MethodInvoker(delegate { OfferCrashReports(null); }));
         }
 
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            friends.SignOffLauncher(); // friends stop seeing "in the launcher" at once
+            base.OnFormClosed(e);
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
@@ -2113,8 +2122,13 @@ namespace CrossCrease
             topBar.IdButton.Click += delegate { ShowCrossCreaseNet(); };
             RefreshCrossCreaseNetButton();
 
+            BuildFriends();
+
+            // Docking runs from the last added: the top bar spans the window, the friends list takes
+            // the right side below it, the selection bar and the library the rest.
             Controls.Add(library);
             Controls.Add(hero);
+            Controls.Add(friends);
             Controls.Add(topBar);
 
             menu = new ContextMenuStrip {

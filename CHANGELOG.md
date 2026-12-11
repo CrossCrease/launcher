@@ -4,6 +4,12 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Friends list** on the right of the window: your CrossCreaseNet friends with the game and place each one is in (or
+  "In the launcher"), friend requests with accept and decline, **Online now** (everyone else in a game or the launcher)
+  and **All players** (every registered player), each with one click to add. Add a friend by name; right-click to remove,
+  cancel or block. **Friends** in the top bar shows or hides it and counts open requests. Friends see you as "In the
+  launcher" while it is open. Needs the ID service's `players` operation (crosscrease-id branch `launcher-friends`).
+
 ## 0.17.0 — CrossCreaseNet
 
 The first full release since 0.14.0: it also brings everything from the 0.15.0 to 0.16.0 pre-releases below,
