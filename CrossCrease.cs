@@ -707,10 +707,13 @@ namespace CrossCrease
         ButtonKind kind = ButtonKind.Secondary;
         Color accent = Ui.Brand;
         bool playIcon, hover, pressed, keyPressed;
+        ButtonMark mark;
 
         public ButtonKind Kind { get { return kind; } set { kind = value; Invalidate(); } }
         public Color Accent { get { return accent; } set { accent = value; Invalidate(); } }
         public bool ShowPlayIcon { get { return playIcon; } set { playIcon = value; Invalidate(); } }
+        // A brand mark left of the text (sign-in buttons): the CrossCrease CC or the Discord logo.
+        public ButtonMark Mark { get { return mark; } set { mark = value; Invalidate(); } }
 
         public FlatButton()
         {
@@ -728,8 +731,22 @@ namespace CrossCrease
         {
             int text = TextRenderer.MeasureText(Text, Font).Width;
             int pad = kind == ButtonKind.Ghost ? Ui.S(14) : Ui.S(24);
-            return text + pad * 2 + (playIcon ? Ui.S(22) : 0);
+            return text + pad * 2 + (playIcon ? Ui.S(22) : 0) + (mark != ButtonMark.None ? MarkSize().Width + MarkGap() : 0);
         }
+
+        // The mark in whole pixels, a little over the font's em height (the Discord mark a little more: it is narrower).
+        Size MarkSize(float dpi)
+        {
+            float em = Font.SizeInPoints * dpi / 72f;
+            return Marks.Measure(mark, (int)Math.Round(em * (mark == ButtonMark.Discord ? 1.2f : 1.1f)));
+        }
+
+        Size MarkSize()
+        {
+            using (var g = CreateGraphics()) return MarkSize(g.DpiY);
+        }
+
+        int MarkGap() { return mark == ButtonMark.Discord ? Ui.S(9) : Ui.S(8); }
 
         protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -810,9 +827,22 @@ namespace CrossCrease
 
             var size = g.MeasureString(Text, Font);
             float icon = playIcon ? Ui.F(13) : 0f, iconGap = playIcon ? Ui.F(10) : 0f;
+            Size markSize = Size.Empty;
+            if (mark != ButtonMark.None)
+            {
+                markSize = MarkSize(g.DpiY);
+                icon = markSize.Width;
+                iconGap = MarkGap();
+            }
             float x = (Width - (icon + iconGap + size.Width)) / 2f, cy = Height / 2f;
+            if (mark != ButtonMark.None) x = (float)Math.Round(x);
             using (var brush = new SolidBrush(fore))
             {
+                if (mark != ButtonMark.None)
+                {
+                    Marks.Draw(g, mark, new Point((int)x, (int)Math.Round(cy - markSize.Height / 2f)), markSize.Height, Enabled ? 1f : 0.45f);
+                    x += icon + iconGap;
+                }
                 if (playIcon)
                 {
                     g.FillPolygon(brush, new[] {
@@ -832,13 +862,15 @@ namespace CrossCrease
         public readonly FlatButton FolderButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Profiles folder" };
         // Shown when a newer launcher release exists.
         public readonly FlatButton UpdateButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Launcher update", Visible = false };
+        // CrossCreaseNet: "Join CrossCreaseNet", or the signed-in CrossCrease name.
+        public readonly FlatButton IdButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Join CrossCreaseNet", Mark = ButtonMark.CrossCrease };
 
         public TopBar()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Ui.S(54);
             BackColor = Ui.Background;
-            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton })
+            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton, IdButton })
             {
                 button.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
                 Controls.Add(button);
@@ -849,9 +881,10 @@ namespace CrossCrease
         {
             base.OnLayout(e);
             int h = Ui.S(34), gap = Ui.S(4);
-            var order = new[] { FolderButton, RefreshButton, ImportButton, UpdateButton };
+            var order = new[] { IdButton, FolderButton, RefreshButton, ImportButton, UpdateButton };
             // In a narrow window the buttons must not run over the logo: Profiles folder goes first,
-            // then Import profile (both rarely needed); Refresh and a launcher update always stay.
+            // then Import profile (both rarely needed); CrossCreaseNet, Refresh and a launcher update
+            // always stay.
             var hidden = new List<FlatButton>();
             foreach (var drop in new[] { null, FolderButton, ImportButton })
             {
@@ -2077,6 +2110,8 @@ namespace CrossCrease
             topBar.RefreshButton.Click += delegate { ReloadProfiles(); };
             topBar.FolderButton.Click += delegate { OpenProfilesFolder(); };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
+            topBar.IdButton.Click += delegate { ShowCrossCreaseNet(); };
+            RefreshCrossCreaseNetButton();
 
             Controls.Add(library);
             Controls.Add(hero);

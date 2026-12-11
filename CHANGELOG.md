@@ -4,6 +4,18 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Join CrossCreaseNet** in the top bar: one CrossCrease ID for friends, chat and where friends are playing in NHL 17,
+  NHL 20 and NHL 27, the same as in every game's friends panel (F3). Games on this PC use the ID on their own.
+  - **Join** in one click: choose a CrossCrease name (3 to 16 letters, numbers, - or _, starting with a letter), no
+    password. Or **Join with Discord**: the browser does the Discord part, then you choose your name.
+  - **Sign in** on another PC with a one-time sign-in code, with **Sign in with Discord**, or with name and password.
+  - The signed-in view makes sign-in codes, adds or changes the password, and connects or disconnects Discord.
+    Signing out removes this PC's sign-in from the service.
+  - Talks only to the CrossCrease ID service at `https://net.crosscrease.com/v1`, over HTTPS; every signed request
+    carries a random request id, so a copied request is refused.
+  - Sign-in buttons carry the CrossCrease CC mark, the Discord buttons Discord's logo, drawn as vectors so they stay
+    sharp at every display scale.
+
 ## 0.16.0 — NHL 20 early support (pre-release)
 
 - **NHL 20 replaces NHL 15 as the next game in the library, with early support:** its cover carries the CrossCrease logo, **Set up** installs NHL 20 from your own PS4 .pkg files, and **Play** starts it offline in the CrossCrease runtime. NHL 20 is new to CrossCrease and may not run properly yet.
