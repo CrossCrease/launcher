@@ -41,6 +41,12 @@ class Library
         return self::$games = $games;
     }
 
+    /** Reads the profiles and the launcher's data again on the next call (tests, a changed folder). */
+    public static function forget(): void
+    {
+        self::$games = null;
+    }
+
     public static function game(?string $id): ?array
     {
         return $id !== null ? (self::games()[$id] ?? null) : null;

@@ -43,6 +43,11 @@
                         <a class="button" href="{{ route('online', ['game' => $spot['id']]) }}" wire:navigate>Online now</a>
                         <a class="button" href="{{ route('leaderboards', ['game' => $spot['id']]) }}" wire:navigate>Leaderboards</a>
                     @endif
+                    @if ($spot['state'] !== 'planned')
+                        <button class="button" type="button" wire:click="$dispatch('game-settings', { id: '{{ $spot['id'] }}' })" title="Game settings">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke-icon"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>Game settings
+                        </button>
+                    @endif
                     @if (! $launcherFound)
                         <a class="button is-quiet" href="{{ route('settings') }}" wire:navigate>Find CrossCrease.exe</a>
                     @endif
@@ -266,4 +271,6 @@
         <div><strong>{{ Fmt::n($family['played']) }}</strong><span>online games played</span></div>
         <div><strong>{{ Fmt::n($family['players']) }}</strong><span>players have joined</span></div>
     </section>
+
+    <livewire:game-settings-dialog />
 </div>
