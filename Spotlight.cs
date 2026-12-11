@@ -111,8 +111,6 @@ namespace CrossCrease
 
         public void SetContent()
         {
-            int height = SpotHeight + (HasResults ? ResultsHeight : 0);
-            if (Height != height) Height = height;
             DisposeCache();
             PerformLayout();
             Invalidate(true);
@@ -180,10 +178,33 @@ namespace CrossCrease
                 }
             }
             // The latest results: one card each, as many as fit across.
+            // No room for the side card (a narrow window, or the friends list open): what works moves
+            // under the spotlight as a row of chips, name and status, wrapping to more rows when needed.
+            worksTop = SpotHeight;
+            worksHeight = 0;
+            if (!side && Item != null && Info != null && Info.Modes.Count > 0)
+            {
+                int ch = Ui.S(30), cg = Ui.S(8), cx = PadX, cy = worksTop + Ui.S(28);
+                using (var nameFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+                using (var pillFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+                    foreach (var mode in Info.Modes)
+                    {
+                        string word; Color tone;
+                        Status(mode.Status, out word, out tone);
+                        int cw = Ui.S(36) + TextRenderer.MeasureText(mode.Name, nameFont).Width + Ui.S(10) +
+                            TextRenderer.MeasureText(word, pillFont).Width + Ui.S(18);
+                        if (cx > PadX && cx + cw > Width - PadX) { cx = PadX; cy += ch + cg; }
+                        modeRects.Add(new Rectangle(cx, cy, cw, ch));
+                        cx += cw + cg;
+                    }
+                worksHeight = cy + ch + Ui.S(10) - worksTop;
+            }
+
             resultRects.Clear();
+            int resultsTop = worksTop + worksHeight;
             if (HasResults)
             {
-                int cw = Ui.S(236), ch = Ui.S(58), cg = Ui.S(10), cy = SpotHeight + Ui.S(30), cx = PadX;
+                int cw = Ui.S(236), ch = Ui.S(58), cg = Ui.S(10), cy = resultsTop + Ui.S(30), cx = PadX;
                 for (int i = 0; i < Info.Results.Count; i++)
                 {
                     if (cx + cw > Width - PadX) break;
@@ -191,9 +212,12 @@ namespace CrossCrease
                     cx += cw + cg;
                 }
             }
+            int height = resultsTop + (HasResults ? ResultsHeight : 0);
+            if (Height != height) Height = height; // lays out again at the new height
             DisposeCache();
         }
         readonly List<Rectangle> resultRects = new List<Rectangle>();
+        int worksTop, worksHeight;
 
         static int Sum(int[] values) { int s = 0; foreach (int v in values) s += v; return s; }
 
@@ -310,6 +334,7 @@ namespace CrossCrease
                 DrawInfo(g);
                 if (Server) DrawStrip(g);
                 if (HasResults) DrawResults(g);
+                if (worksHeight > 0) DrawWorksChips(g);
                 if (!sideRect.IsEmpty) DrawSide(g);
                 if (Progress >= 0f)
                 {
@@ -542,7 +567,7 @@ namespace CrossCrease
             using (var teamFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
             using (var smallFont = new Font("Segoe UI", 8.5f))
             {
-                Draw(g, "LATEST RESULTS", headFont, Ui.Muted, PadX, SpotHeight + Ui.S(6));
+                Draw(g, "LATEST RESULTS", headFont, Ui.Muted, PadX, worksTop + worksHeight + Ui.S(6));
                 for (int i = 0; i < resultRects.Count && i < Info.Results.Count; i++)
                 {
                     var r = resultRects[i];
@@ -558,6 +583,40 @@ namespace CrossCrease
                     Clip(g, x.Home, teamFont, homeWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(6), tw, Ui.S(18)));
                     Clip(g, x.Away, teamFont, awayWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(22), tw, Ui.S(18)));
                     Clip(g, x.Detail, smallFont, Ui.Dim, new Rectangle(tx, r.Y + Ui.S(39), tw, Ui.S(16)));
+                }
+            }
+        }
+
+        void DrawWorksChips(Graphics g)
+        {
+            using (var headFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            using (var nameFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            using (var pillFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            using (var iconFont = new Font("Segoe MDL2 Assets", 10f))
+            {
+                Draw(g, "WHAT WORKS", headFont, Ui.Muted, PadX, worksTop + Ui.S(6));
+                for (int i = 0; i < modeRects.Count && i < Info.Modes.Count; i++)
+                {
+                    var r = modeRects[i];
+                    var mode = Info.Modes[i];
+                    using (var path = Ui.Rounded(r, r.Height / 2f))
+                    {
+                        using (var fill = new SolidBrush(Color.FromArgb(i == hoverMode ? 30 : 16, 255, 255, 255))) g.FillPath(fill, path);
+                        using (var pen = new Pen(Color.FromArgb(22, 255, 255, 255), Math.Max(1f, Ui.F(1)))) g.DrawPath(pen, path);
+                    }
+                    TextRenderer.DrawText(g, mode.Online ? "\uE774" : "\uE7FC", iconFont, new Rectangle(r.X + Ui.S(10), r.Y, Ui.S(20), r.Height), Ui.Muted,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+                    string word; Color tone;
+                    Status(mode.Status, out word, out tone);
+                    int nameWidth = TextRenderer.MeasureText(mode.Name, nameFont).Width;
+                    TextRenderer.DrawText(g, mode.Name, nameFont, new Rectangle(r.X + Ui.S(36), r.Y, nameWidth + Ui.S(4), r.Height), Ui.Text,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    int pw = TextRenderer.MeasureText(word, pillFont).Width + Ui.S(12), ph = Ui.S(20);
+                    var pill = new Rectangle(r.Right - pw - Ui.S(6), r.Y + (r.Height - ph) / 2, pw, ph);
+                    using (var path = Ui.Rounded(pill, ph / 2f))
+                    using (var fill = new SolidBrush(Color.FromArgb(40, tone))) g.FillPath(fill, path);
+                    TextRenderer.DrawText(g, word, pillFont, pill, Ui.Mix(tone, Color.White, 0.35f),
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
                 }
             }
         }
@@ -860,10 +919,12 @@ namespace CrossCrease
                     var sides = Web.Items(m, "sides");
                     var home = sides.Count > 0 ? sides[0] : null;
                     var away = sides.Count > 1 ? sides[1] : null;
-                    string score = (Web.Str(home, "team") == "" ? "Home" : Web.Str(home, "team")) + "  " +
-                        (Web.Has(home, "score") ? Web.Int(home, "score").ToString() : "–") + "–" +
-                        (Web.Has(away, "score") ? Web.Int(away, "score").ToString() : "–") + "  " +
-                        (Web.Str(away, "team") == "" ? "Away" : Web.Str(away, "team"));
+                    // Teams and score as far as the server knows them yet: a game that has just started may
+                    // have neither.
+                    string ht = Web.Str(home, "team"), at = Web.Str(away, "team");
+                    bool scored = Web.Has(home, "score") && Web.Has(away, "score");
+                    string score = ht == "" && at == "" && !scored ? "Game starting"
+                        : (ht == "" ? "Home" : ht) + "  " + (scored ? Web.Int(home, "score") + "\u2013" + Web.Int(away, "score") : "v") + "  " + (at == "" ? "Away" : at);
                     string detail = Web.Str(m, "mode");
                     if (Web.Has(m, "period"))
                     {
