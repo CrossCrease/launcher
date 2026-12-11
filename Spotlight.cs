@@ -294,7 +294,7 @@ namespace CrossCrease
             using (var g = Graphics.FromImage(bitmap))
             {
                 Ui.HighQuality(g);
-                g.Clear(Ui.Background);
+                g.Clear(Ui.LibraryTop);
                 DrawBackdrop(g, w, h);
                 if (Item == null)
                 {
@@ -356,8 +356,10 @@ namespace CrossCrease
                 using (var glow = new LinearGradientBrush(new Rectangle(-1, 0, w * 2 / 3 + 2, h), Color.FromArgb(70, Ui.Theme), Color.FromArgb(0, Ui.Theme), 0f))
                     g.FillRectangle(glow, 0, 0, w * 2 / 3, h);
             }
-            var bg = Ui.Background;
-            using (var across = new LinearGradientBrush(new Rectangle(-1, 0, w + 2, h), Color.FromArgb(90, bg), Color.FromArgb(225, bg), 0f))
+            // Washed in the library's own colour (the selected cover's tint), so it reads as one surface
+            // with the library below: only a hint of the cover shows through on the left.
+            var bg = Ui.LibraryTop;
+            using (var across = new LinearGradientBrush(new Rectangle(-1, 0, w + 2, h), Color.FromArgb(150, bg), Color.FromArgb(245, bg), 0f))
             {
                 var blend = new Blend(3) { Factors = new[] { 0f, 0.6f, 1f }, Positions = new[] { 0f, 0.55f, 1f } };
                 across.Blend = blend;
@@ -366,8 +368,6 @@ namespace CrossCrease
             int fade = h * 45 / 100;
             using (var down = new LinearGradientBrush(new Rectangle(0, h - fade - 1, w, fade + 2), Color.FromArgb(0, bg), bg, 90f))
                 g.FillRectangle(down, 0, h - fade, w, fade);
-            using (var line = new Pen(Color.FromArgb(14, 255, 255, 255), Math.Max(1f, Ui.F(1))))
-                g.DrawLine(line, 0, h - 1, w, h - 1);
         }
 
         void DrawCover(Graphics g)
