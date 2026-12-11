@@ -38,7 +38,9 @@ namespace CrossCrease
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
         const int EM_SETCUEBANNER = 0x1501, EM_SETMARGINS = 0xD3;
-        const int PollSeconds = 15; // the ID service shows "in the launcher" for 45 s after each call
+        // The list updates itself: every 5 s while it is on screen in the active window, every 15 s
+        // otherwise (still often enough for "in the launcher", which the ID service keeps 45 s).
+        const int FastSeconds = 5, SlowSeconds = 15;
         static readonly Color Crease = Color.FromArgb(140, 192, 242); // CrossCreaseNet blue
         // The panel has no colours of its own: its top band continues the selection bar (HeroPanel)
         // and the list sits on the library's theme wash, so it reads as part of the window.
@@ -51,7 +53,7 @@ namespace CrossCrease
         public event EventHandler CountsChanged;
 
         readonly TextBox search = new TextBox();
-        readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = PollSeconds * 1000 };
+        readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = SlowSeconds * 1000 };
         readonly System.Windows.Forms.Timer searchDelay = new System.Windows.Forms.Timer { Interval = 350 };
         readonly ContextMenuStrip menu;
         CrossCreaseId id;
@@ -65,7 +67,7 @@ namespace CrossCrease
         int scroll, contentHeight;
         readonly List<Row> rows = new List<Row>();
         Row hoverRow; HitKind hoverHit;
-        bool refreshHover, closeHover;
+        bool closeHover;
 
         enum RowKind { Header, Person, Text, Button }
         enum HitKind { None, Row, Add, Accept, Decline, Cancel, Action }
@@ -104,7 +106,7 @@ namespace CrossCrease
             search.LostFocus += delegate { Invalidate(); };
             Controls.Add(search);
             searchDelay.Tick += delegate { searchDelay.Stop(); RunSearch(); };
-            poll.Tick += delegate { Reload(false); };
+            poll.Tick += delegate { poll.Interval = (Watched ? FastSeconds : SlowSeconds) * 1000; Reload(false); };
             menu = new ContextMenuStrip
             {
                 Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors()),
@@ -127,6 +129,24 @@ namespace CrossCrease
             poll.Stop();
             if (id != null) { poll.Start(); Reload(true); }
             Rebuild();
+        }
+
+        // On screen in the window the player is using.
+        bool Watched
+        {
+            get
+            {
+                var form = FindForm();
+                return Visible && form != null && form == Form.ActiveForm && form.WindowState != FormWindowState.Minimized;
+            }
+        }
+
+        // The window came to the front or the list was opened: update now, then at the fast pace.
+        public void Wake()
+        {
+            if (id == null) return;
+            poll.Interval = FastSeconds * 1000;
+            Reload(false);
         }
 
         public int IncomingCount { get { return snap == null ? 0 : snap.Incoming.Count; } }
@@ -513,7 +533,6 @@ namespace CrossCrease
         // ----- layout and drawing -----------------------------------------------------------------
 
         Rectangle SearchField { get { return new Rectangle(Pad, Band + Ui.S(20), Width - Pad * 2, Ui.S(40)); } }
-        Rectangle RefreshBox { get { return new Rectangle(Width - Pad - Ui.S(76), (Band - Ui.S(36)) / 2, Ui.S(36), Ui.S(36)); } }
         Rectangle CloseBox { get { return new Rectangle(Width - Pad - Ui.S(36), (Band - Ui.S(36)) / 2, Ui.S(36), Ui.S(36)); } }
 
         protected override void OnLayout(LayoutEventArgs e)
@@ -562,10 +581,9 @@ namespace CrossCrease
                 int titleHeight = TextRenderer.MeasureText(g, "Friends", title, Size.Empty, TextFormatFlags.NoPadding).Height;
                 int top = (Band - titleHeight - label.Height - Ui.S(2)) / 2;
                 TextRenderer.DrawText(g, "Friends", title, new Point(Pad - Ui.S(1), top), Ui.Text, TextFormatFlags.NoPadding);
-                TextRenderer.DrawText(g, summary, label, new Rectangle(Pad, top + titleHeight + Ui.S(2), RefreshBox.X - Pad - Ui.S(6), label.Height),
+                TextRenderer.DrawText(g, summary, label, new Rectangle(Pad, top + titleHeight + Ui.S(2), CloseBox.X - Pad - Ui.S(6), label.Height),
                     Ui.Muted, TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             }
-            DrawRefresh(g, RefreshBox, refreshHover);
             DrawCollapse(g, CloseBox, closeHover);
 
             // Search field.
@@ -749,21 +767,6 @@ namespace CrossCrease
             }
         }
 
-        static void DrawRefresh(Graphics g, Rectangle r, bool hot)
-        {
-            using (var path = Ui.Rounded(r, Ui.F(8))) using (var brush = new SolidBrush(Color.FromArgb(hot ? 60 : 38, 255, 255, 255))) g.FillPath(brush, path);
-            float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, rad = Ui.F(7);
-            using (var pen = new Pen(Ui.Text, Ui.F(1.6f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-            {
-                g.DrawArc(pen, cx - rad, cy - rad, rad * 2, rad * 2, -60, 300);
-                // Arrow head at the arc's start (top right).
-                double angle = -60 * Math.PI / 180;
-                float ax = cx + rad * (float)Math.Cos(angle), ay = cy + rad * (float)Math.Sin(angle);
-                g.DrawLine(pen, ax, ay, ax - Ui.F(4.5f), ay - Ui.F(0.5f));
-                g.DrawLine(pen, ax, ay, ax + Ui.F(0.5f), ay + Ui.F(4.5f));
-            }
-        }
-
         static void DrawCollapse(Graphics g, Rectangle r, bool hot)
         {
             using (var path = Ui.Rounded(r, Ui.F(8))) using (var brush = new SolidBrush(Color.FromArgb(hot ? 60 : 38, 255, 255, 255))) g.FillPath(brush, path);
@@ -802,11 +805,11 @@ namespace CrossCrease
             base.OnMouseMove(e);
             HitKind hit;
             var row = RowAt(e.Location, out hit);
-            bool r = RefreshBox.Contains(e.Location), c = CloseBox.Contains(e.Location);
-            if (row != hoverRow || hit != hoverHit || r != refreshHover || c != closeHover)
+            bool c = CloseBox.Contains(e.Location);
+            if (row != hoverRow || hit != hoverHit || c != closeHover)
             {
-                hoverRow = row; hoverHit = hit; refreshHover = r; closeHover = c;
-                Cursor = r || c || hit == HitKind.Action || hit == HitKind.Add || hit == HitKind.Accept || hit == HitKind.Decline || hit == HitKind.Cancel ? Cursors.Hand : Cursors.Default;
+                hoverRow = row; hoverHit = hit; closeHover = c;
+                Cursor = c || hit == HitKind.Action || hit == HitKind.Add || hit == HitKind.Accept || hit == HitKind.Decline || hit == HitKind.Cancel ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
         }
@@ -814,7 +817,7 @@ namespace CrossCrease
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            hoverRow = null; hoverHit = HitKind.None; refreshHover = closeHover = false;
+            hoverRow = null; hoverHit = HitKind.None; closeHover = false;
             Invalidate();
         }
 
@@ -827,7 +830,6 @@ namespace CrossCrease
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (RefreshBox.Contains(e.Location) && e.Button == MouseButtons.Left) { notice = ""; Reload(false); if (results != null) RunSearch(); return; }
             if (CloseBox.Contains(e.Location) && e.Button == MouseButtons.Left) { if (CloseRequested != null) CloseRequested(this, EventArgs.Empty); return; }
             if (SearchField.Contains(e.Location)) { search.Focus(); return; }
             HitKind hit;
@@ -915,7 +917,7 @@ namespace CrossCrease
             friends.Visible = open;
             SaveFriendsOpen(open);
             UpdateFriendsButton();
-            if (open) friends.Reload(false);
+            if (open) friends.Wake();
         }
 
         void UpdateFriendsButton()

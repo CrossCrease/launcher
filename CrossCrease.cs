@@ -2086,6 +2086,7 @@ namespace CrossCrease
         {
             base.OnActivated(e);
             if (Opacity > 0 && IsHandleCreated) BeginInvoke(new MethodInvoker(delegate { OfferCrashReports(null); }));
+            if (friends != null && friends.Visible) friends.Wake();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

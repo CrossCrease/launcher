@@ -103,7 +103,8 @@ friend request; **Add a friend by name** finds players by their CrossCrease name
 match). Click or right-click a player to remove a friend, cancel a request or block. **Friends** in the top bar shows or
 hides the list (`"friends_open"` in `%LOCALAPPDATA%\CrossCrease\launcher.json`) and counts open requests. While the
 launcher is open, friends see you as "In the launcher" (it tells the ID service every 15 seconds, and when it closes);
-a running game's status wins. Chat and Online Versus challenges stay in the games' F3 panel.
+a running game's status wins. The list updates itself: every 5 seconds while it is on screen in the active window, otherwise every 15.
+Chat and Online Versus challenges stay in the games' F3 panel.
 
 ## Downloads and updates
 
