@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- CrossCreaseNet: the name hint says a CrossCrease name starts with a letter (the service already required it).
+
 - CrossCreaseNet: sign-in buttons redesigned like the friends panel's: Join CrossCreaseNet, Sign in and the top bar's
   Join CrossCreaseNet carry the CrossCrease CC mark, the Discord buttons Discord's logo on blurple (vector, sharp at
   every display scale); Connect Discord is now as tall as the other sign-in buttons.

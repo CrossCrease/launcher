@@ -751,7 +751,7 @@ namespace CrossCrease
                 : discordNaming
                 ? "Signed in with Discord as " + discordName + ". Choose your CrossCrease name; Discord signs in to it from now on, on any PC."
                 : mode == Mode.Create
-                ? "3 to 16 letters, numbers, - or _. No password needed: this PC keeps your ID, and the launcher and every CrossCrease game on it use it. To play on another PC, make a sign-in code here later, or add a password."
+                ? "3 to 16 letters, numbers, - or _, starting with a letter. No password needed: this PC keeps your ID, and the launcher and every CrossCrease game on it use it. To play on another PC, make a sign-in code here later, or add a password."
                 : mode == Mode.Code
                     ? "On a PC that is signed in, open CrossCreaseNet in the launcher (or Your ID, the person icon in any game's F3 panel) and make a sign-in code. It works once, for 10 minutes."
                     : "For an ID that has a password.";
