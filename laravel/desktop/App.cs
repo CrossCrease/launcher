@@ -7,9 +7,6 @@
 // website) can use the app. Links to other places open in the player's own browser.
 //
 // Written for the C# compiler that comes with Windows (.NET Framework 4, C# 5), like CrossCrease.exe.
-//
-// Work in progress (paused 2026-12-11): built once, never started; Laravel's side (the session
-// secret check, slimmed config) and the package script are not written yet.
 
 using System;
 using System.Collections.Generic;
@@ -120,7 +117,7 @@ namespace CrossCrease.App
             Origin = "http://127.0.0.1:" + Port;
 
             var storage = Path.Combine(Paths.Data, "storage");
-            foreach (var sub in new[] { @"framework\cache\data", @"framework\sessions", @"framework\views", "logs" })
+            foreach (var sub in new[] { @"framework\cache\data", @"framework\sessions", @"framework\views", "logs", @"bootstrap\cache" })
                 Directory.CreateDirectory(Path.Combine(storage, sub));
 
             var router = Path.Combine(laravel, @"vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php");

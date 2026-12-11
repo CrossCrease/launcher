@@ -44,3 +44,10 @@ it('serves covers only for known games', function () {
     $this->get('http://127.0.0.1/media/cover/..%5C..%5Cwindows')->assertNotFound();
     $this->get('http://127.0.0.1/media/brand/.env')->assertNotFound();
 });
+
+it('answers only its own window when the desktop app started it', function () {
+    config(['crosscrease.app_token' => 'secret-for-this-session']);
+    $this->get('http://127.0.0.1/settings')->assertForbidden();
+    $this->withHeader('X-CrossCrease-App', 'wrong')->get('http://127.0.0.1/settings')->assertForbidden();
+    $this->withHeader('X-CrossCrease-App', 'secret-for-this-session')->get('http://127.0.0.1/settings')->assertOk();
+});

@@ -39,6 +39,9 @@ return [
     // so a game starts exactly as it does from the desktop launcher. Found by itself when empty.
     'launcher' => env('CROSSCREASE_LAUNCHER', ''),
 
+    // The desktop window's secret for this session (set by CrossCreaseApp.exe). When set, every request must carry it.
+    'app_token' => (string) env('CROSSCREASE_APP_TOKEN', ''),
+
     // How long answers from crosscrease.com are kept, in seconds.
     'cache' => [
         'live' => 8,
