@@ -81,8 +81,13 @@ signs this PC in to an ID you already have: with a **sign-in code** made on a PC
 the person icon in any game's F3 panel; it works once, for 10 minutes), or with your name and password if the ID has
 one. It is the same screen as the friends panel's in every CrossCrease game: one ID, one friends list, chat and where
 your friends are playing, across NHL 17, NHL 20 and NHL 27. Once signed in, the button shows your name; click it to make
-a sign-in code for another PC, add or change the password, or sign out on this PC. An ID without a password lives on the
-PCs signed in to it: the dialog says so until a password is added.
+a sign-in code for another PC, connect or disconnect Discord, add or change the password, or sign out on this PC. An ID
+without a password or Discord lives on the PCs signed in to it: the dialog says so until one is added.
+
+**Join with Discord / Sign in with Discord** opens Discord in your web browser. After you choose Authorize there, the
+dialog continues on its own: a Discord account already connected to an ID signs this PC in to it; a new one chooses a
+CrossCrease name (the Discord name is suggested). CrossCrease only reads your Discord user id and name, never your
+email, servers or messages. **Connect Discord** in the signed-in view adds Discord to an ID that has none.
 
 Names, passwords and codes go only to the CrossCrease ID service (`https://id.crosscrease.com/v1`) over HTTPS. The PC keeps the
 ID and a secret for this PC (not the password) in `%APPDATA%\CrossCrease\crosscrease-id.json`, shared with every

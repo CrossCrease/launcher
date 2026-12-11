@@ -167,6 +167,51 @@ namespace CrossCrease
             return Post(Signed(data), out answer);
         }
 
+        // --- Sign in with Discord: the browser does the Discord part; this PC proves it started the
+        // sign-in with a random secret whose SHA-256 went to the ID service first.
+
+        public static string NewPollSecret(out string hash)
+        {
+            var bytes = new byte[32];
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(bytes);
+            string secret = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                hash = BitConverter.ToString(sha.ComputeHash(Encoding.ASCII.GetBytes(secret))).Replace("-", "").ToLowerInvariant();
+            return secret;
+        }
+
+        // Opens Discord in the browser. Returns null and the sign-in's state, or a message.
+        public static string StartDiscord(CrossCreaseId connectTo, string pollHash, out string state)
+        {
+            state = null;
+            Dictionary<string, object> answer;
+            var data = new Dictionary<string, object> { { "op", connectTo != null ? "discord_connect" : "discord_start" }, { "poll", pollHash } };
+            int status = connectTo != null ? connectTo.Call(data, out answer) : Post(data, out answer);
+            if (status != 200) return Problem(status, answer);
+            string url = Str(answer, "url");
+            if (!url.StartsWith("https://", StringComparison.Ordinal) && !url.StartsWith("http://127.0.0.1", StringComparison.Ordinal))
+                return "Sign in with Discord did not start. Try again.";
+            try { System.Diagnostics.Process.Start(url); }
+            catch { return "Your web browser could not be opened."; }
+            state = Str(answer, "state");
+            return null;
+        }
+
+        public static int PollDiscord(string state, string secret, string name, out Dictionary<string, object> answer)
+        {
+            var body = new Dictionary<string, object> { { "op", "discord_poll" }, { "state", state }, { "poll", secret } };
+            if (name != null) body["name"] = name;
+            return Post(body, out answer);
+        }
+
+        // An ID from a Discord result: saved on this PC. Null and the ID, or a message.
+        public static string Keep(Dictionary<string, object> answer, out CrossCreaseId id)
+        {
+            id = new CrossCreaseId { Id = Str(answer, "id"), Name = Str(answer, "name"), Secret = Str(answer, "secret") };
+            try { id.Save(); return null; }
+            catch (Exception ex) { id = null; return "Your CrossCrease ID could not be saved on this PC: " + ex.Message; }
+        }
+
         public static string Problem(int status, Dictionary<string, object> answer)
         {
             if (status == 0) return "CrossCreaseNet cannot be reached. Check your internet connection and try again.";
@@ -202,8 +247,17 @@ namespace CrossCrease
         static readonly Color Amber = Color.FromArgb(240, 190, 90);
         enum Mode { Create, Code, Password }
         readonly int pad = Ui.S(24), width = Ui.S(400);
+        static readonly Color DiscordBlurple = Color.FromArgb(88, 101, 242);
         Mode mode = Mode.Create;
         bool busy;
+        // Sign in with Discord: the running sign-in (state + secret), and its generation for Cancel.
+        string discordState, discordSecret;
+        int discordGeneration;
+        bool discordNaming; // a new player from Discord chooses the CrossCrease name
+        FlatButton discordButton, cancelDiscord;
+        Label discordLabel, discordText;
+        FlatButton connectDiscord, disconnectDiscord;
+        string discordName = "";
         // Join / sign in
         FlatButton createTab, signInTab, action, switchWay;
         SettingTextBox nameBox, codeBox, passwordBox;
@@ -260,6 +314,41 @@ namespace CrossCrease
             worker.Start();
         }
 
+        // Polls the ID service every 2 seconds until Discord answered (or 10 minutes, or Cancel).
+        void WaitForDiscord(string state, string secret, Action<int, Dictionary<string, object>> done)
+        {
+            int generation = ++discordGeneration;
+            discordState = state;
+            discordSecret = secret;
+            var worker = new Thread(delegate()
+            {
+                var until = DateTime.UtcNow.AddMinutes(10);
+                int status = 0;
+                var answer = new Dictionary<string, object>();
+                while (DateTime.UtcNow < until && generation == discordGeneration)
+                {
+                    Thread.Sleep(2000);
+                    if (generation != discordGeneration) return;
+                    status = CrossCreaseId.PollDiscord(state, secret, null, out answer);
+                    object pending;
+                    if (status == 0 || (status == 200 && answer.TryGetValue("pending", out pending) && pending is bool && (bool)pending)) continue;
+                    break;
+                }
+                if (generation != discordGeneration) return;
+                if (DateTime.UtcNow >= until) { status = 408; answer = new Dictionary<string, object> { { "error", "Discord sign-in took too long. Try again." } }; }
+                int s2 = status; var a2 = answer;
+                try { BeginInvoke((MethodInvoker)delegate { if (generation == discordGeneration) done(s2, a2); }); }
+                catch (InvalidOperationException) { }
+            }) { IsBackground = true };
+            worker.Start();
+        }
+
+        static bool Flag(Dictionary<string, object> answer, string key)
+        {
+            object value;
+            return answer.TryGetValue(key, out value) && value is bool && (bool)value;
+        }
+
         // --- signed in: Your ID ------------------------------------------------------------------
 
         void BuildSignedIn(CrossCreaseId id)
@@ -270,7 +359,7 @@ namespace CrossCrease
             y += who.PreferredHeight + Ui.S(4);
             var about = AddText(y, "Every CrossCrease game uses this ID: press F3 in a game for your friends, chat and where your friends are playing.", Ui.Muted);
             y += about.PreferredHeight + Ui.S(12);
-            warning = AddText(y, "No password yet. Your ID lives on this PC: add a password or sign in on another PC, so you keep it if this PC is lost.", Amber);
+            warning = AddText(y, "No password or Discord yet. Your ID lives on this PC: connect Discord, add a password or sign in on another PC, so you keep it if this PC is lost.", Amber);
             warning.Visible = false;
 
             var codeTitle = new Label { Text = "Sign in on another PC", Font = Ui.HeavyFont(11f), AutoSize = true };
@@ -282,6 +371,17 @@ namespace CrossCrease
             makeCode = new FlatButton { Kind = ButtonKind.Secondary, Text = "Make a sign-in code" };
             makeCode.Click += delegate { MakeCode(); };
             Controls.Add(makeCode);
+
+            discordLabel = new Label { Text = "Discord", Font = Ui.HeavyFont(11f), AutoSize = true };
+            Controls.Add(discordLabel);
+            discordText = new Label { ForeColor = Ui.Muted, MaximumSize = new Size(width, 0), AutoSize = true };
+            Controls.Add(discordText);
+            connectDiscord = new FlatButton { Kind = ButtonKind.Primary, Accent = DiscordBlurple, Text = "Connect Discord" };
+            connectDiscord.Click += delegate { ConnectDiscord(); };
+            Controls.Add(connectDiscord);
+            disconnectDiscord = new FlatButton { Kind = ButtonKind.Ghost, Text = "Disconnect Discord" };
+            disconnectDiscord.Click += delegate { DisconnectDiscord(); };
+            Controls.Add(disconnectDiscord);
 
             passwordTitle = new Label { Font = Ui.HeavyFont(11f), AutoSize = true };
             Controls.Add(passwordTitle);
@@ -308,7 +408,7 @@ namespace CrossCrease
             signOut.Click += delegate
             {
                 if (MessageBox.Show(this, "Sign out of " + current.Name + " on this PC? Your games stay linked to it; sign in again to use friends here." +
-                    (hasPassword == false ? " Your ID has no password: make a sign-in code on another PC first, or add a password, or you cannot sign in again." : ""),
+                    (hasPassword == false && discordName.Length == 0 ? " Your ID has no password or Discord: connect Discord, add a password or make a sign-in code on another PC first, or you cannot sign in again." : ""),
                     "Sign out", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
                 Cursor = Cursors.WaitCursor;
                 current.SignOut();
@@ -328,6 +428,7 @@ namespace CrossCrease
                 {
                     object value;
                     hasPassword = !((Dictionary<string, object>)self).TryGetValue("hasPassword", out value) || !(value is bool) || (bool)value;
+                    discordName = CrossCreaseId.Str((Dictionary<string, object>)self, "discord");
                 }
                 return null;
             }, delegate(string error)
@@ -341,12 +442,38 @@ namespace CrossCrease
         void Layout(int top, Label codeTitle, Label oldLabel, Label newLabel, Label repeatLabel)
         {
             int y = top;
-            warning.Visible = hasPassword == false;
-            if (warning.Visible) { warning.Top = y; y += warning.PreferredHeight + Ui.S(14); }
+            bool showWarning = hasPassword == false && discordName.Length == 0;
+            warning.Visible = showWarning;
+            if (showWarning) { warning.Top = y; y += warning.PreferredHeight + Ui.S(14); }
             codeTitle.Location = new Point(pad, y); y += codeTitle.PreferredHeight + Ui.S(4);
             codeHint.Location = new Point(pad, y); y += codeHint.PreferredHeight + Ui.S(8);
-            if (codeText.Visible) { codeText.Location = new Point(pad - Ui.S(2), y); y += codeText.PreferredHeight + Ui.S(6); }
+            if (codeText.Text.Length > 0) { codeText.Location = new Point(pad - Ui.S(2), y); y += codeText.PreferredHeight + Ui.S(6); }
             makeCode.SetBounds(pad, y, width, Ui.S(34)); y += Ui.S(34) + Ui.S(18);
+
+            bool waiting = discordState != null;
+            discordLabel.Visible = discordText.Visible = hasPassword.HasValue;
+            bool showConnect = hasPassword.HasValue && discordName.Length == 0, showDisconnect = hasPassword.HasValue && discordName.Length > 0;
+            connectDiscord.Visible = showConnect;
+            disconnectDiscord.Visible = showDisconnect;
+            if (hasPassword.HasValue)
+            {
+                discordLabel.Location = new Point(pad, y); y += discordLabel.PreferredHeight + Ui.S(4);
+                discordText.Text = waiting ? "Finish in your web browser: log in to Discord if asked and choose Authorize."
+                    : discordName.Length > 0 ? "Sign in with Discord as " + discordName + " opens this ID on any PC."
+                    : "Then Sign in with Discord opens this ID on any PC, no code or password needed.";
+                discordText.Location = new Point(pad, y); y += discordText.PreferredHeight + Ui.S(8);
+                if (showConnect)
+                {
+                    connectDiscord.Text = waiting ? "Cancel" : "Connect Discord";
+                    connectDiscord.Kind = waiting ? ButtonKind.Secondary : ButtonKind.Primary;
+                    connectDiscord.SetBounds(pad, y, width, Ui.S(34)); y += Ui.S(34) + Ui.S(18);
+                }
+                if (showDisconnect)
+                {
+                    int dw = disconnectDiscord.PreferredWidth();
+                    disconnectDiscord.SetBounds(pad - Ui.S(8), y - Ui.S(4), dw, Ui.S(32)); y += Ui.S(28) + Ui.S(18);
+                }
+            }
 
             bool known = hasPassword.HasValue, has = hasPassword == true;
             passwordTitle.Text = has ? "Change password" : "Add a password";
@@ -377,6 +504,51 @@ namespace CrossCrease
         }
 
         MethodInvoker relayout;
+
+        void ConnectDiscord()
+        {
+            if (discordState != null) { discordGeneration++; discordState = null; relayout(); return; } // Cancel
+            if (busy) return;
+            accountMessage.ForeColor = Amber;
+            accountMessage.Text = "";
+            string hash, secret = CrossCreaseId.NewPollSecret(out hash), state = null;
+            connectDiscord.Enabled = false;
+            Run(delegate { return CrossCreaseId.StartDiscord(current, hash, out state); }, delegate(string error)
+            {
+                connectDiscord.Enabled = true;
+                if (error != null) { accountMessage.Text = error; relayout(); return; }
+                discordState = state;
+                relayout();
+                WaitForDiscord(state, secret, delegate(int status, Dictionary<string, object> answer)
+                {
+                    discordState = null;
+                    if (status == 200 && answer.ContainsKey("connected"))
+                    {
+                        discordName = CrossCreaseId.Str(answer, "connected");
+                        accountMessage.ForeColor = Ui.Muted;
+                        accountMessage.Text = "Discord connected: Sign in with Discord now works on any PC.";
+                    }
+                    else accountMessage.Text = CrossCreaseId.Problem(status, answer);
+                    relayout();
+                });
+            });
+        }
+
+        void DisconnectDiscord()
+        {
+            if (busy) return;
+            Run(delegate
+            {
+                Dictionary<string, object> answer;
+                int status = current.Call(new Dictionary<string, object> { { "op", "discord_disconnect" } }, out answer);
+                return status == 200 ? null : CrossCreaseId.Problem(status, answer);
+            }, delegate(string error)
+            {
+                if (error == null) { discordName = ""; accountMessage.ForeColor = Ui.Muted; accountMessage.Text = "Discord no longer signs in to this ID."; }
+                else { accountMessage.ForeColor = Amber; accountMessage.Text = error; }
+                relayout();
+            });
+        }
 
         void MakeCode()
         {
@@ -487,6 +659,12 @@ namespace CrossCrease
             switchWay = new FlatButton { Kind = ButtonKind.Ghost };
             switchWay.Click += delegate { SetMode(mode == Mode.Code ? Mode.Password : Mode.Code); };
             Controls.Add(switchWay);
+            discordButton = new FlatButton { Kind = ButtonKind.Primary, Accent = DiscordBlurple };
+            discordButton.Click += delegate { SignInWithDiscord(); };
+            Controls.Add(discordButton);
+            cancelDiscord = new FlatButton { Kind = ButtonKind.Secondary, Text = "Cancel", Visible = false };
+            cancelDiscord.Click += delegate { EndDiscord(); SetMode(Mode.Create); };
+            Controls.Add(cancelDiscord);
             SetMode(Mode.Create);
         }
 
@@ -527,6 +705,7 @@ namespace CrossCrease
             switchWay.Visible = !create;
             switchWay.Text = mode == Mode.Code ? "Use name and password instead" : "Use a sign-in code instead";
             action.Text = create ? "Join CrossCreaseNet" : "Sign in";
+            discordButton.Text = create ? "Join with Discord" : "Sign in with Discord";
             message.Text = "";
             Layout2();
             (mode == Mode.Code ? codeBox : nameBox).Focus();
@@ -535,19 +714,48 @@ namespace CrossCrease
         // Places the action button, message, hint and the other way to sign in under the last field.
         void Layout2()
         {
-            int y = (mode == Mode.Code ? codeBox.Bottom : mode == Mode.Password ? passwordBox.Bottom : nameBox.Bottom) + Ui.S(16);
-            action.SetBounds(pad, y, width, Ui.S(38));
-            y = action.Bottom + Ui.S(10);
+            bool waiting = discordState != null && !discordNaming;
+            createTab.Visible = signInTab.Visible = !waiting && !discordNaming;
+            nameLabel.Visible = nameBox.Visible = !waiting && (discordNaming || mode != Mode.Code);
+            codeLabel.Visible = codeBox.Visible = !waiting && !discordNaming && mode == Mode.Code;
+            passwordLabel.Visible = passwordBox.Visible = !waiting && !discordNaming && mode == Mode.Password;
+            // Control.Visible reads false until the window is shown: lay out from these, not from it.
+            bool showAction = !waiting, showDiscord = !waiting && !discordNaming, showCancel = waiting || discordNaming;
+            bool showSwitch = mode != Mode.Create && !waiting && !discordNaming;
+            action.Visible = showAction;
+            discordButton.Visible = showDiscord;
+            cancelDiscord.Visible = showCancel;
+            switchWay.Visible = showSwitch;
+            int y = (waiting ? createTab.Top : mode == Mode.Code && !discordNaming ? codeBox.Bottom : mode == Mode.Password ? passwordBox.Bottom : nameBox.Bottom) + Ui.S(16);
+            if (showAction)
+            {
+                action.SetBounds(pad, y, width, Ui.S(38));
+                y = action.Bottom + Ui.S(8);
+            }
+            if (showDiscord)
+            {
+                discordButton.SetBounds(pad, y, width, Ui.S(38));
+                y = discordButton.Bottom + Ui.S(10);
+            }
+            if (showCancel)
+            {
+                cancelDiscord.SetBounds(pad, y, width, Ui.S(34));
+                y = cancelDiscord.Bottom + Ui.S(10);
+            }
             message.Top = y;
             if (message.Text.Length > 0) y += message.PreferredHeight + Ui.S(6);
-            hint.Text = mode == Mode.Create
+            hint.Text = waiting
+                ? "Finish in your web browser: log in to Discord if asked and choose Authorize. This window continues on its own."
+                : discordNaming
+                ? "Signed in with Discord as " + discordName + ". Choose your CrossCrease name; Discord signs in to it from now on, on any PC."
+                : mode == Mode.Create
                 ? "3 to 16 letters, numbers, - or _. No password needed: this PC keeps your ID, and the launcher and every CrossCrease game on it use it. To play on another PC, make a sign-in code here later, or add a password."
                 : mode == Mode.Code
                     ? "On a PC that is signed in, open CrossCreaseNet in the launcher (or Your ID, the person icon in any game's F3 panel) and make a sign-in code. It works once, for 10 minutes."
                     : "For an ID that has a password.";
             hint.Top = y;
             y += hint.PreferredHeight;
-            if (switchWay.Visible)
+            if (showSwitch)
             {
                 int w = switchWay.PreferredWidth();
                 switchWay.SetBounds(pad - Ui.S(8), y + Ui.S(8), w, Ui.S(32));
@@ -556,9 +764,76 @@ namespace CrossCrease
             ClientSize = new Size(width + pad * 2, y + pad);
         }
 
+        void EndDiscord()
+        {
+            discordGeneration++;
+            discordState = discordSecret = null;
+            discordNaming = false;
+        }
+
+        void SignInWithDiscord()
+        {
+            if (busy) return;
+            string hash, secret = CrossCreaseId.NewPollSecret(out hash), state = null;
+            discordButton.Enabled = false;
+            Run(delegate { return CrossCreaseId.StartDiscord(null, hash, out state); }, delegate(string error)
+            {
+                discordButton.Enabled = true;
+                if (error != null) { ShowMessage(error); return; }
+                message.Text = "";
+                discordState = state;
+                Layout2();
+                WaitForDiscord(state, secret, DiscordAnswered);
+            });
+        }
+
+        void DiscordAnswered(int status, Dictionary<string, object> answer)
+        {
+            if (status == 200 && Flag(answer, "needName"))
+            {
+                discordNaming = true;
+                discordName = CrossCreaseId.Str(answer, "discordName");
+                nameBox.Text = CrossCreaseId.Str(answer, "suggested");
+                action.Text = "Join CrossCreaseNet";
+                message.Text = "";
+                Layout2();
+                nameBox.Focus();
+                return;
+            }
+            if (status == 200 && CrossCreaseId.Str(answer, "secret").Length > 0)
+            {
+                CrossCreaseId id;
+                string error = CrossCreaseId.Keep(answer, out id);
+                EndDiscord();
+                if (error == null) { DialogResult = DialogResult.OK; return; }
+                Layout2();
+                ShowMessage(error);
+                return;
+            }
+            EndDiscord();
+            Layout2();
+            ShowMessage(CrossCreaseId.Problem(status, answer));
+        }
+
         void Submit()
         {
             if (busy) return;
+            if (discordNaming)
+            {
+                string chosen = nameBox.Text.Trim();
+                if (chosen.Length == 0) { ShowMessage("Choose your CrossCrease name."); return; }
+                string state = discordState, secret = discordSecret;
+                action.Enabled = false;
+                int status = 0;
+                Dictionary<string, object> answer = null;
+                Run(delegate { status = CrossCreaseId.PollDiscord(state, secret, chosen, out answer); return null; }, delegate(string ignored)
+                {
+                    action.Enabled = true;
+                    if (status == 409 || status == 400) { ShowMessage(CrossCreaseId.Problem(status, answer)); return; }
+                    DiscordAnswered(status, answer);
+                });
+                return;
+            }
             string name = nameBox.Text.Trim(), password = passwordBox.Text, code = codeBox.Text.Trim();
             string problem = null;
             Dictionary<string, object> body;
