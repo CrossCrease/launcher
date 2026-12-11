@@ -37,16 +37,22 @@ CrossCrease never downloads or distributes game files, firmware, keys or saves. 
 
 ## Using the library
 
-- **Play** (or double-click / press Enter on a cover) starts a ready game.
-- **Game settings** sits next to Play in the selection bar for every game, and is the first entry when you right-click a cover. It has everything you can change for that game:
+The library is a home screen: your games as a row of square tiles along the top, the selected one larger and
+framed with its name and state beside it. Under the row the selected game's art fills the page behind its name,
+state and version, **Play** (or the setup step), the **•••** button for Game settings, its description, and the
+**Activity** cards for games with a CrossCrease server: games running now (click to watch on the Online page),
+players online, and the latest results by player (the teams on hover).
+
+- **Play** (or double-click / press Enter on a tile) starts a ready game.
+- **Game settings** is the **•••** button next to Play for every game, and the first entry when you right-click a tile. It has everything you can change for that game:
   - **Game files**: where your copy is, which version and update were detected, **Select eboot.bin…**, **Select folder…**, **Use automatic detection**, **Open folder**.
   - **CrossCrease downloads**: installed and available versions, **Download** / **Update**, **Check for updates**, **Remove downloads…**, **Open saves & data folder**.
   - **Player settings**: values such as your online ID, password and server, with **Save player settings**. Passwords are shown as dots.
   - **Cover**: **Choose image…** and **Reset cover**.
   - **Shortcut**: **Create shortcut…** (or **Update shortcut…**), see below.
   - **Report a problem**: **Report a problem…**, see below.
-- **Right-click** a cover for quick actions: game settings, play, game files, start with the game update, open the game folder, check for updates, remove downloads, create a shortcut, report a problem, and the cover image.
-- Arrow keys move through the library. **F5** (or **Reload games** in the profile menu, your name or **Join CrossCreaseNet** at the top right) rescans the profiles folder and checks for updates. The same menu has **Import game profile…** and **Open profiles folder**.
+- **Right-click** a tile for quick actions: game settings, play, game files, start with the game update, open the game folder, check for updates, remove downloads, create a shortcut, report a problem, and the cover image.
+- The left and right arrow keys (and Home, End) move along the row; the mouse wheel scrolls it. **F5** (or **Reload games** in the profile menu, your name or **Join CrossCreaseNet** at the top right) rescans the profiles folder and checks for updates. The same menu has **Import game profile…** and **Open profiles folder**.
 
 ### Game shortcuts
 
