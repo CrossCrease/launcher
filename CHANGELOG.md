@@ -4,6 +4,11 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.17.0 — CrossCreaseNet
+
+The first full release since 0.14.0: it also brings everything from the 0.15.0 to 0.16.0 pre-releases below,
+including NHL 20 early support.
+
 - **Join CrossCreaseNet** in the top bar: one CrossCrease ID for friends, chat and where friends are playing in NHL 17,
   NHL 20 and NHL 27, the same as in every game's friends panel (F3). Games on this PC use the ID on their own.
   - **Join** in one click: choose a CrossCrease name (3 to 16 letters, numbers, - or _, starting with a letter), no
