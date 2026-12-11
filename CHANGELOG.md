@@ -4,20 +4,19 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- **Online Versus ranks as a table:** the rank bar on the Leaderboards page is now a Ranks table, two cards wide,
-  with each rank's starting rating, the players who hold it (a click opens their stats) and how many.
+- **Rank leaderboard:** the rank bar on the Leaderboards page is now a regular table of the ranked players, highest
+  rating first (rank, rating, best, games, record, goals, streak; any column sorts).
 - **Players page (was Stats), calmer:** the tabs sit in the middle of the top bar and Stats is now called
   **Players**. Each stats section shows one row of tiles with the rest under **More stats**; the latest games show
   the opponent's name with the two teams under it, five at first, and a click on the row opens its team stats (no
   more **All stats** buttons). The player list no longer says "0 games".
-- **Library spotlight:** the selected game now fills the top of the library on the same tinted background:
-  a large cover, system and season, the website's word for how far it is ("Playable"), its state and version,
-  Play and Game settings, and the website's description. Games with a CrossCrease server also show the games
-  running now (click to watch) and how many players are online, and under it the latest results with the
-  players' names (the teams they played as on hover; a click opens the Online page). Text cut short shows in
-  full on hover.
-- **Library shelves:** covers sit on two shelves, Ready to play and Set up to play, with a filter (All, Ready
-  to play, Needs setup, each with its count).
+- **Library spotlight:** the selected game fills the top of the library: a large cover, system and season, the
+  website's word for how far it is ("Playable"), its state and version, a larger Play button and Game settings,
+  and the website's description, with the game's art soft on the right. Games with a CrossCrease server show an
+  **Activity** row under it: games running now (one team a line with the score; click to watch), players online,
+  and the latest results by player (teams on hover). Text cut short shows in full on hover.
+- **Library shelves:** covers sit on two shelves, Ready to play and Set up to play. A filter (All, Ready to play,
+  Needs setup) appears once the library has more than six games.
 - **Friends online count:** when friends are online, the friends button shows a green dot and how many.
 - **Friends list open at every start:** closing it lasts until the launcher closes.
 - **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
@@ -35,8 +34,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   and Profiles folder moved into the profile menu (**Reload games** is still F5).
 - **Online page**: game servers, games being played, players looking for a game and the latest results, live from
   crosscrease.com, with the **live rink** (skaters, puck, clock, goals, team stats) for games that send positions.
-- **Leaderboards page** per game: all-time totals, the Online Versus ranks as a table (every rank, the rating it starts at, who
-  holds it and how many) beside the rating leaders,
+- **Leaderboards page** per game: all-time totals, the Online Versus rank leaderboard (ranked players by rating),
   leader cards, club hockey and Online Team Play leaders, most active and newest players, and full tables that sort by
   any column. Synced with crosscrease.com's Leaderboards page; a click on a player opens their stats.
 - **Profile cards** in the friends list: rest the pointer on a player to see the full status line, their name and

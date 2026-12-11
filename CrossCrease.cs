@@ -1309,7 +1309,7 @@ namespace CrossCrease
             liftedCards = new Bitmap[items.Count];
             hover = -1;
             selected = items.Count == 0 ? -1 : Math.Max(0, Math.Min(selectIndex, items.Count - 1));
-            if (FilterCount(filter) == 0) filter = "all";
+            if (FilterCount(filter) == 0 || !ShowFilter) filter = "all";
             Layout(Width, true);
             JumpScroll(scrollTarget);
             if (selected >= 0) EnsureVisible(selected, false);
@@ -1670,6 +1670,9 @@ namespace CrossCrease
         }
 
         // "Library" and the filter: All, Ready to play, Needs setup, each with its count.
+        // The filter only helps in a larger library; a few games are all in view anyway.
+        bool ShowFilter { get { return items.Count > 6; } }
+
         void DrawHeader(Graphics g)
         {
             int top = Ui.S(14) - scroll;
@@ -1681,6 +1684,7 @@ namespace CrossCrease
                 var titleSize = g.MeasureString("Library", titleFont);
                 using (var text = new SolidBrush(Ui.Text))
                     g.DrawString("Library", titleFont, text, PadX - Ui.S(3), top);
+                if (!ShowFilter) { chipRects = new Rectangle[0]; return; }
                 int h = Ui.S(32), x = PadX + (int)titleSize.Width + Ui.S(16), y = top + ((int)titleSize.Height - h) / 2 + Ui.S(1);
                 var rects = new Rectangle[FilterKeys.Length];
                 int[] widths = new int[FilterKeys.Length];
@@ -2405,6 +2409,7 @@ namespace CrossCrease
             if (item == null)
             {
                 hero.Poster = null;
+                hero.Art = null;
                 hero.CreditsLogo = null;
                 hero.Badge = null;
                 hero.Detail = "";
@@ -2417,6 +2422,7 @@ namespace CrossCrease
 
             var size = hero.PosterSize;
             hero.Poster = Poster(item, size.Width, size.Height, false);
+            hero.Art = Poster(item, Ui.S(420), Ui.S(630), false);
             hero.CreditsLogo = CreditsLogo(item.Profile);
             hero.Badge = CreditsBadge(item.Profile);
             bool busy = IsInstalling(item);

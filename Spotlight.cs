@@ -12,7 +12,7 @@ namespace CrossCrease
 {
     // What crosscrease.com knows about the selected game: its text and modes from the website's games
     // list, its server's numbers, and the games running on it right now.
-    public sealed class SpotLive { public string Score, Detail; }
+    public sealed class SpotLive { public string Score, Detail, Home, Away; public int HomeScore, AwayScore; public bool Scored, Starting; }
 
     // A finished online game: teams, score, who played, and when.
     public sealed class SpotResult { public string Home, Away, HomeTeam, AwayTeam, Detail; public int HomeScore, AwayScore; public bool Scored; }
@@ -53,9 +53,10 @@ namespace CrossCrease
         // Layout, worked out in OnLayout and used by painting and the mouse.
         Rectangle coverRect;
         int infoX, infoRight;
-        readonly List<Rectangle> tileRects = new List<Rectangle>();
-        readonly List<Rectangle> liveRects = new List<Rectangle>();
-        int hoverLive = -1, hoverClip = -1, hoverResult = -1;
+        enum CardKind { Live, Online, Result }
+        sealed class ActivityCard { public CardKind Kind; public int Index; public Rectangle Rect; }
+        readonly List<ActivityCard> cards = new List<ActivityCard>();
+        int hoverCard = -1, hoverClip = -1;
         // Text drawn shorter than it is (ending in "..."): where, and the whole text, shown on hover.
         readonly List<KeyValuePair<Rectangle, string>> clipped = new List<KeyValuePair<Rectangle, string>>();
 
@@ -73,10 +74,14 @@ namespace CrossCrease
 
         int PadX { get { return Ui.S(32); } }
         int PadY { get { return Ui.S(28); } }
-        // The spotlight itself; the latest results add a row under it.
-        int SpotHeight { get { return Ui.S(344); } }
-        int ResultsHeight { get { return Ui.S(104); } }
-        bool HasResults { get { return Server && Info.Results.Count > 0; } }
+        // The spotlight itself; the activity cards add a row under it.
+        int SpotHeight { get { return Ui.S(330); } }
+        int CardWidth { get { return Ui.S(236); } }
+        int CardHeight { get { return Ui.S(112); } }
+        int ActivityHeight { get { return Ui.S(30) + CardHeight + Ui.S(22); } }
+        bool HasActivity { get { return cards.Count > 0; } }
+        // A larger render of the cover for the art behind the spotlight's right side.
+        public Bitmap Art;
         public Size PosterSize { get { int h = SpotHeight - PadY * 2; return new Size(h * 2 / 3, h); } }
         bool Server { get { return Info != null && Info.HasServer && Item != null; } }
 
@@ -114,51 +119,39 @@ namespace CrossCrease
             infoRight = Width - PadX;
 
             // Actions: Play (or Set up) and Game settings.
-            int h = Ui.S(40), gap = Ui.S(10), bx = infoX, by = PadY + Ui.S(118);
+            int h = Ui.S(46), gap = Ui.S(12), bx = infoX, by = PadY + Ui.S(118);
             var order = new List<FlatButton>(shownButtons);
             foreach (Control control in Controls) control.Visible = false;
             foreach (var button in order)
             {
-                int width = Math.Max(Ui.S(button == PrimaryButton ? 140 : 0), button.PreferredWidth());
+                int width = Math.Max(Ui.S(button == PrimaryButton ? 176 : 0), button.PreferredWidth() + Ui.S(8));
                 button.SetBounds(bx, by, width, h);
                 button.Visible = true;
                 bx += width + gap;
             }
 
-            // Along the bottom: running games, then how many are online. The other totals live on the
-            // Online and Stats pages.
-            tileRects.Clear();
-            liveRects.Clear();
+            // Under the spotlight, one row of activity cards: games running now, players online, then
+            // the latest results; as many as fit.
+            cards.Clear();
             if (Server)
             {
-                int th = Ui.S(58), ty = SpotHeight - PadY - th, tx = infoX, tw = Ui.S(112), tg = Ui.S(8);
-                foreach (var live in Info.Live)
+                var wanted = new List<ActivityCard>();
+                for (int i = 0; i < Info.Live.Count; i++) wanted.Add(new ActivityCard { Kind = CardKind.Live, Index = i });
+                wanted.Add(new ActivityCard { Kind = CardKind.Online });
+                for (int i = 0; i < Info.Results.Count; i++) wanted.Add(new ActivityCard { Kind = CardKind.Result, Index = i });
+                int cx = PadX, cg = Ui.S(12);
+                foreach (var card in wanted)
                 {
-                    int lw = Ui.S(250);
-                    if (tx + lw > infoRight) break;
-                    liveRects.Add(new Rectangle(tx, ty, lw, th));
-                    tx += lw + tg;
-                }
-                if (tx + tw <= infoRight) tileRects.Add(new Rectangle(tx, ty, tw, th));
-            }
-            // The latest results: one card each, as many as fit across.
-            resultRects.Clear();
-            int resultsTop = SpotHeight;
-            if (HasResults)
-            {
-                int cw = Ui.S(236), ch = Ui.S(58), cg = Ui.S(10), cy = resultsTop + Ui.S(30), cx = PadX;
-                for (int i = 0; i < Info.Results.Count; i++)
-                {
-                    if (cx + cw > Width - PadX) break;
-                    resultRects.Add(new Rectangle(cx, cy, cw, ch));
-                    cx += cw + cg;
+                    if (cx + CardWidth > Width - PadX) break;
+                    card.Rect = new Rectangle(cx, SpotHeight + Ui.S(30), CardWidth, CardHeight);
+                    cards.Add(card);
+                    cx += CardWidth + cg;
                 }
             }
-            int height = resultsTop + (HasResults ? ResultsHeight : 0);
+            int height = SpotHeight + (HasActivity ? ActivityHeight : 0);
             if (Height != height) Height = height; // lays out again at the new height
             DisposeCache();
         }
-        readonly List<Rectangle> resultRects = new List<Rectangle>();
 
         protected override void OnResize(EventArgs e)
         {
@@ -178,29 +171,29 @@ namespace CrossCrease
             base.Dispose(disposing);
         }
 
-        // ----- mouse: live games open the Online page, a mode shows its note -----------------------
+        // ----- mouse: cards open the Online page; cut-off text shows in full -------------------------
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int live = liveRects.FindIndex(delegate(Rectangle r) { return r.Contains(e.Location); });
-            int result = resultRects.FindIndex(delegate(Rectangle r) { return r.Contains(e.Location); });
-            if (result != hoverResult)
+            int card = cards.FindIndex(delegate(ActivityCard c) { return c.Rect.Contains(e.Location); });
+            if (card != hoverCard)
             {
-                hoverResult = result;
+                hoverCard = card;
                 DisposeCache();
                 Invalidate();
                 tips.Hide(this);
-                if (result >= 0 && result < Info.Results.Count)
+                hoverClip = -1;
+                if (card >= 0 && cards[card].Kind == CardKind.Result)
                 {
-                    var x = Info.Results[result];
+                    var x = Info.Results[cards[card].Index];
                     // The players are on the card; the tip adds the teams they played as.
-                    string tip = x.Home + " (" + x.HomeTeam + ")  " + (x.Scored ? x.HomeScore + " \u2013 " + x.AwayScore : "v") + "  " + x.Away + " (" + x.AwayTeam + ")\n" + x.Detail;
-                    tips.Show(tip, this, resultRects[result].Left, resultRects[result].Bottom + Ui.S(4));
+                    string tip = x.Home + " (" + x.HomeTeam + ")  " + (x.Scored ? x.HomeScore + " – " + x.AwayScore : "v") + "  " + x.Away + " (" + x.AwayTeam + ")\n" + x.Detail;
+                    tips.Show(tip, this, cards[card].Rect.Left, cards[card].Rect.Bottom + Ui.S(4));
                 }
             }
-            Cursor = live >= 0 || result >= 0 ? Cursors.Hand : Cursors.Default;
-            if (live != hoverLive) { hoverLive = live; DisposeCache(); Invalidate(); }
+            Cursor = card >= 0 && cards[card].Kind != CardKind.Online ? Cursors.Hand : Cursors.Default;
+            if (card >= 0 && cards[card].Kind == CardKind.Result) return;
             int clip = clipped.FindIndex(delegate(KeyValuePair<Rectangle, string> c) { return c.Key.Contains(e.Location); });
             if (clip != hoverClip)
             {
@@ -215,16 +208,17 @@ namespace CrossCrease
             base.OnMouseLeave(e);
             tips.Hide(this);
             hoverClip = -1;
-            if (hoverLive >= 0 || hoverResult >= 0) { hoverLive = hoverResult = -1; DisposeCache(); Invalidate(); }
+            if (hoverCard >= 0) { hoverCard = -1; DisposeCache(); Invalidate(); }
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            if (e.Button == MouseButtons.Left && LiveClicked != null && liveRects.Exists(delegate(Rectangle r) { return r.Contains(e.Location); }))
-                LiveClicked(this, EventArgs.Empty);
-            if (e.Button == MouseButtons.Left && ResultsClicked != null && resultRects.Exists(delegate(Rectangle r) { return r.Contains(e.Location); }))
-                ResultsClicked(this, EventArgs.Empty);
+            if (e.Button != MouseButtons.Left) return;
+            var card = cards.Find(delegate(ActivityCard c) { return c.Rect.Contains(e.Location); });
+            if (card == null) return;
+            if (card.Kind == CardKind.Live && LiveClicked != null) LiveClicked(this, EventArgs.Empty);
+            if (card.Kind == CardKind.Result && ResultsClicked != null) ResultsClicked(this, EventArgs.Empty);
         }
 
         // ----- painting ------------------------------------------------------------------------------
@@ -260,8 +254,7 @@ namespace CrossCrease
                 }
                 DrawCover(g);
                 DrawInfo(g);
-                if (Server) DrawStrip(g);
-                if (HasResults) DrawResults(g);
+                DrawCards(g);
                 if (Progress >= 0f)
                 {
                     float barHeight = Math.Max(2f, Ui.F(3));
@@ -308,17 +301,57 @@ namespace CrossCrease
                     g.FillRectangle(glow, 0, 0, w * 2 / 3, h);
             }
             // Washed in the library's own colour (the selected cover's tint), so it reads as one surface
-            // with the library below: only a hint of the cover shows through on the left.
+            // with the library below.
             var bg = Ui.LibraryTop;
-            using (var across = new LinearGradientBrush(new Rectangle(-1, 0, w + 2, h), Color.FromArgb(150, bg), Color.FromArgb(245, bg), 0f))
+            using (var wash = new SolidBrush(Color.FromArgb(175, bg))) g.FillRectangle(wash, 0, 0, w, h);
+            // The game's art, large and soft, on the right, fading into the page towards the text and
+            // the bottom (the picture itself fades, so there is no edge).
+            if (Art != null && w > Ui.S(700))
             {
-                var blend = new Blend(3) { Factors = new[] { 0f, 0.6f, 1f }, Positions = new[] { 0f, 0.55f, 1f } };
-                across.Blend = blend;
-                g.FillRectangle(across, 0, 0, w, h);
+                float ph = h * 1.2f, pw = ph * Art.Width / Art.Height;
+                var art = Rectangle.Round(new RectangleF(w - pw * 0.9f, -h * 0.06f, pw, ph));
+                using (var layer = FadedArt(Art, art.Width, art.Height, h - art.Y))
+                    g.DrawImageUnscaled(layer, art.X, art.Y);
             }
             int fade = h * 45 / 100;
             using (var down = new LinearGradientBrush(new Rectangle(0, h - fade - 1, w, fade + 2), Color.FromArgb(0, bg), bg, 90f))
                 g.FillRectangle(down, 0, h - fade, w, fade);
+        }
+
+        // The art at the given size with its alpha faded: in from the left over 70 % of its width, out
+        // towards the given bottom, and at most 42 % strong.
+        static Bitmap FadedArt(Bitmap source, int w, int h, int visibleBottom)
+        {
+            var layer = new Bitmap(Math.Max(1, w), Math.Max(1, h), PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(layer))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(source, new Rectangle(0, 0, layer.Width, layer.Height));
+            }
+            var data = layer.LockBits(new Rectangle(0, 0, layer.Width, layer.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            try
+            {
+                var row = new byte[data.Stride];
+                var across = new float[layer.Width];
+                for (int x = 0; x < layer.Width; x++)
+                {
+                    float t = Math.Min(1f, x / (layer.Width * 0.7f));
+                    across[x] = t * t * (3f - 2f * t) * 0.42f;
+                }
+                int bottom = Math.Min(layer.Height, Math.Max(1, visibleBottom)), fade = Math.Max(1, bottom * 35 / 100);
+                for (int y = 0; y < layer.Height; y++)
+                {
+                    float down = y >= bottom ? 0f : Math.Min(1f, (bottom - y) / (float)fade);
+                    down = down * down * (3f - 2f * down);
+                    IntPtr line = new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride);
+                    System.Runtime.InteropServices.Marshal.Copy(line, row, 0, row.Length);
+                    for (int x = 0; x < layer.Width; x++) row[x * 4 + 3] = (byte)(row[x * 4 + 3] * across[x] * down);
+                    System.Runtime.InteropServices.Marshal.Copy(row, 0, line, row.Length);
+                }
+            }
+            finally { layer.UnlockBits(data); }
+            return layer;
         }
 
         void DrawCover(Graphics g)
@@ -424,8 +457,8 @@ namespace CrossCrease
                 string about = Info != null && !string.IsNullOrWhiteSpace(Info.About) ? Info.About : Item.Profile.description;
                 if (!string.IsNullOrWhiteSpace(about))
                 {
-                    int top = PadY + Ui.S(118) + Ui.S(40) + Ui.S(18);
-                    int lines = Server ? 2 : 3;
+                    int top = PadY + Ui.S(118) + Ui.S(46) + Ui.S(18);
+                    int lines = 2;
                     int lineHeight = (int)Math.Ceiling(aboutFont.GetHeight(g));
                     int width = Math.Min(right - x, Ui.S(640));
                     using (var format = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit })
@@ -439,69 +472,79 @@ namespace CrossCrease
             }
         }
 
-        void DrawStrip(Graphics g)
+        // The activity cards, in one row under the spotlight.
+        void DrawCards(Graphics g)
         {
-            using (var labelFont = new Font("Segoe UI Semibold", 7.5f, FontStyle.Bold))
-            using (var valueFont = new Font("Segoe UI", 15f, FontStyle.Bold))
-            using (var liveFont = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
-            using (var smallFont = new Font("Segoe UI", 8.5f))
-            {
-                for (int i = 0; i < liveRects.Count && i < Info.Live.Count; i++)
-                {
-                    var r = liveRects[i];
-                    Tile(g, r, Color.FromArgb(150, 236, 90, 90), i == hoverLive);
-                    float dot = Ui.F(8);
-                    using (var red = new SolidBrush(Color.FromArgb(240, 84, 84)))
-                        g.FillEllipse(red, r.X + Ui.F(14), r.Y + Ui.F(15), dot, dot);
-                    Draw(g, "LIVE", labelFont, Color.FromArgb(255, 150, 150), r.X + Ui.S(28), r.Y + Ui.S(10));
-                    Clip(g, Info.Live[i].Score, liveFont, Ui.Text, new Rectangle(r.X + Ui.S(14), r.Y + Ui.S(24), r.Width - Ui.S(24), Ui.S(20)));
-                    NoteClip(g, Info.Live[i].Score + (string.IsNullOrEmpty(Info.Live[i].Detail) ? "" : "\n" + Info.Live[i].Detail), liveFont, new RectangleF(r.X + Ui.S(14), r.Y + Ui.S(24), r.Width - Ui.S(24), Ui.S(20)), false, Info.Live[i].Score, r);
-                    Clip(g, Info.Live[i].Detail, smallFont, Ui.Muted, new Rectangle(r.X + Ui.S(70), r.Y + Ui.S(9), r.Width - Ui.S(82), Ui.S(16)), true);
-                }
-                var tiles = new List<KeyValuePair<string, int>> { new KeyValuePair<string, int>("ONLINE NOW", Info.Online) };
-                for (int i = 0; i < tileRects.Count && i < tiles.Count; i++)
-                {
-                    var r = tileRects[i];
-                    bool live = i == 0 && Info.Online > 0;
-                    Tile(g, r, live ? Color.FromArgb(110, Ui.Green) : Color.Empty, false);
-                    Draw(g, tiles[i].Key, labelFont, Ui.Muted, r.X + Ui.S(12), r.Y + Ui.S(9));
-                    float vx = r.X + Ui.S(12);
-                    if (live)
-                    {
-                        float dot = Ui.F(8);
-                        using (var halo = new SolidBrush(Color.FromArgb(70, Ui.Green))) g.FillEllipse(halo, vx - Ui.F(3), r.Y + Ui.F(33) - Ui.F(3), dot + Ui.F(6), dot + Ui.F(6));
-                        using (var green = new SolidBrush(Ui.Green)) g.FillEllipse(green, vx, r.Y + Ui.F(33), dot, dot);
-                        vx += dot + Ui.F(7);
-                    }
-                    Draw(g, tiles[i].Value.ToString("N0", CultureInfo.InvariantCulture), valueFont, Ui.Text, vx - Ui.F(2), r.Y + Ui.S(22));
-                }
-            }
-        }
-
-        // "Latest results": the score in a box (the winner's side brighter), the teams, mode and when.
-        void DrawResults(Graphics g)
-        {
-            using (var headFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            if (cards.Count == 0) return;
+            using (var headFont = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
+            using (var labelFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            using (var bigFont = new Font("Segoe UI", 22f, FontStyle.Bold))
+            using (var nameFont = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
             using (var scoreFont = new Font("Segoe UI", 12f, FontStyle.Bold))
-            using (var teamFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
-            using (var smallFont = new Font("Segoe UI", 8.5f))
+            using (var smallFont = new Font("Segoe UI", 9f))
             {
-                Draw(g, "LATEST RESULTS", headFont, Ui.Muted, PadX, SpotHeight + Ui.S(6));
-                for (int i = 0; i < resultRects.Count && i < Info.Results.Count; i++)
+                Draw(g, "Activity", headFont, Ui.Text, PadX, SpotHeight + Ui.S(4));
+                for (int i = 0; i < cards.Count; i++)
                 {
-                    var r = resultRects[i];
-                    var x = Info.Results[i];
-                    Tile(g, r, Color.Empty, i == hoverResult);
-                    var box = new Rectangle(r.X + Ui.S(8), r.Y + Ui.S(8), Ui.S(56), r.Height - Ui.S(16));
-                    using (var path = Ui.Rounded(box, Ui.F(7)))
-                    using (var fill = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(fill, path);
-                    string score = x.Scored ? x.HomeScore + "\u2013" + x.AwayScore : "\u2013";
-                    Clip(g, score, scoreFont, Ui.Text, box, false, true, true);
-                    int tx = box.Right + Ui.S(10), tw = r.Right - tx - Ui.S(10);
-                    bool homeWon = x.Scored && x.HomeScore > x.AwayScore, awayWon = x.Scored && x.AwayScore > x.HomeScore;
-                    Clip(g, x.Home, teamFont, homeWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(6), tw, Ui.S(18)));
-                    Clip(g, x.Away, teamFont, awayWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(22), tw, Ui.S(18)));
-                    Clip(g, x.Detail, smallFont, Ui.Dim, new Rectangle(tx, r.Y + Ui.S(39), tw, Ui.S(16)));
+                    var card = cards[i];
+                    var r = card.Rect;
+                    bool hot = i == hoverCard && card.Kind != CardKind.Online;
+                    using (var path = Ui.Rounded(r, Ui.F(14)))
+                    {
+                        using (var fill = new SolidBrush(Color.FromArgb(hot ? 150 : 120, 10, 12, 18))) g.FillPath(fill, path);
+                        if (hot) using (var lift = new SolidBrush(Color.FromArgb(16, 255, 255, 255))) g.FillPath(lift, path);
+                        using (var pen = new Pen(Color.FromArgb(hot ? 60 : 26, 255, 255, 255), Math.Max(1f, Ui.F(1)))) g.DrawPath(pen, path);
+                    }
+                    int ix = r.X + Ui.S(16), iw = r.Width - Ui.S(32), iy = r.Y + Ui.S(14);
+                    if (card.Kind == CardKind.Live)
+                    {
+                        var live = Info.Live[card.Index];
+                        float dot = Ui.F(8);
+                        using (var red = new SolidBrush(Color.FromArgb(240, 84, 84))) g.FillEllipse(red, ix, iy + Ui.F(3), dot, dot);
+                        float lx = Draw(g, "LIVE", labelFont, Color.FromArgb(255, 150, 150), ix + Ui.S(14), iy);
+                        Clip(g, live.Detail, labelFont, Ui.Muted, new Rectangle((int)lx + Ui.S(8), iy, r.Right - Ui.S(16) - (int)lx - Ui.S(8), Ui.S(16)));
+                        if (live.Starting)
+                            Clip(g, "Game starting", nameFont, Ui.Text, new Rectangle(ix, iy + Ui.S(24), iw, Ui.S(22)));
+                        else
+                        {
+                            // One team a line, the score on the right, as on the result cards.
+                            int sw = Ui.S(30);
+                            Clip(g, live.Home, nameFont, Ui.Text, new Rectangle(ix, iy + Ui.S(24), iw - sw, Ui.S(22)));
+                            Clip(g, live.Away, nameFont, Ui.Text, new Rectangle(ix, iy + Ui.S(48), iw - sw, Ui.S(22)));
+                            NoteClip(g, live.Score, nameFont, new RectangleF(ix, iy + Ui.S(24), iw - sw, Ui.S(46)), true, live.Home + "\n" + live.Away);
+                            Clip(g, live.Scored ? live.HomeScore.ToString(CultureInfo.InvariantCulture) : "", scoreFont, Ui.Text, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(22), sw, Ui.S(24)), true);
+                            Clip(g, live.Scored ? live.AwayScore.ToString(CultureInfo.InvariantCulture) : "", scoreFont, Ui.Text, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(46), sw, Ui.S(24)), true);
+                        }
+                    }
+                    else if (card.Kind == CardKind.Online)
+                    {
+                        Draw(g, "ONLINE NOW", labelFont, Ui.Muted, ix, iy);
+                        float vx = ix;
+                        if (Info.Online > 0)
+                        {
+                            float dot = Ui.F(10);
+                            using (var halo = new SolidBrush(Color.FromArgb(70, Ui.Green))) g.FillEllipse(halo, vx - Ui.F(3), iy + Ui.F(40) - Ui.F(3), dot + Ui.F(6), dot + Ui.F(6));
+                            using (var green = new SolidBrush(Ui.Green)) g.FillEllipse(green, vx, iy + Ui.F(40), dot, dot);
+                            vx += dot + Ui.F(10);
+                        }
+                        Draw(g, Info.Online.ToString("N0", CultureInfo.InvariantCulture), bigFont, Ui.Text, vx - Ui.F(3), iy + Ui.S(24));
+                        Draw(g, Info.Online == 1 ? "player in " + Item.Profile.name : "players in " + Item.Profile.name, smallFont, Ui.Dim, ix, r.Bottom - Ui.S(26));
+                    }
+                    else
+                    {
+                        var x = Info.Results[card.Index];
+                        Draw(g, "RESULT", labelFont, Ui.Muted, ix, iy);
+                        bool homeWon = x.Scored && x.HomeScore > x.AwayScore, awayWon = x.Scored && x.AwayScore > x.HomeScore;
+                        int sw = Ui.S(30);
+                        Clip(g, x.Home, nameFont, homeWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(ix, iy + Ui.S(24), iw - sw, Ui.S(22)));
+                        Clip(g, x.Away, nameFont, awayWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(ix, iy + Ui.S(48), iw - sw, Ui.S(22)));
+                        if (x.Scored)
+                        {
+                            Clip(g, x.HomeScore.ToString(CultureInfo.InvariantCulture), scoreFont, homeWon ? Ui.Text : Ui.Muted, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(22), sw, Ui.S(24)), true);
+                            Clip(g, x.AwayScore.ToString(CultureInfo.InvariantCulture), scoreFont, awayWon ? Ui.Text : Ui.Muted, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(46), sw, Ui.S(24)), true);
+                        }
+                        Clip(g, x.Detail, smallFont, Ui.Dim, new Rectangle(ix, r.Bottom - Ui.S(26), iw, Ui.S(18)));
+                    }
                 }
             }
         }
@@ -695,7 +738,11 @@ namespace CrossCrease
                         int p = Web.Int(m, "period");
                         detail += (detail.Length > 0 ? " · " : "") + (p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : "OT");
                     }
-                    info.Live.Add(new SpotLive { Score = score, Detail = detail });
+                    info.Live.Add(new SpotLive {
+                        Score = score, Detail = detail, Home = ht == "" ? "Home" : ht, Away = at == "" ? "Away" : at,
+                        HomeScore = Web.Int(home, "score"), AwayScore = Web.Int(away, "score"), Scored = scored,
+                        Starting = ht == "" && at == "" && !scored
+                    });
                 }
             foreach (var m in webResults)
             {

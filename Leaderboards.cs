@@ -10,8 +10,8 @@ using System.Windows.Forms;
 namespace CrossCrease
 {
     // The Leaderboards page: per game, everything crosscrease.com's Leaderboards page shows (from the
-    // same public answers): what all online games added up to, the Online Versus ranks as a table with every
-    // ranked player in it, the server's top lists as leader cards, club hockey and Online Team Play
+    // same public answers): what all online games added up to, the Online Versus rank leaderboard (a table of
+    // the ranked players by rating), the server's top lists as leader cards, club hockey and Online Team Play
     // leaders, and full tables that sort by any column. A click on a player opens their stats.
     sealed class LeaderboardsPage : Control
     {
@@ -210,33 +210,22 @@ namespace CrossCrease
                     y += size.Height + Ui.S(14);
                 }
 
-            // The ranks as a table two cards wide, the rating leaders beside it; then every top list
-            // the server sends.
-            var cards = new List<LeaderCard>();
-            LeaderCard rating = null;
+            // The rank leaderboard: a regular table of the ranked players, highest rating first (sortable
+            // like the others); then every top list the server sends.
             if (board.Count > 0)
             {
-                rating = new LeaderCard { Title = "Rating" };
-                foreach (var r in board) rating.Rows.Add(new LeaderRow { Name = Web.Str(r, "player"), Value = N(Web.Int(r, "rating")), Sub = TierName(r) });
-            }
-            if (ladder != null && Web.Items(ladder, "tiers").Count > 0)
-            {
-                int gap = Ui.S(12), columns = Math.Max(1, (w + gap) / (Ui.S(250) + gap));
-                int cw = (w - gap * (columns - 1)) / columns;
-                if (columns >= 3 && rating != null)
+                var columns = new List<Column>
                 {
-                    int tableW = cw * 2 + gap;
-                    int bottom = Ranks(g, ladder, board, x, y, tableW);
-                    int side = Cards(g, new List<LeaderCard> { rating }, x + tableW + gap, y, w - tableW - gap, bottom - y);
-                    y = Math.Max(bottom, side) + gap;
-                }
-                else
-                {
-                    y = Ranks(g, ladder, board, x, y, w) + gap;
-                    if (rating != null) cards.Add(rating);
-                }
+                    new Column("tier", "Rank", r => TierOrder(r), r => TierName(r)) { Width = 1.7f },
+                    Count("rating", "Rating"),
+                    Count("peakRating", "Best"),
+                    Count("ratedGames", "GP"), Count("ratedWins", "W"), Count("ratedLosses", "L"), Count("ratedOvertimeLosses", "OTL"),
+                    Count("goalsFor", "GF"), Count("goalsAgainst", "GA"),
+                    new Column("streak", "Streak", r => Web.Int(r, "streak"), r => Streak(Web.Int(r, "streak"))),
+                };
+                y = Table(g, Game + "-ranks", "Rank leaderboard", board, columns, "rating", x, y, w) + Ui.S(26);
             }
-            else if (rating != null) cards.Add(rating);
+            var cards = new List<LeaderCard>();
             foreach (var top in Web.Items(versus, "top"))
             {
                 var list = Web.Items(top, "players");
@@ -407,74 +396,6 @@ namespace CrossCrease
 
         static string Signed(int v) { return v > 0 ? "+" + v : v.ToString(CultureInfo.InvariantCulture); }
         static string Streak(int v) { return v > 0 ? "W" + v : v < 0 ? "L" + -v : "–"; }
-
-        // The ranks as a table: highest first, each with the rating it starts at, the players who hold
-        // it (a click opens their stats) and how many.
-        int Ranks(Graphics g, Dictionary<string, object> ladder, List<Dictionary<string, object>> board, int x, int y, int w)
-        {
-            var tiers = Web.Items(ladder, "tiers");
-            tiers.Sort((a, b) => Web.Int(b, "min").CompareTo(Web.Int(a, "min")));
-            int n = tiers.Count, head = Ui.S(40), rowH = Ui.S(36);
-            var r = new Rectangle(x, y, w, head + Ui.S(24) + rowH * n + Ui.S(10));
-            if (r.Bottom < 0 || r.Top > Height) return r.Bottom;
-            Card(g, r, false, 10);
-            using (var title = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
-            using (var name = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 8.5f))
-            using (var count = new Font("Segoe UI", 11f, FontStyle.Bold))
-            {
-                Text(g, "RANKS", title, new Rectangle(r.X + Ui.S(16), r.Y + Ui.S(15), r.Width - Ui.S(32), title.Height), Ui.Muted);
-                // Column heads, like the other tables.
-                int rankX = r.X + Ui.S(16), fromX = rankX + Ui.S(150), playersX = fromX + Ui.S(80), countRight = r.Right - Ui.S(16);
-                int hy = r.Y + head;
-                Text(g, "RANK", small, new Rectangle(rankX, hy, Ui.S(140), small.Height), Ui.Dim);
-                Text(g, "FROM", small, new Rectangle(fromX, hy, Ui.S(70), small.Height), Ui.Dim);
-                Text(g, "PLAYERS", small, new Rectangle(playersX, hy, Ui.S(200), small.Height), Ui.Dim);
-                Text(g, "#", small, new Rectangle(countRight - Ui.S(40), hy, Ui.S(40), small.Height), Ui.Dim, TextFormatFlags.Right);
-                int top = hy + Ui.S(24);
-                for (int i = 0; i < n; i++)
-                {
-                    var tier = tiers[i];
-                    var rr = new Rectangle(r.X + Ui.S(6), top + i * rowH, r.Width - Ui.S(12), rowH);
-                    if (i > 0)
-                        using (var line = new Pen(Color.FromArgb(14, 255, 255, 255))) g.DrawLine(line, rr.X + Ui.S(10), rr.Y, rr.Right - Ui.S(10), rr.Y);
-                    // Colder to warmer, the same colours as before: Legend warmest.
-                    float t = n == 1 ? 1 : (n - 1 - i) / (float)(n - 1);
-                    var color = Ui.Mix(Color.FromArgb(110, 124, 144), Ui.Mix(Ui.Theme, Color.FromArgb(245, 190, 70), 0.55f), t);
-                    int cy = rr.Y + rowH / 2;
-                    using (var b = new SolidBrush(color)) g.FillEllipse(b, rankX, cy - Ui.S(4), Ui.S(8), Ui.S(8));
-                    var holders = board.FindAll(p => Web.Str(Web.Obj(p, "tier"), "id") == Web.Str(tier, "id"));
-                    holders.Sort((p, q) => Web.Int(q, "rating").CompareTo(Web.Int(p, "rating")));
-                    Text(g, Web.Str(tier, "name"), name, new Rectangle(rankX + Ui.S(16), cy - name.Height / 2, Ui.S(130), name.Height), holders.Count > 0 ? Ui.Text : Ui.Muted);
-                    int min = Web.Int(tier, "min");
-                    Text(g, min > 0 ? N(min) + "+" : "\u2013", small, new Rectangle(fromX, cy - small.Height / 2, Ui.S(70), small.Height), Ui.Muted);
-                    // The players: avatar and name each, as many as fit.
-                    int px = playersX, limit = countRight - Ui.S(50), a = Ui.S(22);
-                    for (int k = 0; k < holders.Count; k++)
-                    {
-                        string who = Web.Str(holders[k], "player");
-                        string label = who + " " + N(Web.Int(holders[k], "rating"));
-                        int nw = Measure(g, label, small) + Ui.S(2);
-                        int more = holders.Count - k - 1;
-                        if (px + a + Ui.S(6) + nw > limit - (more > 0 ? Ui.S(40) : 0))
-                        {
-                            Text(g, "+" + (holders.Count - k), small, new Rectangle(px, cy - small.Height / 2, Ui.S(40), small.Height), Ui.Muted);
-                            break;
-                        }
-                        var hit = new Rectangle(px - Ui.S(4), rr.Y + Ui.S(4), a + Ui.S(6) + nw + Ui.S(8), rowH - Ui.S(8));
-                        if (Hot(hit))
-                            using (var path = Ui.Rounded(hit, Ui.F(6)))
-                            using (var b = new SolidBrush(Color.FromArgb(16, 255, 255, 255))) g.FillPath(b, path);
-                        Ui.DrawAvatar(g, new Rectangle(px, cy - a / 2, a, a), who, who);
-                        Text(g, label, small, new Rectangle(px + a + Ui.S(6), cy - small.Height / 2, nw, small.Height), Hot(hit) ? Ui.Text : Ui.Mix(Ui.Text, Ui.Muted, 0.3f));
-                        Hit(hit, delegate { Open(who); });
-                        px += a + Ui.S(6) + nw + Ui.S(16);
-                    }
-                    Text(g, holders.Count > 0 ? holders.Count.ToString() : "", count, new Rectangle(countRight - Ui.S(40), cy - count.Height / 2, Ui.S(40), count.Height), Ui.Text, TextFormatFlags.Right);
-                }
-            }
-            return r.Bottom;
-        }
 
         // ----- club hockey -------------------------------------------------------------------------
 
