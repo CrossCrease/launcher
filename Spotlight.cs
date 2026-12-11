@@ -12,7 +12,7 @@ namespace CrossCrease
 {
     // What crosscrease.com knows about the selected game: its text and modes from the website's games
     // list, its server's numbers, and the games running on it right now.
-    public sealed class SpotLive { public string Score, Detail, Home, Away; public int HomeScore, AwayScore; public bool Scored, Starting; }
+    public sealed class SpotLive { public string Score, Detail; }
 
     // A finished online game: teams, score, who played, and when.
     public sealed class SpotResult { public string Home, Away, HomeTeam, AwayTeam, Detail; public int HomeScore, AwayScore; public bool Scored; }
@@ -26,26 +26,22 @@ namespace CrossCrease
         public readonly List<SpotResult> Results = new List<SpotResult>();
     }
 
-    // The library page under the tile row (LibraryView, its child at the top): the selected game's
-    // art across the whole page, its name, state and actions, its description, and a row of activity
-    // cards (games running now, players online, the latest results), in the manner of a console home
-    // screen.
+    // The spotlight at the top of the library: the selected game with its cover, what state it is in,
+    // its actions, what works in it and how busy its server is.
     sealed class HeroPanel : Control
     {
         public LibraryItem Item;
         public Bitmap Poster;
         // The profile's credits logo (for example CrossCrease x Puck Peak), drawn after the title when there is room.
         public Image CreditsLogo;
-        // The partner band of the cover; the page shows the credits logo instead.
+        // The CrossCrease (or partner) band at the foot of the cover, as on the library's cards.
         public Image Badge;
         public string Detail = "";
         public SpotInfo Info;
         // Download/install progress (0..1), or a negative value when nothing is running.
         public float Progress = -1f;
-        // Where the cover's own picture ends in Poster (0..1): wide box art leaves a blurred strip below.
-        public float PictureBottom = 1f;
         public readonly FlatButton PrimaryButton = new FlatButton { Kind = ButtonKind.Primary, Text = "Play" };
-        public readonly FlatButton SettingsButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "•••" };
+        public readonly FlatButton SettingsButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Game settings" };
         public readonly FlatButton FolderButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Open folder" };
         public event EventHandler LiveClicked;
         // A latest result was clicked (the Online page lists them).
@@ -55,48 +51,48 @@ namespace CrossCrease
         Bitmap cache;
 
         // Layout, worked out in OnLayout and used by painting and the mouse.
-        int contentTop, buttonsTop, aboutTop, cardsTop;
-        enum CardKind { Live, Online, Result }
-        sealed class ActivityCard { public CardKind Kind; public int Index; public Rectangle Rect; }
-        readonly List<ActivityCard> cards = new List<ActivityCard>();
-        int hoverCard = -1, hoverClip = -1;
+        Rectangle coverRect;
+        int infoX, infoRight;
+        readonly List<Rectangle> tileRects = new List<Rectangle>();
+        readonly List<Rectangle> liveRects = new List<Rectangle>();
+        int hoverLive = -1, hoverClip = -1, hoverResult = -1;
         // Text drawn shorter than it is (ending in "..."): where, and the whole text, shown on hover.
         readonly List<KeyValuePair<Rectangle, string>> clipped = new List<KeyValuePair<Rectangle, string>>();
 
         public HeroPanel()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Height = SpotHeight;
             BackColor = Ui.Background;
-            foreach (var button in new[] { PrimaryButton, SettingsButton, FolderButton }) Prepare(button);
-            tips.SetToolTip(SettingsButton, "Game settings");
+            foreach (var button in new[] { PrimaryButton, SettingsButton, FolderButton })
+            {
+                button.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
+                Controls.Add(button);
+            }
         }
 
-        static void Prepare(FlatButton button)
-        {
-            button.Font = new Font("Segoe UI Semibold", 11f, FontStyle.Bold);
-        }
-
-        int PadX { get { return Ui.S(40); } }
-        int ButtonHeight { get { return Ui.S(48); } }
-        int CardWidth { get { return Ui.S(250); } }
-        int CardHeight { get { return Ui.S(118); } }
-        public Size PosterSize { get { return new Size(Ui.S(520), Ui.S(780)); } }
+        int PadX { get { return Ui.S(32); } }
+        int PadY { get { return Ui.S(28); } }
+        // The spotlight itself; the latest results add a row under it.
+        int SpotHeight { get { return Ui.S(344); } }
+        int ResultsHeight { get { return Ui.S(104); } }
+        bool HasResults { get { return Server && Info.Results.Count > 0; } }
+        public Size PosterSize { get { int h = SpotHeight - PadY * 2; return new Size(h * 2 / 3, h); } }
         bool Server { get { return Info != null && Info.HasServer && Item != null; } }
-        // The tile row at the top, when there is one.
-        Control Row { get { foreach (Control c in Controls) if (c is LibraryView) return c; return null; } }
-        int RowBottom { get { var row = Row; return row != null && row.Visible ? row.Bottom : 0; } }
-        // How tall the page wants to be: tile row, game, and a row of cards.
-        public int PreferredHeight { get { return (Row != null ? ((LibraryView)Row).RowHeight : 0) + Ui.S(214) + Ui.S(70) + CardHeight + Ui.S(40); } }
 
         public void SetButtons(params FlatButton[] buttons)
         {
             shownButtons = buttons;
             foreach (var button in buttons)
-                if (!Controls.Contains(button)) { Prepare(button); Controls.Add(button); }
+                if (!Controls.Contains(button))
+                {
+                    button.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
+                    Controls.Add(button);
+                }
             var keep = new[] { PrimaryButton, SettingsButton, FolderButton };
             var stale = new List<Control>();
             foreach (Control control in Controls)
-                if (control is FlatButton && Array.IndexOf(buttons, control) < 0 && Array.IndexOf(keep, control) < 0) stale.Add(control);
+                if (Array.IndexOf(buttons, control) < 0 && Array.IndexOf(keep, control) < 0) stale.Add(control);
             foreach (var control in stale) { Controls.Remove(control); control.Dispose(); }
             PerformLayout();
         }
@@ -111,41 +107,58 @@ namespace CrossCrease
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            contentTop = RowBottom + Ui.S(10);
-            // Name block: eyebrow, title, state line; then the actions.
-            buttonsTop = contentTop + Ui.S(132);
-            int bx = PadX, gap = Ui.S(12), h = ButtonHeight;
-            foreach (Control control in Controls) if (control is FlatButton) control.Visible = false;
-            foreach (var button in shownButtons)
+            var poster = PosterSize;
+            coverRect = new Rectangle(PadX, PadY, poster.Width, poster.Height);
+            infoX = coverRect.Right + Ui.S(32);
+
+            infoRight = Width - PadX;
+
+            // Actions: Play (or Set up) and Game settings.
+            int h = Ui.S(40), gap = Ui.S(10), bx = infoX, by = PadY + Ui.S(118);
+            var order = new List<FlatButton>(shownButtons);
+            foreach (Control control in Controls) control.Visible = false;
+            foreach (var button in order)
             {
-                // The settings button is a square "..." like a console's options button.
-                int width = button == SettingsButton ? h : Math.Max(Ui.S(button == PrimaryButton ? 190 : 0), button.PreferredWidth() + Ui.S(8));
-                button.SetBounds(bx, buttonsTop, width, h);
+                int width = Math.Max(Ui.S(button == PrimaryButton ? 140 : 0), button.PreferredWidth());
+                button.SetBounds(bx, by, width, h);
                 button.Visible = true;
                 bx += width + gap;
             }
-            aboutTop = buttonsTop + h + Ui.S(22);
-            cardsTop = aboutTop + Ui.S(70);
 
-            // Activity cards: games running now, players online, then the latest results; as many as fit.
-            cards.Clear();
+            // Along the bottom: running games, then how many are online. The other totals live on the
+            // Online and Stats pages.
+            tileRects.Clear();
+            liveRects.Clear();
             if (Server)
             {
-                var wanted = new List<ActivityCard>();
-                for (int i = 0; i < Info.Live.Count; i++) wanted.Add(new ActivityCard { Kind = CardKind.Live, Index = i });
-                wanted.Add(new ActivityCard { Kind = CardKind.Online });
-                for (int i = 0; i < Info.Results.Count; i++) wanted.Add(new ActivityCard { Kind = CardKind.Result, Index = i });
-                int cx = PadX, cg = Ui.S(14);
-                foreach (var card in wanted)
+                int th = Ui.S(58), ty = SpotHeight - PadY - th, tx = infoX, tw = Ui.S(112), tg = Ui.S(8);
+                foreach (var live in Info.Live)
                 {
-                    if (cx + CardWidth > Width - PadX) break;
-                    card.Rect = new Rectangle(cx, cardsTop + Ui.S(28), CardWidth, CardHeight);
-                    cards.Add(card);
-                    cx += CardWidth + cg;
+                    int lw = Ui.S(250);
+                    if (tx + lw > infoRight) break;
+                    liveRects.Add(new Rectangle(tx, ty, lw, th));
+                    tx += lw + tg;
+                }
+                if (tx + tw <= infoRight) tileRects.Add(new Rectangle(tx, ty, tw, th));
+            }
+            // The latest results: one card each, as many as fit across.
+            resultRects.Clear();
+            int resultsTop = SpotHeight;
+            if (HasResults)
+            {
+                int cw = Ui.S(236), ch = Ui.S(58), cg = Ui.S(10), cy = resultsTop + Ui.S(30), cx = PadX;
+                for (int i = 0; i < Info.Results.Count; i++)
+                {
+                    if (cx + cw > Width - PadX) break;
+                    resultRects.Add(new Rectangle(cx, cy, cw, ch));
+                    cx += cw + cg;
                 }
             }
+            int height = resultsTop + (HasResults ? ResultsHeight : 0);
+            if (Height != height) Height = height; // lays out again at the new height
             DisposeCache();
         }
+        readonly List<Rectangle> resultRects = new List<Rectangle>();
 
         protected override void OnResize(EventArgs e)
         {
@@ -165,29 +178,29 @@ namespace CrossCrease
             base.Dispose(disposing);
         }
 
-        // ----- mouse: cards open the Online page; cut-off text shows in full -------------------------
+        // ----- mouse: live games open the Online page, a mode shows its note -----------------------
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int card = cards.FindIndex(delegate(ActivityCard c) { return c.Rect.Contains(e.Location); });
-            if (card != hoverCard)
+            int live = liveRects.FindIndex(delegate(Rectangle r) { return r.Contains(e.Location); });
+            int result = resultRects.FindIndex(delegate(Rectangle r) { return r.Contains(e.Location); });
+            if (result != hoverResult)
             {
-                hoverCard = card;
+                hoverResult = result;
                 DisposeCache();
                 Invalidate();
                 tips.Hide(this);
-                hoverClip = -1;
-                if (card >= 0 && cards[card].Kind == CardKind.Result)
+                if (result >= 0 && result < Info.Results.Count)
                 {
-                    var x = Info.Results[cards[card].Index];
+                    var x = Info.Results[result];
                     // The players are on the card; the tip adds the teams they played as.
-                    string tip = x.Home + " (" + x.HomeTeam + ")  " + (x.Scored ? x.HomeScore + " – " + x.AwayScore : "v") + "  " + x.Away + " (" + x.AwayTeam + ")\n" + x.Detail;
-                    tips.Show(tip, this, cards[card].Rect.Left, cards[card].Rect.Bottom + Ui.S(4));
+                    string tip = x.Home + " (" + x.HomeTeam + ")  " + (x.Scored ? x.HomeScore + " \u2013 " + x.AwayScore : "v") + "  " + x.Away + " (" + x.AwayTeam + ")\n" + x.Detail;
+                    tips.Show(tip, this, resultRects[result].Left, resultRects[result].Bottom + Ui.S(4));
                 }
             }
-            Cursor = card >= 0 && cards[card].Kind != CardKind.Online ? Cursors.Hand : Cursors.Default;
-            if (card >= 0 && cards[card].Kind == CardKind.Result) return;
+            Cursor = live >= 0 || result >= 0 ? Cursors.Hand : Cursors.Default;
+            if (live != hoverLive) { hoverLive = live; DisposeCache(); Invalidate(); }
             int clip = clipped.FindIndex(delegate(KeyValuePair<Rectangle, string> c) { return c.Key.Contains(e.Location); });
             if (clip != hoverClip)
             {
@@ -202,17 +215,16 @@ namespace CrossCrease
             base.OnMouseLeave(e);
             tips.Hide(this);
             hoverClip = -1;
-            if (hoverCard >= 0) { hoverCard = -1; DisposeCache(); Invalidate(); }
+            if (hoverLive >= 0 || hoverResult >= 0) { hoverLive = hoverResult = -1; DisposeCache(); Invalidate(); }
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            if (e.Button != MouseButtons.Left) return;
-            var card = cards.Find(delegate(ActivityCard c) { return c.Rect.Contains(e.Location); });
-            if (card == null) return;
-            if (card.Kind == CardKind.Live && LiveClicked != null) LiveClicked(this, EventArgs.Empty);
-            if (card.Kind == CardKind.Result && ResultsClicked != null) ResultsClicked(this, EventArgs.Empty);
+            if (e.Button == MouseButtons.Left && LiveClicked != null && liveRects.Exists(delegate(Rectangle r) { return r.Contains(e.Location); }))
+                LiveClicked(this, EventArgs.Empty);
+            if (e.Button == MouseButtons.Left && ResultsClicked != null && resultRects.Exists(delegate(Rectangle r) { return r.Contains(e.Location); }))
+                ResultsClicked(this, EventArgs.Empty);
         }
 
         // ----- painting ------------------------------------------------------------------------------
@@ -238,35 +250,33 @@ namespace CrossCrease
                 DrawBackdrop(g, w, h);
                 if (Item == null)
                 {
-                    using (var titleFont = Ui.HeavyFont(30f))
-                    using (var font = new Font("Segoe UI", 11f))
+                    using (var titleFont = Ui.HeavyFont(26f))
+                    using (var font = new Font("Segoe UI", 10.5f))
                     {
-                        Draw(g, "No games yet", titleFont, Ui.Text, PadX, contentTop + Ui.S(10));
-                        Draw(g, "Import a game profile to build your library.", font, Ui.Muted, PadX, contentTop + Ui.S(66));
+                        Draw(g, "No games yet", titleFont, Ui.Text, PadX, PadY + Ui.S(40));
+                        Draw(g, "Import a game profile to build your library.", font, Ui.Muted, PadX, PadY + Ui.S(96));
                     }
                     return bitmap;
                 }
+                DrawCover(g);
                 DrawInfo(g);
-                DrawCards(g);
+                if (Server) DrawStrip(g);
+                if (HasResults) DrawResults(g);
                 if (Progress >= 0f)
                 {
-                    // Under the actions, the width of the main button and a bit.
-                    var track = new RectangleF(PadX, buttonsTop + ButtonHeight + Ui.F(8), Ui.F(320), Math.Max(3f, Ui.F(4)));
-                    using (var path = Ui.Rounded(track, track.Height / 2f))
-                    using (var brush = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillPath(brush, path);
-                    var fill = new RectangleF(track.X, track.Y, Math.Max(track.Height, track.Width * Math.Min(1f, Progress)), track.Height);
-                    using (var path = Ui.Rounded(fill, track.Height / 2f))
-                    using (var brush = new SolidBrush(Color.White)) g.FillPath(brush, path);
+                    float barHeight = Math.Max(2f, Ui.F(3));
+                    using (var track = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
+                        g.FillRectangle(track, 0, h - barHeight, w, barHeight);
+                    using (var fill = new SolidBrush(Ui.Mix(Ui.Theme, Color.White, 0.25f)))
+                        g.FillRectangle(fill, 0, h - barHeight, w * Math.Min(1f, Progress), barHeight);
                 }
             }
             return bitmap;
         }
 
-        // The game's art behind the whole page: a soft wash of the cover's colours everywhere, and the
-        // cover itself large on the right, fading into the page towards the text and the bottom.
+        // The cover, blurred and darkened, behind everything; it fades into the library below.
         void DrawBackdrop(Graphics g, int w, int h)
         {
-            var bg = Ui.LibraryTop;
             if (Poster != null)
             {
                 using (var tiny = new Bitmap(14, 21, PixelFormat.Format32bppPArgb))
@@ -277,9 +287,9 @@ namespace CrossCrease
                         tg.DrawImage(Poster, new Rectangle(0, 0, tiny.Width, tiny.Height));
                     }
                     float bw = w + Ui.F(160), bh = bw * 1.5f;
-                    var dest = new RectangleF(-Ui.F(80), h * 0.3f - bh * 0.3f, bw, bh);
+                    var dest = new RectangleF(-Ui.F(80), h * 0.35f - bh * 0.3f, bw, bh);
                     var matrix = new ColorMatrix(new[] {
-                        new[] { 0.6f, 0f, 0f, 0f, 0f }, new[] { 0f, 0.6f, 0f, 0f, 0f }, new[] { 0f, 0f, 0.6f, 0f, 0f },
+                        new[] { 0.55f, 0f, 0f, 0f, 0f }, new[] { 0f, 0.55f, 0f, 0f, 0f }, new[] { 0f, 0f, 0.55f, 0f, 0f },
                         new[] { 0f, 0f, 0f, 1f, 0f }, new[] { 0f, 0f, 0f, 0f, 1f } });
                     using (var attributes = new ImageAttributes())
                     {
@@ -291,67 +301,86 @@ namespace CrossCrease
                         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     }
                 }
-                using (var wash = new SolidBrush(Color.FromArgb(150, bg))) g.FillRectangle(wash, 0, 0, w, h);
-
-                // The cover, large, on the right.
-                float ph = h * 1.04f, pw = ph * Poster.Width / Poster.Height;
-                float px = w - pw * 0.86f, py = -h * 0.02f;
-                var art = new RectangleF(px, py, pw, ph);
-                var matrix2 = new ColorMatrix(new[] {
-                    new[] { 1f, 0f, 0f, 0f, 0f }, new[] { 0f, 1f, 0f, 0f, 0f }, new[] { 0f, 0f, 1f, 0f, 0f },
-                    new[] { 0f, 0f, 0f, 0.55f, 0f }, new[] { 0f, 0f, 0f, 0f, 1f } });
-                using (var attributes = new ImageAttributes())
-                {
-                    attributes.SetColorMatrix(matrix2);
-                    g.DrawImage(Poster, new[] { art.Location, new PointF(art.Right, art.Top), new PointF(art.Left, art.Bottom) },
-                        new RectangleF(0, 0, Poster.Width, Poster.Height), GraphicsUnit.Pixel, attributes);
-                }
-                // Fade its left side into the page.
-                float fadeW = pw * 0.7f;
-                using (var fade = new LinearGradientBrush(new RectangleF(px - 1, 0, fadeW + 2, h), bg, Color.FromArgb(0, bg), 0f))
-                {
-                    fade.Blend = new Blend(3) { Factors = new[] { 0f, 0.75f, 1f }, Positions = new[] { 0f, 0.45f, 1f } };
-                    g.FillRectangle(fade, px, 0, fadeW, h);
-                }
-                using (var left = new SolidBrush(bg)) g.FillRectangle(left, 0, 0, (int)Math.Ceiling(px), h);
-                // And its bottom (the rating marks) into the page, whatever the window's height.
-                float artBottom = art.Top + art.Height * PictureBottom;
-                float bottomFade = ph * 0.32f, fadeTop = artBottom - bottomFade;
-                using (var down = new LinearGradientBrush(new RectangleF(0, fadeTop - 1, w, bottomFade + 2), Color.FromArgb(0, bg), bg, 90f))
-                    g.FillRectangle(down, px, fadeTop, w - px, bottomFade);
-                if (artBottom < h) using (var below = new SolidBrush(bg)) g.FillRectangle(below, px, artBottom - 1, w - px, h - artBottom + 1);
             }
             else
             {
                 using (var glow = new LinearGradientBrush(new Rectangle(-1, 0, w * 2 / 3 + 2, h), Color.FromArgb(70, Ui.Theme), Color.FromArgb(0, Ui.Theme), 0f))
                     g.FillRectangle(glow, 0, 0, w * 2 / 3, h);
             }
-            // The top behind the tiles and the bottom behind the cards settle into the page colour.
-            int top = Math.Max(1, RowBottom);
-            using (var band = new LinearGradientBrush(new Rectangle(0, -1, w, top + 2), Color.FromArgb(120, bg), Color.FromArgb(0, bg), 90f))
-                g.FillRectangle(band, 0, 0, w, top);
-            int fadeH = h * 40 / 100;
-            using (var down = new LinearGradientBrush(new Rectangle(0, h - fadeH - 1, w, fadeH + 2), Color.FromArgb(0, bg), Color.FromArgb(235, bg), 90f))
-                g.FillRectangle(down, 0, h - fadeH, w, fadeH);
+            // Washed in the library's own colour (the selected cover's tint), so it reads as one surface
+            // with the library below: only a hint of the cover shows through on the left.
+            var bg = Ui.LibraryTop;
+            using (var across = new LinearGradientBrush(new Rectangle(-1, 0, w + 2, h), Color.FromArgb(150, bg), Color.FromArgb(245, bg), 0f))
+            {
+                var blend = new Blend(3) { Factors = new[] { 0f, 0.6f, 1f }, Positions = new[] { 0f, 0.55f, 1f } };
+                across.Blend = blend;
+                g.FillRectangle(across, 0, 0, w, h);
+            }
+            int fade = h * 45 / 100;
+            using (var down = new LinearGradientBrush(new Rectangle(0, h - fade - 1, w, fade + 2), Color.FromArgb(0, bg), bg, 90f))
+                g.FillRectangle(down, 0, h - fade, w, fade);
+        }
+
+        void DrawCover(Graphics g)
+        {
+            var rect = coverRect;
+            float r = Ui.F(12);
+            // A soft shadow below the cover.
+            for (int i = 4; i >= 1; i--)
+            {
+                var shadow = new RectangleF(rect.X - i * Ui.F(2), rect.Y + Ui.F(10) + i * Ui.F(2), rect.Width + i * Ui.F(4), rect.Height);
+                using (var path = Ui.Rounded(shadow, r + i * Ui.F(2)))
+                using (var brush = new SolidBrush(Color.FromArgb(28, 0, 0, 0)))
+                    g.FillPath(brush, path);
+            }
+            using (var path = Ui.Rounded(rect, r))
+            {
+                if (Poster != null)
+                    using (var texture = new TextureBrush(Poster, WrapMode.Clamp))
+                    {
+                        texture.TranslateTransform(rect.X, rect.Y);
+                        texture.ScaleTransform(rect.Width / (float)Poster.Width, rect.Height / (float)Poster.Height);
+                        g.FillPath(texture, path);
+                    }
+                if (Badge != null && Badge.Width > 0 && Badge.Height > 0)
+                {
+                    var clip = g.Clip;
+                    g.SetClip(path);
+                    float bw = rect.Width * 0.86f, bh = bw * Badge.Height / Badge.Width;
+                    if (bh > rect.Height * 0.34f) { bh = rect.Height * 0.34f; bw = bh * Badge.Width / Badge.Height; }
+                    float pad = Ui.F(10), band = bh + pad * 2f, fade = Ui.F(28), top = rect.Bottom - band;
+                    using (var shade = new LinearGradientBrush(new RectangleF(rect.X, top - fade, rect.Width, fade + 1), Color.FromArgb(0, 8, 10, 14), Color.FromArgb(225, 8, 10, 14), 90f))
+                        g.FillRectangle(shade, rect.X, top - fade, rect.Width, fade);
+                    using (var solid = new SolidBrush(Color.FromArgb(225, 8, 10, 14)))
+                        g.FillRectangle(solid, rect.X, top, rect.Width, band + 1);
+                    g.DrawImage(Badge, Rectangle.Round(new RectangleF(rect.X + (rect.Width - bw) / 2f, top + pad, bw, bh)));
+                    g.Clip = clip;
+                }
+                using (var sheen = new LinearGradientBrush(rect, Color.FromArgb(34, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 70f))
+                    g.FillPath(sheen, path);
+                using (var pen = new Pen(Color.FromArgb(34, 255, 255, 255), Math.Max(1f, Ui.F(1))))
+                    g.DrawPath(pen, path);
+            }
         }
 
         void DrawInfo(Graphics g)
         {
-            int x = PadX, right = Width - PadX, y = contentTop;
+            int x = infoX, right = infoRight, y = PadY + Ui.S(2);
             using (var eyebrowFont = new Font("Segoe UI Semibold", 9f, FontStyle.Bold))
             using (var tagFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
-            using (var titleFont = Ui.HeavyFont(34f))
-            using (var stateFont = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
-            using (var detailFont = new Font("Segoe UI", 9.5f))
-            using (var aboutFont = new Font("Segoe UI", 11f))
+            using (var titleFont = Ui.HeavyFont(28f))
+            using (var stateFont = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
+            using (var detailFont = new Font("Segoe UI", 9f))
+            using (var aboutFont = new Font("Segoe UI", 10.5f))
             {
                 // Eyebrow: system, season, the website's word for how far the game is.
                 var parts = new List<string>();
                 if (!string.IsNullOrWhiteSpace(Item.Profile.system)) parts.Add(Item.Profile.system.ToUpperInvariant());
                 string season = Season(Item.Profile.name);
                 if (season != null) parts.Add(season.ToUpperInvariant() + " SEASON");
-                float cursor = Draw(g, string.Join("  ·  ", parts.ToArray()), eyebrowFont, Ui.Muted, x, y);
-                if (Info != null && !string.IsNullOrWhiteSpace(Info.Tag)) Pill(g, Info.Tag, tagFont, cursor + Ui.F(12), y, Ui.Mix(Ui.Theme, Color.White, 0.45f));
+                string eyebrow = string.Join("  ·  ", parts.ToArray());
+                float cursor = Draw(g, eyebrow, eyebrowFont, Ui.Muted, x, y);
+                if (Info != null && !string.IsNullOrWhiteSpace(Info.Tag)) Pill(g, Info.Tag, tagFont, cursor + Ui.F(12), y, Ui.Mix(Ui.Theme, Color.White, 0.35f));
 
                 // Title, then the partner logo when there is room.
                 y += Ui.S(20);
@@ -362,18 +391,18 @@ namespace CrossCrease
                 NoteClip(g, Item.Profile.name, titleFont, new RectangleF(x - Ui.F(3), y, right - x, titleSize.Height), false);
                 if (CreditsLogo != null && CreditsLogo.Height > 0)
                 {
-                    float lh = Ui.F(32), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
-                    float divider = x + titleSize.Width + Ui.F(8), lx = divider + Ui.F(16), mid = (int)(y + titleSize.Height / 2f);
+                    float lh = Ui.F(30), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
+                    float divider = x + titleSize.Width + Ui.F(8), lx = divider + Ui.F(14), mid = (int)(y + titleSize.Height / 2f);
                     if (lx + lw <= right)
                     {
                         using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, Ui.F(1))))
-                            g.DrawLine(pen, divider, mid - Ui.F(16), divider, mid + Ui.F(16));
+                            g.DrawLine(pen, divider, mid - Ui.F(15), divider, mid + Ui.F(15));
                         g.DrawImage(CreditsLogo, lx, mid - lh / 2f, lw, lh);
                     }
                 }
 
-                // State: a dot, the state, and the detail (version, or what is downloading).
-                y += (int)titleSize.Height + Ui.S(4);
+                // State: a dot, the state, and the detail (version and folder, or what is downloading).
+                y += (int)titleSize.Height + Ui.S(6);
                 float dot = Ui.F(9);
                 var stateSize = g.MeasureString(Ui.StateTitle(Item), stateFont);
                 float mid2 = y + stateSize.Height / 2f;
@@ -383,24 +412,26 @@ namespace CrossCrease
                     g.FillEllipse(dotBrush, x, mid2 - dot / 2f, dot, dot);
                 float sx = Draw(g, Ui.StateTitle(Item), stateFont, Ui.Text, x + dot + Ui.F(8), y);
                 if (!string.IsNullOrWhiteSpace(Detail) && right - sx > Ui.F(80))
-                    using (var format = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter })
-                    using (var brush = new SolidBrush(Ui.Muted))
+                    using (var format = new StringFormat(StringFormatFlags.NoWrap) { Trimming = Item.State == GameState.Ready && Item.Updates.Count == 0 ? StringTrimming.EllipsisPath : StringTrimming.EllipsisCharacter })
+                    using (var brush = new SolidBrush(Ui.Dim))
                     {
-                        var area = new RectangleF((int)(sx + Ui.F(12)), (int)(y + Ui.F(1)), Math.Min(right - sx - Ui.F(12), Ui.F(520)), Ui.F(20));
+                        var area = new RectangleF((int)(sx + Ui.F(12)), (int)(y + Ui.F(2)), right - sx - Ui.F(12), Ui.F(20));
                         g.DrawString(Detail, detailFont, brush, area, format);
                         NoteClip(g, Detail, detailFont, area, false);
                     }
 
-                // About, under the buttons: up to two lines.
+                // About, under the buttons: up to two lines (three when there is no numbers strip).
                 string about = Info != null && !string.IsNullOrWhiteSpace(Info.About) ? Info.About : Item.Profile.description;
                 if (!string.IsNullOrWhiteSpace(about))
                 {
+                    int top = PadY + Ui.S(118) + Ui.S(40) + Ui.S(18);
+                    int lines = Server ? 2 : 3;
                     int lineHeight = (int)Math.Ceiling(aboutFont.GetHeight(g));
-                    int width = Math.Min(right - x, Ui.S(600));
+                    int width = Math.Min(right - x, Ui.S(640));
                     using (var format = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit })
-                    using (var brush = new SolidBrush(Color.FromArgb(214, 222, 233)))
+                    using (var brush = new SolidBrush(Color.FromArgb(204, 214, 227)))
                     {
-                        var area = new RectangleF(x, aboutTop, width, lineHeight * 2 + 1);
+                        var area = new RectangleF(x, top, width, lineHeight * lines + 1);
                         g.DrawString(about, aboutFont, brush, area, format);
                         NoteClip(g, about, aboutFont, area, true);
                     }
@@ -408,80 +439,69 @@ namespace CrossCrease
             }
         }
 
-        // The activity cards, glass panels over the art like a console's activity row.
-        void DrawCards(Graphics g)
+        void DrawStrip(Graphics g)
         {
-            if (cards.Count == 0) return;
-            using (var headFont = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
-            using (var labelFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
-            using (var bigFont = new Font("Segoe UI", 22f, FontStyle.Bold))
-            using (var nameFont = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
-            using (var scoreFont = new Font("Segoe UI", 12f, FontStyle.Bold))
-            using (var smallFont = new Font("Segoe UI", 9f))
+            using (var labelFont = new Font("Segoe UI Semibold", 7.5f, FontStyle.Bold))
+            using (var valueFont = new Font("Segoe UI", 15f, FontStyle.Bold))
+            using (var liveFont = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
+            using (var smallFont = new Font("Segoe UI", 8.5f))
             {
-                Draw(g, "Activity", headFont, Ui.Text, PadX, cardsTop);
-                for (int i = 0; i < cards.Count; i++)
+                for (int i = 0; i < liveRects.Count && i < Info.Live.Count; i++)
                 {
-                    var card = cards[i];
-                    var r = card.Rect;
-                    bool hot = i == hoverCard && card.Kind != CardKind.Online;
-                    using (var path = Ui.Rounded(r, Ui.F(14)))
+                    var r = liveRects[i];
+                    Tile(g, r, Color.FromArgb(150, 236, 90, 90), i == hoverLive);
+                    float dot = Ui.F(8);
+                    using (var red = new SolidBrush(Color.FromArgb(240, 84, 84)))
+                        g.FillEllipse(red, r.X + Ui.F(14), r.Y + Ui.F(15), dot, dot);
+                    Draw(g, "LIVE", labelFont, Color.FromArgb(255, 150, 150), r.X + Ui.S(28), r.Y + Ui.S(10));
+                    Clip(g, Info.Live[i].Score, liveFont, Ui.Text, new Rectangle(r.X + Ui.S(14), r.Y + Ui.S(24), r.Width - Ui.S(24), Ui.S(20)));
+                    NoteClip(g, Info.Live[i].Score + (string.IsNullOrEmpty(Info.Live[i].Detail) ? "" : "\n" + Info.Live[i].Detail), liveFont, new RectangleF(r.X + Ui.S(14), r.Y + Ui.S(24), r.Width - Ui.S(24), Ui.S(20)), false, Info.Live[i].Score, r);
+                    Clip(g, Info.Live[i].Detail, smallFont, Ui.Muted, new Rectangle(r.X + Ui.S(70), r.Y + Ui.S(9), r.Width - Ui.S(82), Ui.S(16)), true);
+                }
+                var tiles = new List<KeyValuePair<string, int>> { new KeyValuePair<string, int>("ONLINE NOW", Info.Online) };
+                for (int i = 0; i < tileRects.Count && i < tiles.Count; i++)
+                {
+                    var r = tileRects[i];
+                    bool live = i == 0 && Info.Online > 0;
+                    Tile(g, r, live ? Color.FromArgb(110, Ui.Green) : Color.Empty, false);
+                    Draw(g, tiles[i].Key, labelFont, Ui.Muted, r.X + Ui.S(12), r.Y + Ui.S(9));
+                    float vx = r.X + Ui.S(12);
+                    if (live)
                     {
-                        using (var fill = new SolidBrush(Color.FromArgb(hot ? 150 : 120, 10, 12, 18))) g.FillPath(fill, path);
-                        if (hot) using (var lift = new SolidBrush(Color.FromArgb(16, 255, 255, 255))) g.FillPath(lift, path);
-                        using (var pen = new Pen(Color.FromArgb(hot ? 60 : 26, 255, 255, 255), Math.Max(1f, Ui.F(1)))) g.DrawPath(pen, path);
-                    }
-                    int ix = r.X + Ui.S(16), iw = r.Width - Ui.S(32), iy = r.Y + Ui.S(14);
-                    if (card.Kind == CardKind.Live)
-                    {
-                        var live = Info.Live[card.Index];
                         float dot = Ui.F(8);
-                        using (var red = new SolidBrush(Color.FromArgb(240, 84, 84))) g.FillEllipse(red, ix, iy + Ui.F(3), dot, dot);
-                        float lx = Draw(g, "LIVE", labelFont, Color.FromArgb(255, 150, 150), ix + Ui.S(14), iy);
-                        Clip(g, live.Detail, labelFont, Ui.Muted, new Rectangle((int)lx + Ui.S(8), iy, r.Right - Ui.S(16) - (int)lx - Ui.S(8), Ui.S(16)));
-                        if (live.Starting)
-                            Clip(g, "Game starting", nameFont, Ui.Text, new Rectangle(ix, iy + Ui.S(24), iw, Ui.S(22)));
-                        else
-                        {
-                            // One team a line, the score on the right, as on the result cards.
-                            int sw = Ui.S(30);
-                            Clip(g, live.Home, nameFont, Ui.Text, new Rectangle(ix, iy + Ui.S(24), iw - sw, Ui.S(22)));
-                            Clip(g, live.Away, nameFont, Ui.Text, new Rectangle(ix, iy + Ui.S(48), iw - sw, Ui.S(22)));
-                            NoteClip(g, live.Score, nameFont, new RectangleF(ix, iy + Ui.S(24), iw - sw, Ui.S(46)), true, live.Home + "\n" + live.Away);
-                            Clip(g, live.Scored ? live.HomeScore.ToString(CultureInfo.InvariantCulture) : "", scoreFont, Ui.Text, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(22), sw, Ui.S(24)), true);
-                            Clip(g, live.Scored ? live.AwayScore.ToString(CultureInfo.InvariantCulture) : "", scoreFont, Ui.Text, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(46), sw, Ui.S(24)), true);
-                        }
-                        Draw(g, "Watch on the Online page", smallFont, Ui.Dim, ix, r.Bottom - Ui.S(28));
+                        using (var halo = new SolidBrush(Color.FromArgb(70, Ui.Green))) g.FillEllipse(halo, vx - Ui.F(3), r.Y + Ui.F(33) - Ui.F(3), dot + Ui.F(6), dot + Ui.F(6));
+                        using (var green = new SolidBrush(Ui.Green)) g.FillEllipse(green, vx, r.Y + Ui.F(33), dot, dot);
+                        vx += dot + Ui.F(7);
                     }
-                    else if (card.Kind == CardKind.Online)
-                    {
-                        Draw(g, "ONLINE NOW", labelFont, Ui.Muted, ix, iy);
-                        float vx = ix;
-                        if (Info.Online > 0)
-                        {
-                            float dot = Ui.F(10);
-                            using (var halo = new SolidBrush(Color.FromArgb(70, Ui.Green))) g.FillEllipse(halo, vx - Ui.F(3), iy + Ui.F(40) - Ui.F(3), dot + Ui.F(6), dot + Ui.F(6));
-                            using (var green = new SolidBrush(Ui.Green)) g.FillEllipse(green, vx, iy + Ui.F(40), dot, dot);
-                            vx += dot + Ui.F(10);
-                        }
-                        Draw(g, Info.Online.ToString("N0", CultureInfo.InvariantCulture), bigFont, Ui.Text, vx - Ui.F(3), iy + Ui.S(24));
-                        Draw(g, Info.Online == 1 ? "player in " + Item.Profile.name : "players in " + Item.Profile.name, smallFont, Ui.Dim, ix, r.Bottom - Ui.S(28));
-                    }
-                    else
-                    {
-                        var x = Info.Results[card.Index];
-                        Draw(g, "RESULT", labelFont, Ui.Muted, ix, iy);
-                        bool homeWon = x.Scored && x.HomeScore > x.AwayScore, awayWon = x.Scored && x.AwayScore > x.HomeScore;
-                        int sw = Ui.S(30);
-                        Clip(g, x.Home, nameFont, homeWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(ix, iy + Ui.S(24), iw - sw, Ui.S(22)));
-                        Clip(g, x.Away, nameFont, awayWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(ix, iy + Ui.S(48), iw - sw, Ui.S(22)));
-                        if (x.Scored)
-                        {
-                            Clip(g, x.HomeScore.ToString(CultureInfo.InvariantCulture), scoreFont, homeWon ? Ui.Text : Ui.Muted, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(22), sw, Ui.S(24)), true);
-                            Clip(g, x.AwayScore.ToString(CultureInfo.InvariantCulture), scoreFont, awayWon ? Ui.Text : Ui.Muted, new Rectangle(r.Right - Ui.S(16) - sw, iy + Ui.S(46), sw, Ui.S(24)), true);
-                        }
-                        Clip(g, x.Detail, smallFont, Ui.Dim, new Rectangle(ix, r.Bottom - Ui.S(28), iw, Ui.S(18)));
-                    }
+                    Draw(g, tiles[i].Value.ToString("N0", CultureInfo.InvariantCulture), valueFont, Ui.Text, vx - Ui.F(2), r.Y + Ui.S(22));
+                }
+            }
+        }
+
+        // "Latest results": the score in a box (the winner's side brighter), the teams, mode and when.
+        void DrawResults(Graphics g)
+        {
+            using (var headFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            using (var scoreFont = new Font("Segoe UI", 12f, FontStyle.Bold))
+            using (var teamFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            using (var smallFont = new Font("Segoe UI", 8.5f))
+            {
+                Draw(g, "LATEST RESULTS", headFont, Ui.Muted, PadX, SpotHeight + Ui.S(6));
+                for (int i = 0; i < resultRects.Count && i < Info.Results.Count; i++)
+                {
+                    var r = resultRects[i];
+                    var x = Info.Results[i];
+                    Tile(g, r, Color.Empty, i == hoverResult);
+                    var box = new Rectangle(r.X + Ui.S(8), r.Y + Ui.S(8), Ui.S(56), r.Height - Ui.S(16));
+                    using (var path = Ui.Rounded(box, Ui.F(7)))
+                    using (var fill = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(fill, path);
+                    string score = x.Scored ? x.HomeScore + "\u2013" + x.AwayScore : "\u2013";
+                    Clip(g, score, scoreFont, Ui.Text, box, false, true, true);
+                    int tx = box.Right + Ui.S(10), tw = r.Right - tx - Ui.S(10);
+                    bool homeWon = x.Scored && x.HomeScore > x.AwayScore, awayWon = x.Scored && x.AwayScore > x.HomeScore;
+                    Clip(g, x.Home, teamFont, homeWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(6), tw, Ui.S(18)));
+                    Clip(g, x.Away, teamFont, awayWon || !x.Scored ? Ui.Text : Ui.Muted, new Rectangle(tx, r.Y + Ui.S(22), tw, Ui.S(18)));
+                    Clip(g, x.Detail, smallFont, Ui.Dim, new Rectangle(tx, r.Y + Ui.S(39), tw, Ui.S(16)));
                 }
             }
         }
@@ -675,11 +695,7 @@ namespace CrossCrease
                         int p = Web.Int(m, "period");
                         detail += (detail.Length > 0 ? " · " : "") + (p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : "OT");
                     }
-                    info.Live.Add(new SpotLive {
-                        Score = score, Detail = detail, Home = ht == "" ? "Home" : ht, Away = at == "" ? "Away" : at,
-                        HomeScore = Web.Int(home, "score"), AwayScore = Web.Int(away, "score"), Scored = scored,
-                        Starting = ht == "" && at == "" && !scored
-                    });
+                    info.Live.Add(new SpotLive { Score = score, Detail = detail });
                 }
             foreach (var m in webResults)
             {

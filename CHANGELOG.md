@@ -10,12 +10,14 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   **Players**. Each stats section shows one row of tiles with the rest under **More stats**; the latest games show
   the opponent's name with the two teams under it, five at first, and a click on the row opens its team stats (no
   more **All stats** buttons). The player list no longer says "0 games".
-- **Library as a home screen**, in the manner of a console's: the games as a row of square tiles along the top
-  (the selected one larger, framed, with its name and state beside it; arrow keys, Home/End and the mouse wheel
-  move along it). The selected game's art fills the page behind its name, system and season, state and version,
-  a large **Play** button with **•••** for Game settings, and its description. Games with a CrossCrease server
-  show **Activity** cards: games running now (click to watch), players online, and the latest results by player
-  (teams on hover). Text cut short shows in full on hover. Replaces the cover grid, its shelves and filter.
+- **Library spotlight:** the selected game now fills the top of the library on the same tinted background:
+  a large cover, system and season, the website's word for how far it is ("Playable"), its state and version,
+  Play and Game settings, and the website's description. Games with a CrossCrease server also show the games
+  running now (click to watch) and how many players are online, and under it the latest results with the
+  players' names (the teams they played as on hover; a click opens the Online page). Text cut short shows in
+  full on hover.
+- **Library shelves:** covers sit on two shelves, Ready to play and Set up to play, with a filter (All, Ready
+  to play, Needs setup, each with its count).
 - **Friends online count:** when friends are online, the friends button shows a green dot and how many.
 - **Friends list open at every start:** closing it lasts until the launcher closes.
 - **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
