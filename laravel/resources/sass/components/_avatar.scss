@@ -1,0 +1,18 @@
+/* ---------- avatars ---------- */
+.avatar {
+    --size: 32px;
+    position: relative; flex: none;
+    width: var(--size); height: var(--size); border-radius: 50%;
+    display: inline-grid; place-items: center;
+    background: color-mix(in srgb, hsl(var(--hue) 38% 40%) 85%, var(--accent));
+    color: #fff; font-weight: 700; font-size: calc(var(--size) * 0.42); line-height: 1;
+    user-select: none;
+}
+.avatar-dot {
+    position: absolute; right: -1px; bottom: -1px;
+    width: calc(var(--size) * 0.3); height: calc(var(--size) * 0.3); min-width: 9px; min-height: 9px;
+    border-radius: 50%; border: 2px solid var(--bg); background: var(--dim);
+}
+.avatar-dot.is-online { background: var(--green); }
+.avatar-dot.is-game { background: var(--blue); }
+.avatar-dot.is-busy { background: var(--amber); }

@@ -1,4 +1,6 @@
-// Small pieces of behaviour on top of Livewire. Alpine comes with Livewire; these register with it.
+// Small pieces of behaviour on top of Livewire. As in UNIT3D, Livewire and the Alpine that comes with it
+// are imported here as modules and started once everything below is registered.
+import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 
 // The desktop launcher's avatar colour: 31 * h + c over the ID, 32-bit, hue = |h % 360|.
 function hueOf(text) {
@@ -9,9 +11,7 @@ function hueOf(text) {
 
 const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
 
-document.addEventListener('alpine:init', () => {
-    const Alpine = window.Alpine;
-
+{
     // The window: friends panel open or closed (remembered), and keys that work everywhere.
     Alpine.data('shell', () => ({
         friendsOpen: localStorage.getItem('cc.friends') !== '0',
@@ -160,7 +160,7 @@ document.addEventListener('alpine:init', () => {
             const item = this.results[i];
             if (!item) return;
             this.close();
-            window.Livewire.navigate(item.url);
+            Livewire.navigate(item.url);
         },
         init() { this.$watch('query', () => (this.index = 0)); },
     }));
@@ -195,4 +195,6 @@ document.addEventListener('alpine:init', () => {
             }
         },
     }));
-});
+}
+
+Livewire.start();

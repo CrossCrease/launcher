@@ -1,0 +1,30 @@
+/* ---------- online ---------- */
+.server-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.server-tile { position: relative; display: grid; gap: 4px; padding: 16px 18px 16px 22px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+.server-tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+.server-tile:hover { background: var(--surface-2); }
+.server-name { font: 700 18px var(--font-display); }
+.server-state { position: absolute; right: 16px; top: 18px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.server-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.server-state.is-up i { background: var(--green); }
+.server-line, .server-fact { color: var(--muted); font-size: 13px; }
+.match-row, .result-row {
+    display: grid; grid-template-columns: auto 1fr auto 1fr auto; align-items: center; gap: 16px;
+    padding: 14px 18px; margin-bottom: 8px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+}
+.match-row { grid-template-columns: auto minmax(120px, auto) 1fr auto 1fr auto; }
+.match-row:has(.people) { grid-template-columns: auto auto 1fr auto; }
+.match-row.is-live { border-color: rgb(255 59 59 / .25); }
+.match-mode { color: var(--muted); font-size: 13px; }
+.match-team { font-weight: 600; }
+.match-team.is-home { text-align: right; }
+.match-team small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.match-team small a:hover { text-decoration: underline; }
+.match-team.is-winner { color: #fff; }
+.match-team:not(.is-winner) { color: var(--muted); }
+.match-row .match-team { color: var(--text); }
+.match-score { font: 800 22px var(--font-display); min-width: 72px; text-align: center; }
+.result-row .match-score { font-size: 18px; }
+.result-when { font-size: 12px; text-align: right; }
+.people { display: flex; flex-wrap: wrap; gap: 8px; }
+.person-chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 3px; border-radius: 20px; background: var(--surface-2); font-weight: 600; font-size: 13px; }

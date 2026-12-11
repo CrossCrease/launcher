@@ -1,0 +1,13 @@
+/* ---------- page band (Online, Stats, Leaderboards, Settings) ---------- */
+.page-wrap { padding: 0 32px 48px; }
+.band {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    margin: 0 -32px 28px; padding: 22px 32px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%);
+    border-bottom: 1px solid var(--line);
+}
+.band h1 { margin: 0; font: 700 26px/1.1 var(--font-display); }
+.band p { margin: 4px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.section-title { margin: 32px 0 14px; font: 700 18px/1.2 var(--font-display); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.section-title .muted { font: 400 13px var(--font); }
+.section-text { color: var(--muted); max-width: 820px; margin: -6px 0 16px; }

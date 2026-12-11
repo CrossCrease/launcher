@@ -1,0 +1,39 @@
+/* ---------- buttons, chips, tags ---------- */
+.button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 40px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--surface-2); font-weight: 600; white-space: nowrap;
+    transition: background .15s, transform .1s, filter .15s;
+}
+.button:hover { background: var(--surface-3); }
+.button:active { transform: translateY(1px); }
+.button:disabled { opacity: .45; cursor: not-allowed; }
+.button svg { width: 18px; height: 18px; fill: currentColor; }
+.button.is-primary { background: var(--accent); color: #06121a; }
+.button.is-primary:hover { filter: brightness(1.1); }
+.button.is-big { height: 50px; padding: 0 30px; font-size: 17px; border-radius: 12px; }
+.button.is-small { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+.button.is-quiet { background: transparent; color: var(--muted); }
+.button.is-wide { width: 100%; margin-top: 12px; }
+.button.is-recording { gap: 9px; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 0 rgb(255 59 59 / .6); animation: rec 1.6s infinite; }
+@keyframes rec { 0% { box-shadow: 0 0 0 0 rgb(255 59 59 / .55); } 70% { box-shadow: 0 0 0 8px rgb(255 59 59 / 0); } 100% { box-shadow: 0 0 0 0 rgb(255 59 59 / 0); } }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+    height: 36px; padding: 0 16px; border-radius: 10px; border: 0; cursor: pointer;
+    background: transparent; color: var(--muted); font-weight: 600;
+}
+.chip:hover { color: var(--text); background: var(--surface); }
+.chip.is-on { background: color-mix(in srgb, var(--accent) 28%, var(--surface-2)); color: var(--text); }
+.tag { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
+.tag.is-accent { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.game-tag {
+    display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 6px;
+    font-size: 12px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+    color: color-mix(in srgb, var(--accent) 55%, white);
+}
+.count { font-size: 13px; color: var(--dim); font-weight: 600; margin-left: 4px; }
+.notice { padding: 12px 16px; border-radius: 10px; background: rgb(236 111 111 / .12); color: #ffc2c2; }
+.empty-line { color: var(--muted); padding: 14px 0; margin: 0; }

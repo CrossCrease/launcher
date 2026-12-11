@@ -9,19 +9,20 @@
         "nhl"
     ],
     "require": {
-        "php": "^8.3",
-        "laravel/framework": "^13.17",
-        "laravel/tinker": "^3.0",
-        "livewire/livewire": "^4.4"
+        "php": ">=8.4",
+        "laravel/framework": "^12.40.2",
+        "laravel/tinker": "^2.10.1",
+        "livewire/livewire": "^3.6.4"
     },
     "require-dev": {
-        "fakerphp/faker": "^1.23",
-        "laravel/pail": "^1.2.5",
-        "laravel/pao": "^1.0.6",
-        "laravel/pint": "^1.27",
-        "mockery/mockery": "^1.6",
-        "nunomaduro/collision": "^8.6",
-        "phpunit/phpunit": "^12.5.12"
+        "fakerphp/faker": "^1.24.1",
+        "laravel/pint": "^1.26.0",
+        "mockery/mockery": "^1.6.12",
+        "nunomaduro/collision": "^8.8.2",
+        "pestphp/pest": "^4.0.4",
+        "pestphp/pest-plugin-laravel": "^4.0.0",
+        "pestphp/pest-plugin-livewire": "^4.0.1",
+        "phpunit/phpunit": "^12.3.7"
     },
     "autoload": {
         "psr-4": {
@@ -45,11 +46,11 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "@php artisan dev"
+            "npx concurrently -c \"#93c5fd,#fdba74\" \"php artisan serve --host=127.0.0.1 --port=8730\" \"npm run dev\" --names=server,vite"
         ],
         "test": [
-            "@php artisan config:clear --ansi @no_additional_args",
-            "@php artisan test"
+            "@php artisan config:clear --ansi",
+            "@php vendor/bin/pest"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

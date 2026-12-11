@@ -6,7 +6,8 @@
     <meta name="color-scheme" content="dark">
     <title>{{ $title ?? 'CrossCrease' }} · CrossCrease</title>
     <link rel="icon" href="{{ route('brand', 'crosscrease.ico') }}">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @livewireStyles
+    @vite(['resources/sass/main.scss', 'resources/js/app.js'])
 </head>
 <body x-data="shell" :class="{ 'friends-closed': !friendsOpen }" @keydown.window="key($event)">
     @php($me = \App\Support\CrossCreaseNet::id())
@@ -65,5 +66,6 @@
             <div class="toast" :class="'is-' + t.kind" x-transition x-text="t.text"></div>
         </template>
     </div>
+    @livewireScriptConfig
 </body>
 </html>

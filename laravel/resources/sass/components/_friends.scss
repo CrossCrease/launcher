@@ -1,0 +1,36 @@
+/* ---------- friends ---------- */
+.friends-inner { padding: 18px 16px 24px; }
+.friends-head h2 { margin: 0; font: 700 20px var(--font-display); }
+.friends-head p { margin: 2px 0 14px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.friends-empty { display: grid; gap: 14px; justify-items: start; color: var(--muted); }
+.cc-big { height: 30px; width: auto; opacity: .9; }
+.friends-section { margin: 18px 4px 6px; font-size: 13px; font-weight: 700; display: flex; gap: 6px; }
+.friends-section span { color: var(--dim); }
+.friend-list { list-style: none; margin: 0; padding: 0; }
+.friend { display: flex; align-items: center; gap: 11px; padding: 7px 8px; border-radius: 10px; cursor: default; }
+.friend:hover { background: var(--surface); }
+.friend.is-offline { opacity: .55; }
+.friend-text { min-width: 0; }
+.friend-text strong { display: block; font-size: 14px; }
+.friend-text small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend-text small.is-online { color: #7ee8b5; }
+.friend-text small.is-game { color: #a9cbff; }
+.friend-text small.is-busy { color: #f6cf82; }
+.friends-note { color: var(--muted); font-size: 13px; }
+.requests { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 16%, transparent); font-size: 13px; font-weight: 600; }
+.requests .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #06121a; display: grid; place-items: center; font-size: 12px; }
+
+.hovercard {
+    position: fixed; z-index: 60; width: 300px; border-radius: 14px; overflow: hidden;
+    background: #111a2d; border: 1px solid var(--line);
+    box-shadow: 0 24px 60px -12px rgb(0 0 0 / .8);
+}
+.hovercard-banner { height: 64px; background: linear-gradient(120deg, hsl(var(--hue) 45% 38%), hsl(calc(var(--hue) + 40) 45% 26%)); }
+.hovercard-body { padding: 0 18px 18px; margin-top: -32px; }
+.hovercard-body .avatar.is-big { box-shadow: 0 0 0 5px #111a2d; }
+.hovercard-name { display: block; margin-top: 10px; font: 700 19px var(--font-display); }
+.hovercard h4 { margin: 14px 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hovercard p { margin: 0; }
+.hovercard-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hovercard-links a { display: flex; align-items: center; gap: 10px; }
+.hovercard-links a:hover span:last-child { text-decoration: underline; }

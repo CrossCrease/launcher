@@ -1,8 +1,27 @@
 # CrossCrease, web edition
 
-The CrossCrease launcher in the browser: every CrossCrease NHL game in one library, what works in each, who is online, running games and lobbies, player stats and leaderboards. It is built with Laravel and Livewire, with small pieces of Alpine.js and hand-written CSS, and looks like the desktop launcher.
+The CrossCrease launcher in the browser: every CrossCrease NHL game in one library, what works in each, who is online, running games and lobbies, player stats and leaderboards. It is built on the same stack as the UNIT3D tracker software, and looks like the desktop launcher.
 
 It is an **experiment on the `laravel-launcher` branch**, not a release. The desktop launcher (`CrossCrease.exe`, the rest of this repository) stays the way to set up and play games: the web edition hands every game to it.
+
+## Stack
+
+Taken from UNIT3D (github.com/HDInnovations/UNIT3D), checked against its `composer.json` and `package.json` on 2026-12-11:
+
+| | UNIT3D | Web edition |
+| --- | --- | --- |
+| PHP | 8.4 or newer | 8.4 or newer |
+| Framework | Laravel ^12.40 | Laravel ^12.40 (12.77 installed) |
+| Pages | Blade, server-rendered, with Livewire ^3.6 components | the same (Livewire 3.8 installed) |
+| Client side | Alpine.js 3, imported with Livewire from `livewire.esm` and started in `app.js` | the same |
+| Styles | Sass partials in `resources/sass` (base, layout, components, pages); no Tailwind | the same |
+| Build | Vite ^6 with laravel-vite-plugin ^1.1 | the same |
+| Tests | Pest 4 | Pest 4 |
+| Database, cache | MySQL/MariaDB, Redis | none, file cache |
+| Live updates | Laravel Echo with a socket.io server | Livewire polling of crosscrease.com |
+| Sign-in | Laravel Fortify | none |
+
+The last three are left out on purpose. The web edition is a single-user app on the player's own PC with no data of its own: everything comes from crosscrease.com, the CrossCrease ID file and the desktop launcher's files. A database server, Redis, an Echo/socket.io server or a sign-in would be extra programs for every player to install and run, against the rule that a player should not need to set anything up. Your CrossCrease ID is the sign-in. If the web edition is ever hosted for many players, those parts belong in it then.
 
 ## What it shows
 
@@ -47,7 +66,7 @@ CrossCrease.exe is found by itself in this repository's `dist\` and in `Document
 
 ## Run it
 
-It needs PHP 8.3 or newer and Composer, plus Node.js for the first build. PHP needs the `curl`, `fileinfo`, `mbstring`, `openssl` and `zip` extensions on. On Windows, PHP 8.5 from winget (`winget install PHP.PHP.NTS.8.5`) works once these are enabled in its `php.ini`.
+It needs PHP 8.4 or newer and Composer, plus Node.js for the first build. PHP needs the `curl`, `fileinfo`, `mbstring`, `openssl` and `zip` extensions on. On Windows, PHP 8.5 from winget (`winget install PHP.PHP.NTS.8.5`) works once these are enabled in its `php.ini`.
 
 ```powershell
 cd laravel
@@ -80,9 +99,9 @@ The app answers only this PC. Requests must come from 127.0.0.1 or ::1 and name 
   - `Fmt.php`: numbers, times and game words.
 - `app/Livewire/`: one component per page, plus the friends panel and the search palette. Their views are in `resources/views/livewire/`.
 - `resources/js/app.js`: the Alpine pieces (keyboard, tilt, week chart, hover card, palette, sortable table).
-- `resources/css/app.css`: all styles.
+- `resources/sass/`: all styles; `main.scss` lists the partials.
 
 ```powershell
-php artisan test      # local-only guard, pages, covers, formatting
+composer test         # Pest: local-only guard, pages, covers, formatting
 npm run build         # after changing CSS or JS
 ```

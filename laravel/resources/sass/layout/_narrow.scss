@@ -1,0 +1,28 @@
+/* ---------- narrower windows ---------- */
+@media (max-width: 1360px) {
+    .spotlight { grid-template-columns: 220px minmax(0, 1fr); }
+    .spotlight-side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .spotlight-side > .week { grid-column: 2; grid-row: 1 / span 2; }
+    .side-title-row { margin-top: 0; }
+}
+@media (max-width: 1100px) {
+    :root { --friends-w: 260px; }
+    .spotlight-title { font-size: 42px; }
+    .palette-hint span, .palette-hint kbd { display: none; }
+}
+@media (max-width: 900px) {
+    .friends { position: fixed; right: 0; top: var(--top-h); z-index: 30; background: var(--bg-2); box-shadow: -20px 0 40px rgb(0 0 0 / .5); }
+    body:not(.friends-closed) .page { margin-right: 0; }
+    .spotlight { grid-template-columns: 1fr; }
+    .spotlight-cover { max-width: 220px; }
+    .spotlight-side { grid-template-columns: 1fr; }
+    .spotlight-side > .week { grid-column: auto; grid-row: auto; }
+    .stats-layout { grid-template-columns: 1fr; }
+    .player-list { position: static; max-height: 300px; }
+    .box-score { grid-template-columns: 1fr; }
+    .tabs .tab { padding: 0 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,15 @@
+/* ---------- settings ---------- */
+.panel { padding: 22px 24px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line); margin-bottom: 18px; max-width: 980px; }
+.panel h2 { margin: 0 0 8px; font: 700 18px var(--font-display); }
+.found { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.found i { width: 9px; height: 9px; border-radius: 50%; }
+.found.is-ok i { background: var(--green); }
+.found.is-bad i { background: var(--red); }
+.path-form { display: grid; gap: 8px; margin-top: 14px; }
+.path-form label { font-weight: 600; }
+.path-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.path-row input { flex: 1; min-width: 280px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font: 13px Consolas, "Cascadia Mono", monospace; }
+.field-error { color: #f6a8a8; margin: 0; }
+.where { margin: 0; display: grid; gap: 12px; }
+.where dt { font-size: 12px; color: var(--muted); }
+.where dd { margin: 2px 0 0; word-break: break-all; }
