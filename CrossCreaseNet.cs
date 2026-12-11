@@ -21,7 +21,7 @@ namespace CrossCrease
     {
         public string Id, Name, Secret;
 
-        const string DefaultUrl = "https://id.crosscrease.com/v1";
+        const string DefaultUrl = "https://net.crosscrease.com/v1";
 
         public static string FilePath
         {

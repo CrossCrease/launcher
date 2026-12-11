@@ -89,7 +89,7 @@ dialog continues on its own: a Discord account already connected to an ID signs 
 CrossCrease name (the Discord name is suggested). CrossCrease only reads your Discord user id and name, never your
 email, servers or messages. **Connect Discord** in the signed-in view adds Discord to an ID that has none.
 
-Names, passwords and codes go only to the CrossCrease ID service (`https://id.crosscrease.com/v1`) over HTTPS. The PC keeps the
+Names, passwords and codes go only to the CrossCrease ID service (`https://net.crosscrease.com/v1`) over HTTPS. The PC keeps the
 ID and a secret for this PC (not the password) in `%APPDATA%\CrossCrease\crosscrease-id.json`, shared with every
 CrossCrease game; a game links its account to that ID on its own the next time it runs. The file survives launcher
 updates. For tests, `CROSSCREASE_ID_FILE` and `CROSSCREASE_ID_URL` (only `http://127.0.0.1`, `localhost` or `[::1]`) override file and

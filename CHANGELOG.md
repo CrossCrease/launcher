@@ -4,6 +4,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- The CrossCrease ID service address is now `https://net.crosscrease.com/v1` (was `id.crosscrease.com`, never live).
 - CrossCreaseNet: **Join with Discord / Sign in with Discord** (the browser does the Discord part); new players choose a
   CrossCrease name; **Connect Discord** and **Disconnect Discord** in the signed-in view.
 - CrossCreaseNet: join in one click (a name, no password); sign in with a one-time code from another PC; the signed-in
