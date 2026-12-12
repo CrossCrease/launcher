@@ -245,13 +245,13 @@ namespace CrossCrease
                 if (++shown > 25) break;
                 y = DrawResult(g, r, new Rectangle(x, y, w, Ui.S(58))) + Ui.S(6);
             }
-            using (var small = new Font("Segoe UI", 9f))
+            var small = Ui.Font("Segoe UI", 9f);
             {
                 y += Ui.S(10);
-                var link = new Rectangle(x, y, Measure(g, "Every match on crosscrease.com →", small), small.Height);
+                var link = new Rectangle(x, y, Measure(g, "Every match on crosscrease.com →", small), Ui.FontHeight(small));
                 Text(g, "Every match on crosscrease.com →", small, link, Hot(link) ? Ui.Text : Ui.Muted);
                 Hit(link, delegate { Open(Web.Site + "/matches/"); });
-                y += small.Height;
+                y += Ui.FontHeight(small);
             }
             return y;
         }
@@ -273,22 +273,22 @@ namespace CrossCrease
             using (var brush = new SolidBrush(Games.Color(game)))
                 g.FillPath(brush, path);
             bool up = Web.Bool(s, "online");
-            using (var title = new Font("Segoe UI", 12f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 9f))
+            var title = Ui.Font("Segoe UI", 12f, FontStyle.Bold);
+            var small = Ui.Font("Segoe UI", 9f);
             {
                 int tx = r.X + Ui.S(18);
-                Text(g, Games.Name(game), title, new Rectangle(tx, r.Y + Ui.S(12), r.Width - Ui.S(130), title.Height), Ui.Text);
+                Text(g, Games.Name(game), title, new Rectangle(tx, r.Y + Ui.S(12), r.Width - Ui.S(130), Ui.FontHeight(title)), Ui.Text);
                 int dot = Ui.S(8);
                 var status = up ? "Online" : "Offline";
                 int sw = Measure(g, status, small);
                 int sx = r.Right - Ui.S(16) - sw;
                 using (var brush = new SolidBrush(up ? Ui.Green : Ui.Grey))
-                    g.FillEllipse(brush, sx - dot - Ui.S(6), r.Y + Ui.S(12) + (small.Height - dot) / 2 + Ui.S(3), dot, dot);
-                Text(g, status, small, new Rectangle(sx, r.Y + Ui.S(15), sw + 2, small.Height), up ? Ui.Text : Ui.Muted);
+                    g.FillEllipse(brush, sx - dot - Ui.S(6), r.Y + Ui.S(12) + (Ui.FontHeight(small) - dot) / 2 + Ui.S(3), dot, dot);
+                Text(g, status, small, new Rectangle(sx, r.Y + Ui.S(15), sw + 2, Ui.FontHeight(small)), up ? Ui.Text : Ui.Muted);
                 int players = Web.Int(s, "playersOnline"), games = Web.Int(s, "activeGames");
                 string line = up ? players + (players == 1 ? " player" : " players") + " online · " + games + (games == 1 ? " game" : " games") + " on"
                                  : "Not reachable right now";
-                Text(g, line, small, new Rectangle(tx, r.Y + Ui.S(44), r.Width - Ui.S(36), small.Height), Ui.Muted);
+                Text(g, line, small, new Rectangle(tx, r.Y + Ui.S(44), r.Width - Ui.S(36), Ui.FontHeight(small)), Ui.Muted);
             }
         }
 
@@ -335,16 +335,16 @@ namespace CrossCrease
             }
             var r = new Rectangle(area.X, area.Y, area.Width, head + (rink != null ? rinkHeight + Ui.S(18) : 0));
             Card(g, r, false);
-            using (var bold = new Font("Segoe UI Semibold", 11f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 9f))
-            using (var score = new Font("Segoe UI", 16f, FontStyle.Bold))
+            var bold = Ui.Font("Segoe UI Semibold", 11f, FontStyle.Bold);
+            var small = Ui.Font("Segoe UI", 9f);
+            var score = Ui.Font("Segoe UI", 16f, FontStyle.Bold);
             {
                 int x = r.X + Ui.S(18), top = r.Y + Ui.S(14);
                 int tagW = GameTag(g, game, x, top);
                 string mode = Web.Str(m, "mode");
                 bool starting = Web.Str(m, "state") == "starting";
                 string when = starting ? "Starting" : "Playing · " + Web.Minutes(Web.Time(m, "startedAt"));
-                Text(g, mode + "  ·  " + when, small, new Rectangle(x + tagW + Ui.S(10), top + Ui.S(2), Ui.S(320), small.Height), Ui.Muted);
+                Text(g, mode + "  ·  " + when, small, new Rectangle(x + tagW + Ui.S(10), top + Ui.S(2), Ui.S(320), Ui.FontHeight(small)), Ui.Muted);
                 // Live dot, unless the rink button carries it.
                 if (!Web.Bool(m, "rink") || rink != null)
                 using (var brush = new SolidBrush(starting ? Ui.Amber : Color.FromArgb(235, 80, 80)))
@@ -355,21 +355,21 @@ namespace CrossCrease
                 int colW = (r.Width - Ui.S(36) - Ui.S(200)) / 2;
                 string homeName = SideName(home, "Home"), awayName = SideName(away, "Away");
                 string homePlayers = Players(home), awayPlayers = Players(away);
-                var hr = new Rectangle(x, ly, colW, bold.Height);
+                var hr = new Rectangle(x, ly, colW, Ui.FontHeight(bold));
                 Text(g, homeName + (homePlayers.Length > 0 && homePlayers != homeName ? "  " : ""), bold, hr, Ui.Text);
                 int hn = Measure(g, homeName + "  ", bold);
-                var hpr = new Rectangle(x + hn, ly + Ui.S(2), Math.Max(0, colW - hn), small.Height);
+                var hpr = new Rectangle(x + hn, ly + Ui.S(2), Math.Max(0, colW - hn), Ui.FontHeight(small));
                 if (homePlayers != homeName) { Text(g, homePlayers, small, hpr, Hot(hpr) ? Ui.Text : Ui.Muted); PlayersHit(hpr, game, home); }
                 string vs = (Web.Has(home, "score") ? Web.Int(home, "score").ToString() : "–") + "  :  " + (Web.Has(away, "score") ? Web.Int(away, "score").ToString() : "–");
                 if (rink != null && rink.Score != null) vs = rink.Score[0] + "  :  " + rink.Score[1];
                 int vw = Measure(g, vs, score);
                 int vx = x + colW + Ui.S(10);
-                Text(g, vs, score, new Rectangle(vx, ly - Ui.S(6), vw + 2, score.Height), Ui.Text);
+                Text(g, vs, score, new Rectangle(vx, ly - Ui.S(6), vw + 2, Ui.FontHeight(score)), Ui.Text);
                 int ax = vx + vw + Ui.S(14);
-                var ar = new Rectangle(ax, ly, colW, bold.Height);
+                var ar = new Rectangle(ax, ly, colW, Ui.FontHeight(bold));
                 Text(g, awayName, bold, ar, Ui.Text);
                 int an = Measure(g, awayName + "  ", bold);
-                var apr = new Rectangle(ax + an, ly + Ui.S(2), Math.Max(0, r.Right - Ui.S(170) - ax - an), small.Height);
+                var apr = new Rectangle(ax + an, ly + Ui.S(2), Math.Max(0, r.Right - Ui.S(170) - ax - an), Ui.FontHeight(small));
                 if (awayPlayers != awayName) { Text(g, awayPlayers, small, apr, Hot(apr) ? Ui.Text : Ui.Muted); PlayersHit(apr, game, away); }
 
                 if (Web.Bool(m, "rink"))
@@ -387,15 +387,15 @@ namespace CrossCrease
         int DrawSearching(Graphics g, string game, Dictionary<string, object> s, Rectangle r)
         {
             Card(g, r, false);
-            using (var bold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 9f))
+            var bold = Ui.Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
+            var small = Ui.Font("Segoe UI", 9f);
             {
                 int x = r.X + Ui.S(18), cy = r.Y + r.Height / 2;
                 int tagW = GameTag(g, game, x, cy - Ui.S(10));
                 x += tagW + Ui.S(12);
                 string mode = Web.Str(s, "mode");
                 int mw = Math.Min(Ui.S(220), Measure(g, mode, bold) + 2);
-                Text(g, mode, bold, new Rectangle(x, cy - bold.Height / 2, mw, bold.Height), Ui.Text);
+                Text(g, mode, bold, new Rectangle(x, cy - Ui.FontHeight(bold) / 2, mw, Ui.FontHeight(bold)), Ui.Text);
                 x += mw + Ui.S(16);
                 // Each player as a small chip with their avatar; a click opens their stats.
                 foreach (var p in Web.Arr(s, "players"))
@@ -416,7 +416,7 @@ namespace CrossCrease
                 }
                 string wait = "Waiting " + Web.Minutes(Web.Time(s, "since"));
                 int ww = Measure(g, wait, small);
-                Text(g, wait, small, new Rectangle(r.Right - Ui.S(18) - ww, cy - small.Height / 2, ww + 2, small.Height), Ui.Muted);
+                Text(g, wait, small, new Rectangle(r.Right - Ui.S(18) - ww, cy - Ui.FontHeight(small) / 2, ww + 2, Ui.FontHeight(small)), Ui.Muted);
             }
             return r.Bottom;
         }
@@ -440,10 +440,10 @@ namespace CrossCrease
             bool hasScore = Web.Has(home, "score") && Web.Has(away, "score");
             int hs = Web.Int(home, "score"), aws = Web.Int(away, "score");
             bool homeWon = hasScore ? hs > aws : Web.Bool(home, "winner"), awayWon = hasScore ? aws > hs : Web.Bool(away, "winner");
-            using (var bold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
-            using (var regular = new Font("Segoe UI", 10.5f))
-            using (var small = new Font("Segoe UI", 9f))
-            using (var score = new Font("Segoe UI", 13f, FontStyle.Bold))
+            var bold = Ui.Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
+            var regular = Ui.Font("Segoe UI", 10.5f);
+            var small = Ui.Font("Segoe UI", 9f);
+            var score = Ui.Font("Segoe UI", 13f, FontStyle.Bold);
             {
                 int x = r.X + Ui.S(18), cy = head.Y + head.Height / 2;
                 int tagW = GameTag(g, game, x, cy - Ui.S(10));
@@ -452,18 +452,18 @@ namespace CrossCrease
                 int mid = left + (right - left) / 2;
                 string s = hasScore ? hs + " – " + aws : outcome == "forfeit" ? "Forfeit" : "No result";
                 int sw = Measure(g, s, score);
-                Text(g, s, score, new Rectangle(mid - sw / 2, cy - score.Height / 2, sw + 2, score.Height), hasScore ? Ui.Text : Ui.Muted);
+                Text(g, s, score, new Rectangle(mid - sw / 2, cy - Ui.FontHeight(score) / 2, sw + 2, Ui.FontHeight(score)), hasScore ? Ui.Text : Ui.Muted);
                 // Home on the left of the score (right-aligned), away on the right.
                 int colW = mid - sw / 2 - Ui.S(16) - left;
-                var hn = new Rectangle(left, r.Y + Ui.S(10), colW, bold.Height);
+                var hn = new Rectangle(left, r.Y + Ui.S(10), colW, Ui.FontHeight(bold));
                 Text(g, SideName(home, "Home"), homeWon ? bold : regular, hn, homeWon ? Ui.Text : Ui.Muted, TextFormatFlags.Right);
-                var hp = new Rectangle(left, r.Y + Ui.S(10) + bold.Height, colW, small.Height);
+                var hp = new Rectangle(left, r.Y + Ui.S(10) + Ui.FontHeight(bold), colW, Ui.FontHeight(small));
                 Text(g, Players(home), small, hp, Hot(hp) ? Ui.Text : Ui.Dim, TextFormatFlags.Right);
                 PlayersHit(hp, game, home);
                 int ax = mid + sw / 2 + Ui.S(16);
-                var an = new Rectangle(ax, r.Y + Ui.S(10), right - ax, bold.Height);
+                var an = new Rectangle(ax, r.Y + Ui.S(10), right - ax, Ui.FontHeight(bold));
                 Text(g, SideName(away, "Away"), awayWon ? bold : regular, an, awayWon ? Ui.Text : Ui.Muted);
-                var ap = new Rectangle(ax, r.Y + Ui.S(10) + bold.Height, right - ax, small.Height);
+                var ap = new Rectangle(ax, r.Y + Ui.S(10) + Ui.FontHeight(bold), right - ax, Ui.FontHeight(small));
                 Text(g, Players(away), small, ap, Hot(ap) ? Ui.Text : Ui.Dim);
                 PlayersHit(ap, game, away);
                 // Mode, extra time and when, on the right.
@@ -476,8 +476,8 @@ namespace CrossCrease
                         delegate { if (!openResults.Remove(key)) openResults.Add(key); Invalidate(); });
                     infoRight -= bw + Ui.S(14);
                 }
-                Text(g, Web.Str(m, "mode"), small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12), infoRight - right - Ui.S(12), small.Height), Ui.Muted, TextFormatFlags.Right);
-                Text(g, (extra.Length > 0 ? extra + " · " : "") + when, small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12) + small.Height + Ui.S(2), infoRight - right - Ui.S(12), small.Height), Ui.Dim, TextFormatFlags.Right);
+                Text(g, Web.Str(m, "mode"), small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12), infoRight - right - Ui.S(12), Ui.FontHeight(small)), Ui.Muted, TextFormatFlags.Right);
+                Text(g, (extra.Length > 0 ? extra + " · " : "") + when, small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12) + Ui.FontHeight(small) + Ui.S(2), infoRight - right - Ui.S(12), Ui.FontHeight(small)), Ui.Dim, TextFormatFlags.Right);
             }
             if (open) BoxScore(g, saved, new Rectangle(r.X + Ui.S(18), head.Bottom, r.Width - Ui.S(36), r.Bottom - head.Bottom - Ui.S(14)), SideName(home, "Home"), SideName(away, "Away"));
             return r.Bottom;
@@ -592,12 +592,12 @@ namespace CrossCrease
             long[] pk = PuckAt(at);
             if (pk != null && pk[3] >= 0) ticks = (int)pk[3];
             string time = PeriodName(period) + " \u00B7 " + (ticks / 30 / 60) + ":" + (ticks / 30 % 60).ToString("00");
-            using (var bold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 9f))
+            var bold = Ui.Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
+            var small = Ui.Font("Segoe UI", 9f);
             {
-                Canvas.Text(g, time, bold, new Rectangle(area.X, area.Y + Ui.S(4), rinkWidth, bold.Height), Ui.Text, TextFormatFlags.HorizontalCenter);
-                Canvas.Text(g, homeName, small, new Rectangle(area.X, area.Y + Ui.S(7), rinkWidth / 2 - Ui.S(60), small.Height), Ui.Muted);
-                Canvas.Text(g, awayName, small, new Rectangle(area.X + rinkWidth / 2 + Ui.S(60), area.Y + Ui.S(7), rinkWidth / 2 - Ui.S(60), small.Height), Ui.Muted, TextFormatFlags.Right);
+                Canvas.Text(g, time, bold, new Rectangle(area.X, area.Y + Ui.S(4), rinkWidth, Ui.FontHeight(bold)), Ui.Text, TextFormatFlags.HorizontalCenter);
+                Canvas.Text(g, homeName, small, new Rectangle(area.X, area.Y + Ui.S(7), rinkWidth / 2 - Ui.S(60), Ui.FontHeight(small)), Ui.Muted);
+                Canvas.Text(g, awayName, small, new Rectangle(area.X + rinkWidth / 2 + Ui.S(60), area.Y + Ui.S(7), rinkWidth / 2 - Ui.S(60), Ui.FontHeight(small)), Ui.Muted, TextFormatFlags.Right);
             }
 
             var sk = SkatersAt(at);
@@ -674,7 +674,7 @@ namespace CrossCrease
                         var banner = new Rectangle(rink.X + (rink.Width - w) / 2, rink.Y + (rink.Height - h) / 2, w, h);
                         using (var bp = Ui.Rounded(banner, Ui.F(8)))
                         using (var bb = new SolidBrush(Color.FromArgb(225, 200, 45, 50))) g.FillPath(bb, bp);
-                        TextRenderer.DrawText(g, text, big, banner, Color.White, Canvas.Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                        Canvas.DrawText(g, text, big, banner, Color.White, Canvas.Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                     }
                 }
             }
@@ -683,8 +683,7 @@ namespace CrossCrease
             using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 28 * s))
                 g.DrawPath(boards, path);
             if (pk == null && sk == null)
-                using (var small = new Font("Segoe UI", 9f))
-                    Canvas.Text(g, synced ? "Waiting for positions from the game..." : "Connecting...", small, rink, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    Canvas.Text(g, synced ? "Waiting for positions from the game..." : "Connecting...", Ui.Font("Segoe UI", 9f), rink, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
             DrawTeamStats(g, area, rinkWidth, rink.Bottom, homeName, awayName);
         }
@@ -760,18 +759,18 @@ namespace CrossCrease
                 rows.Add(Tuple.Create("Penalty minutes", PenaltyMinutes(pim[0]), PenaltyMinutes(pim[1])));
             if (teamStats.TryGetValue("ppGoals", out pg) && teamStats.TryGetValue("ppChances", out pc))
                 rows.Add(Tuple.Create("Power plays", pg[0] + "/" + pc[0], pg[1] + "/" + pc[1]));
-            using (var small = new Font("Segoe UI", 9f))
-            using (var bold = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            var small = Ui.Font("Segoe UI", 9f);
+            var bold = Ui.Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
             {
-                if (rows.Count == 0) { Canvas.Text(g, "Team stats appear once the game reports them.", small, new Rectangle(box.X, box.Y, box.Width, small.Height), Ui.Dim); return; }
+                if (rows.Count == 0) { Canvas.Text(g, "Team stats appear once the game reports them.", small, new Rectangle(box.X, box.Y, box.Width, Ui.FontHeight(small)), Ui.Dim); return; }
                 int columns = beside ? 1 : 2, colW = (box.Width - (columns - 1) * Ui.S(24)) / columns, rowH = Ui.S(24);
                 int perColumn = (rows.Count + columns - 1) / columns;
                 for (int i = 0; i < rows.Count; i++)
                 {
                     int cx = box.X + (i / perColumn) * (colW + Ui.S(24)), cy = box.Y + (i % perColumn) * rowH;
-                    Canvas.Text(g, rows[i].Item2, bold, new Rectangle(cx, cy, Ui.S(56), bold.Height), Ui.Text);
-                    Canvas.Text(g, rows[i].Item1, small, new Rectangle(cx + Ui.S(56), cy + Ui.S(1), colW - Ui.S(112), small.Height), Ui.Muted, TextFormatFlags.HorizontalCenter);
-                    Canvas.Text(g, rows[i].Item3, bold, new Rectangle(cx + colW - Ui.S(56), cy, Ui.S(56), bold.Height), Ui.Text, TextFormatFlags.Right);
+                    Canvas.Text(g, rows[i].Item2, bold, new Rectangle(cx, cy, Ui.S(56), Ui.FontHeight(bold)), Ui.Text);
+                    Canvas.Text(g, rows[i].Item1, small, new Rectangle(cx + Ui.S(56), cy + Ui.S(1), colW - Ui.S(112), Ui.FontHeight(small)), Ui.Muted, TextFormatFlags.HorizontalCenter);
+                    Canvas.Text(g, rows[i].Item3, bold, new Rectangle(cx + colW - Ui.S(56), cy, Ui.S(56), Ui.FontHeight(bold)), Ui.Text, TextFormatFlags.Right);
                 }
             }
         }

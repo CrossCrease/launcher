@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -108,7 +110,10 @@ namespace CrossCrease
 
         protected Canvas()
         {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            // The page keeps its own picture (below), so Windows' double buffer would only copy it twice.
+            SetStyle(ControlStyles.OptimizedDoubleBuffer, false);
+            scrollStep = StepScroll;
             BackColor = Ui.Background;
             ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 10f);
@@ -137,43 +142,216 @@ namespace CrossCrease
             return Ui.Mix(Ui.LibraryTop, Ui.Background, factor);
         }
 
+        // ----- the page's picture --------------------------------------------------------------------
+        // The page is drawn into a picture kept between paints (a screen-type buffer, where text draws
+        // fast). A change marks part of it out of date ("stale") and only that part is drawn again. Scrolling
+        // moves the picture and draws only the strip that comes into view, as a browser does, so even a
+        // page of tables scrolls at the display's full rate.
+
+        BufferedGraphicsContext bufferContext;
+        BufferedGraphics buffer;
+        Size bufferSize;
+        Rectangle stale;
+        bool ownInvalidate, columnStale;
+
+        [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dest, int x, int y, int width, int height, IntPtr source, int sx, int sy, int rop);
+        const int SrcCopy = 0x00CC0020;
+
+        protected override void OnInvalidated(InvalidateEventArgs e)
+        {
+            if (!ownInvalidate) stale = stale.IsEmpty ? e.InvalidRect : Rectangle.Union(stale, e.InvalidRect);
+            base.OnInvalidated(e);
+        }
+
+        // Repaints the screen from the picture without drawing anything anew.
+        void Show() { ownInvalidate = true; try { Invalidate(); } finally { ownInvalidate = false; } }
+
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics;
+            if (Width <= 0 || Height <= 0) return;
+            if (buffer == null || bufferSize != ClientSize)
+            {
+                if (buffer != null) buffer.Dispose();
+                if (bufferContext == null) bufferContext = new BufferedGraphicsContext();
+                bufferContext.MaximumBuffer = new Size(Math.Max(Width, 1) + 1, Math.Max(Height, 1) + 1);
+                buffer = bufferContext.Allocate(e.Graphics, ClientRectangle);
+                bufferSize = ClientSize;
+                stale = ClientRectangle;
+            }
+            stale = Rectangle.Intersect(stale, ClientRectangle);
+            if (!stale.IsEmpty)
+            {
+                var area = stale;
+                stale = Rectangle.Empty;
+                var g = buffer.Graphics;
+                var outer = g.Save();
+                g.SetClip(area);
+                try { Render(g, area); }
+                finally { g.Restore(outer); }
+            }
+            if (columnStale)
+            {
+                // The scroll bar's column holds only the wash (pages keep a margin there): redrawn on its own,
+                // after the strip (which can change the page's height by a pixel).
+                columnStale = false;
+                var g = buffer.Graphics;
+                var column = ThumbArea;
+                var state = g.Save();
+                g.SetClip(column);
+                Ui.HighQuality(g);
+                g.CompositingQuality = CompositingQuality.AssumeLinear;
+                try { PaintWash(g, column); DrawThumb(g); }
+                finally { g.Restore(state); }
+            }
+            buffer.Render(e.Graphics);
+        }
+
+        // Pages whose top stays put (FixedTop) draw their wash fixed; the others scroll it with the content,
+        // as the library does, so the picture can simply be moved.
+        bool WashScrolls { get { return FixedTop == 0; } }
+
+        void Render(Graphics g, Rectangle area)
+        {
             Ui.HighQuality(g);
             g.CompositingQuality = CompositingQuality.AssumeLinear;
-            g.Clear(Ui.Background);
-            int washHeight = Math.Max(1, Math.Min(Height, Math.Max(Ui.S(460), Height * 3 / 4)));
-            using (var wash = new LinearGradientBrush(new Rectangle(0, -1, Math.Max(1, Width), washHeight + 2), Ui.LibraryTop, Ui.Background, 90f))
-            {
-                var blend = new Blend(3);
-                blend.Factors = new[] { 0f, 0.55f, 1f };
-                blend.Positions = new[] { 0f, 0.4f, 1f };
-                wash.Blend = blend;
-                wash.WrapMode = WrapMode.TileFlipXY; // no seam of the start colour at the far edge
-                g.FillRectangle(wash, 0, 0, Width, washHeight);
-            }
+            PaintWash(g, area);
             hits.Clear();
             RecordingAreas.Clear();
             PaintFixed(g);
             int top = FixedTop;
             var state = g.Save();
-            g.SetClip(new Rectangle(0, top, Width, Math.Max(0, Height - top)));
-            int bottom = PaintContent(g, top - scroll);
+            var content = new Rectangle(0, top, Width, Math.Max(0, Height - top));
+            g.IntersectClip(content);
+            visibleArea = Rectangle.Intersect(content, area);
+            if (visibleArea.IsEmpty) visibleArea = new Rectangle(-1, -1, 1, 1);
+            int bottom;
+            try { bottom = PaintContent(g, top - scroll); }
+            finally { visibleArea = Rectangle.Empty; }
             g.Restore(state);
             contentHeight = bottom + scroll - top + Ui.S(28);
             int max = Math.Max(0, contentHeight - (Height - top));
-            if (scroll > max) { scroll = max; Invalidate(); }
-            int view = Height - top;
-            if (contentHeight > view && view > 0)
-            {
-                int thumb = Math.Max(Ui.S(30), view * view / contentHeight);
-                int y = top + (view - thumb) * scroll / Math.Max(1, contentHeight - view);
-                using (var path = Ui.Rounded(new RectangleF(Width - Ui.S(7), y, Ui.S(4), thumb), Ui.F(2)))
-                using (var brush = new SolidBrush(Color.FromArgb(60, 255, 255, 255)))
-                    g.FillPath(brush, path);
-            }
+            if (scroll > max) { scroll = max; scrollPos = scrollTarget = max; stale = ClientRectangle; Show(); }
+            DrawThumb(g);
             hovered = Find(mouse);
+        }
+
+        void PaintWash(Graphics g, Rectangle area)
+        {
+            using (var background = new SolidBrush(Ui.Background)) g.FillRectangle(background, area);
+            int washHeight = Math.Max(1, Math.Min(Height, Math.Max(Ui.S(460), Height * 3 / 4)));
+            int washTop = WashScrolls ? -scroll : 0;
+            if (washTop + washHeight > area.Top)
+                using (var wash = new LinearGradientBrush(new Rectangle(0, washTop - 1, Math.Max(1, Width), washHeight + 2), Ui.LibraryTop, Ui.Background, 90f))
+                {
+                    var blend = new Blend(3);
+                    blend.Factors = new[] { 0f, 0.55f, 1f };
+                    blend.Positions = new[] { 0f, 0.4f, 1f };
+                    wash.Blend = blend;
+                    wash.WrapMode = WrapMode.TileFlipXY; // no seam of the start colour at the far edge
+                    g.FillRectangle(wash, 0, Math.Max(washTop, area.Top), Width, washTop + washHeight - Math.Max(washTop, area.Top));
+                }
+        }
+
+
+        Rectangle ThumbArea { get { return new Rectangle(Width - Ui.S(10), FixedTop, Ui.S(10), Math.Max(0, Height - FixedTop)); } }
+
+        void DrawThumb(Graphics g)
+        {
+            int top = FixedTop, view = Height - top;
+            if (contentHeight <= view || view <= 0) return;
+            int thumb = Math.Max(Ui.S(30), view * view / contentHeight);
+            int y = top + (int)((long)(view - thumb) * scroll / Math.Max(1, contentHeight - view));
+            using (var path = Ui.Rounded(new RectangleF(Width - Ui.S(7), y, Ui.S(4), thumb), Ui.F(2)))
+            using (var brush = new SolidBrush(Color.FromArgb(60, 255, 255, 255)))
+                g.FillPath(brush, path);
+        }
+
+        // ----- smooth scrolling ------------------------------------------------------------------------
+
+        float scrollPos, scrollTarget, scrollSpeed;
+        bool scrolling;
+        long lastStep;
+        readonly Stopwatch scrollClock = Stopwatch.StartNew();
+        readonly Func<bool> scrollStep;
+
+        int MaxScroll { get { return Math.Max(0, contentHeight - (Height - FixedTop)); } }
+
+        void ScrollTo(float target)
+        {
+            if (scroll != (int)Math.Round(scrollPos)) scrollPos = scroll; // moved by the page itself
+            scrollTarget = Math.Max(0, Math.Min(MaxScroll, target));
+            if (scrolling) return;
+            scrolling = true;
+            scrollSpeed = 0;
+            lastStep = scrollClock.ElapsedTicks;
+            Animator.Run(scrollStep);
+        }
+
+        bool StepScroll()
+        {
+            if (!scrolling || IsDisposed) return scrolling = false;
+            if (scroll != (int)Math.Round(scrollPos)) { scrolling = false; return false; } // the page jumped
+            long now = scrollClock.ElapsedTicks;
+            float dt = Math.Min(0.05f, (now - lastStep) / (float)Stopwatch.Frequency);
+            lastStep = now;
+            // A critically damped spring: quick start, soft landing, no overshoot.
+            const float omega = 22f;
+            float offset = scrollPos - scrollTarget;
+            float accel = -omega * omega * offset - 2f * omega * scrollSpeed;
+            scrollSpeed += accel * dt;
+            scrollPos += scrollSpeed * dt;
+            bool done = Math.Abs(scrollPos - scrollTarget) < 0.5f && Math.Abs(scrollSpeed) < 20f;
+            if (done) scrollPos = scrollTarget;
+            MoveTo((int)Math.Round(scrollPos));
+            if (done)
+            {
+                scrolling = false;
+                // The content moved under a still mouse: hover is checked again once it has settled.
+                var now2 = Find(mouse);
+                if (now2 != hovered) { hovered = now2; Invalidate(); }
+                Cursor = now2 != null && now2.Click != null ? Cursors.Hand : Cursors.Default;
+            }
+            Update();
+            return scrolling;
+        }
+
+        // Moves the page to the new scroll position: the picture is moved and only the newly shown strip
+        // (and the scroll bar) is drawn.
+        void MoveTo(int target)
+        {
+            int dy = target - scroll;
+            if (dy == 0) return;
+            scroll = target;
+            int top = FixedTop, view = Height - top;
+            if (buffer == null || !WashScrolls || Math.Abs(dy) >= view || !stale.IsEmpty)
+            {
+                stale = ClientRectangle;
+                Show();
+                return;
+            }
+            var g = buffer.Graphics;
+            IntPtr dc = g.GetHdc();
+            try
+            {
+                if (dy > 0) BitBlt(dc, 0, top, Width, view - dy, dc, 0, top + dy, SrcCopy);
+                else BitBlt(dc, 0, top - dy, Width, view + dy, dc, 0, top, SrcCopy);
+            }
+            finally { g.ReleaseHdc(dc); }
+            var strip = dy > 0 ? new Rectangle(0, Height - dy, Width, dy) : new Rectangle(0, top, Width, -dy);
+            stale = strip;
+            columnStale = true;
+            Show();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Animator.Stop(scrollStep);
+                if (buffer != null) buffer.Dispose();
+                if (bufferContext != null) bufferContext.Dispose();
+            }
+            base.Dispose(disposing);
         }
 
         HitArea Find(Point p)
@@ -186,6 +364,7 @@ namespace CrossCrease
         {
             base.OnMouseMove(e);
             mouse = e.Location;
+            if (scrolling) return; // checked when the page stops moving
             var now = Find(mouse);
             Cursor = now != null && now.Click != null ? Cursors.Hand : Cursors.Default;
             if (now != hovered) { hovered = now; Invalidate(); }
@@ -207,11 +386,23 @@ namespace CrossCrease
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            scroll = Math.Max(0, scroll - e.Delta * Ui.S(60) / 120);
-            Invalidate();
+            ScrollTo((scrolling ? scrollTarget : scroll) - e.Delta * Ui.S(110) / 120f);
         }
 
-        public void ScrollToTop() { scroll = 0; Invalidate(); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            int page = Math.Max(Ui.S(60), Height - FixedTop - Ui.S(80));
+            float from = scrolling ? scrollTarget : scroll;
+            if (e.KeyCode == Keys.PageDown || e.KeyCode == Keys.Space) ScrollTo(from + page);
+            else if (e.KeyCode == Keys.PageUp) ScrollTo(from - page);
+            else if (e.KeyCode == Keys.Down) ScrollTo(from + Ui.S(60));
+            else if (e.KeyCode == Keys.Up) ScrollTo(from - Ui.S(60));
+            else if (e.KeyCode == Keys.Home) ScrollTo(0);
+            else if (e.KeyCode == Keys.End) ScrollTo(MaxScroll);
+        }
+
+        public void ScrollToTop() { scrolling = false; scroll = 0; scrollPos = scrollTarget = 0; Invalidate(); }
 
         // ----- drawing helpers ------------------------------------------------------------------
 
@@ -219,12 +410,29 @@ namespace CrossCrease
 
         public static new void Text(Graphics g, string text, Font font, Rectangle r, Color color, TextFormatFlags extra = TextFormatFlags.Default)
         {
-            TextRenderer.DrawText(g, text ?? "", font, r, color, Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | extra);
+            DrawText(g, text, font, r, color, Flags | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | extra);
         }
 
+        // While a page paints: the part of it on screen. Text outside it is not drawn at all, and text
+        // wholly inside it needs no clipping (keeping the page's clip costs Windows a region copy on
+        // every call, which made a page of tables take 100 ms to draw).
+        [ThreadStatic] static Rectangle visibleArea;
+
+        public static void DrawText(Graphics g, string text, Font font, Rectangle r, Color color, TextFormatFlags flags)
+        {
+            var view = visibleArea;
+            if (!view.IsEmpty)
+            {
+                if (!r.IntersectsWith(view)) return;
+                if (view.Contains(r)) flags &= ~TextFormatFlags.PreserveGraphicsClipping;
+            }
+            TextRenderer.DrawText(g, text ?? "", font, r, color, flags);
+        }
+
+        // Measures without the page's graphics (same result for untransformed text, and much cheaper).
         public static int Measure(Graphics g, string text, Font font)
         {
-            return TextRenderer.MeasureText(g, text ?? "", font, Size.Empty, Flags).Width;
+            return TextRenderer.MeasureText(text ?? "", font, Size.Empty, TextFormatFlags.NoPadding).Width;
         }
 
         public static void Card(Graphics g, Rectangle r, bool hot, int alpha = 12)
@@ -237,16 +445,17 @@ namespace CrossCrease
         // A section heading: "Playing now  2", the library heading's pattern.
         public static int Heading(Graphics g, int x, int y, string title, string count)
         {
-            using (var font = new Font("Segoe UI", 13f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 10f))
+            var font = Ui.Font("Segoe UI", 13f, FontStyle.Bold);
+            var small = Ui.Font("Segoe UI", 10f);
             {
-                TextRenderer.DrawText(g, title, font, new Point(x, y), Ui.Text, Flags);
+                DrawText(g, title, font, new Rectangle(x, y, Measure(g, title, font) + Ui.S(4), Ui.FontHeight(font)), Ui.Text, Flags);
                 if (!string.IsNullOrEmpty(count))
                 {
                     int w = Measure(g, title, font);
-                    TextRenderer.DrawText(g, count, small, new Point(x + w + Ui.S(6), y + font.Height - small.Height - Ui.S(2)), Ui.Muted, Flags);
+                    int cy = y + Ui.FontHeight(font) - Ui.FontHeight(small) - Ui.S(2);
+                    DrawText(g, count, small, new Rectangle(x + w + Ui.S(6), cy, Measure(g, count, small) + Ui.S(4), Ui.FontHeight(small)), Ui.Muted, Flags);
                 }
-                return y + font.Height + Ui.S(12);
+                return y + Ui.FontHeight(font) + Ui.S(12);
             }
         }
 
@@ -254,7 +463,7 @@ namespace CrossCrease
         public static int GameTag(Graphics g, string game, int x, int y)
         {
             string text = Games.Name(game);
-            using (var font = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            var font = Ui.Font("Segoe UI Semibold", 8f, FontStyle.Bold);
             {
                 int w = Measure(g, text, font) + Ui.S(14), h = Ui.S(20);
                 var r = new Rectangle(x, y, w, h);
@@ -262,7 +471,7 @@ namespace CrossCrease
                 using (var path = Ui.Rounded(r, Ui.F(5)))
                 using (var brush = new SolidBrush(Color.FromArgb(70, color)))
                     g.FillPath(brush, path);
-                TextRenderer.DrawText(g, text, font, r, Ui.Mix(color, Color.White, 0.65f), Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                DrawText(g, text, font, r, Ui.Mix(color, Color.White, 0.65f), Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return w;
             }
         }
@@ -271,7 +480,7 @@ namespace CrossCrease
         // recording: a red "live" dot before the text, its halo pulsing with RecordingPulse (0..1).
         public int SmallButton(Graphics g, string text, int right, int y, Action click, bool primary = false, bool recording = false)
         {
-            using (var font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            var font = Ui.Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
             {
                 int dot = recording ? Ui.S(8) : 0, dotGap = recording ? Ui.S(9) : 0;
                 int w = Measure(g, text, font) + Ui.S(28) + dot + dotGap, h = Ui.S(32);
@@ -293,7 +502,7 @@ namespace CrossCrease
                     textArea = new Rectangle(r.X + Ui.S(14) + dot + dotGap, r.Y, r.Width - Ui.S(28) - dot - dotGap, h);
                     RecordingAreas.Add(r);
                 }
-                TextRenderer.DrawText(g, text, font, textArea, fore, Flags | (recording ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter);
+                DrawText(g, text, font, textArea, fore, Flags | (recording ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter);
                 Hit(r, click);
                 return w;
             }
@@ -366,12 +575,12 @@ namespace CrossCrease
                     {
                         Text(g, row.Item2, cell, new Rectangle(area.X, ry, vw, cell.Height), Ui.Text);
                         Text(g, row.Item3, cell, new Rectangle(area.X + statsW - vw, ry, vw, cell.Height), Ui.Text, TextFormatFlags.Right);
-                        var mid = new Rectangle(area.X + vw, ry, statsW - vw * 2, small.Height);
+                        var mid = new Rectangle(area.X + vw, ry, statsW - vw * 2, Ui.FontHeight(small));
                         Text(g, row.Item1, small, mid, Ui.Muted, TextFormatFlags.HorizontalCenter);
                         if (row.Item4 != null && row.Item4[0] + row.Item4[1] > 0)
                         {
                             // The home team's share, as the game's stats screen draws it.
-                            var bar = new Rectangle(mid.X + mid.Width / 6, ry + small.Height + Ui.S(3), mid.Width * 2 / 3, Ui.S(3));
+                            var bar = new Rectangle(mid.X + mid.Width / 6, ry + Ui.FontHeight(small) + Ui.S(3), mid.Width * 2 / 3, Ui.S(3));
                             using (var back = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillRectangle(back, bar);
                             int fill = (int)Math.Round(bar.Width * row.Item4[0] / (row.Item4[0] + row.Item4[1]));
                             using (var front = new SolidBrush(Ui.Theme)) g.FillRectangle(front, bar.X, bar.Y, fill, bar.Height);
@@ -393,7 +602,7 @@ namespace CrossCrease
                         if (goal.Count < 2) continue;
                         int period = Convert.ToInt32(goal[0]), ticks = Convert.ToInt32(goal[1]);
                         string side = goal.Count > 2 ? goal[2] as string : null;
-                        Text(g, Period(period) + " \u00B7 " + GameClock(ticks), small, new Rectangle(gx, gy, Ui.S(96), small.Height), Ui.Dim);
+                        Text(g, Period(period) + " \u00B7 " + GameClock(ticks), small, new Rectangle(gx, gy, Ui.S(96), Ui.FontHeight(small)), Ui.Dim);
                         Text(g, side == "home" ? home : side == "away" ? away : "Team not known", cell, new Rectangle(gx + Ui.S(100), gy - Ui.S(1), gw - Ui.S(100), cell.Height), side == null ? Ui.Muted : Ui.Text);
                         gy += Ui.S(24);
                     }
