@@ -4,6 +4,12 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.18.2 — NHL 20 resolution choice
+
+- **NHL 20: Render resolution** in Game settings: 720p for slower graphics cards, 900p (the game's own), 1080p
+  or 1440p. Needs NHL 20 runtime 0.1.1; with 0.1.0 the choice is shown disabled with a hint to update.
+  NHL 20 has no frame rate choice: at 120 fps its game clock runs too slow.
+
 ## 0.18.1 — NHL 20 online play
 
 - **NHL 20 gets its own runtime and online play.** The NHL 20 profile now installs the CrossCrease NHL 20 runtime
