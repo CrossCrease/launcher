@@ -28,6 +28,16 @@ namespace CrossCrease
             return null;
         }
 
+        // Everyone who played online, per game (game id -> players), as last loaded; empty until then.
+        public static List<KeyValuePair<string, List<Dictionary<string, object>>>> Games()
+        {
+            var list = new List<KeyValuePair<string, List<Dictionary<string, object>>>>();
+            var got = answer;
+            if (got != null)
+                foreach (var g in Web.Items(got, "games")) list.Add(new KeyValuePair<string, List<Dictionary<string, object>>>(Web.Str(g, "game"), Web.Items(g, "players")));
+            return list;
+        }
+
         // Fetches the list when it is older than a minute; done runs on the UI thread of owner.
         public static void Refresh(Control owner, Action done)
         {

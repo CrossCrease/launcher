@@ -22,6 +22,9 @@ The friends list moves into the launcher, beside new Online, Players and Leaderb
   glides to the new game's, and the covers below move with it. The first row of covers always stays in view:
   the "On the server" scoreboard shows only as many rows as fit, and when none fit, one line under the
   description shows the players online and the latest game.
+- The friends list also shows the players of the CrossCrease game servers who have not joined CrossCreaseNet
+  yet ("Not on CrossCreaseNet yet"): online first, with their game and when they were last on. Their stats open
+  from the list; they can be added as friends once they join.
 - **Full description in the spotlight:** the game's description is never cut short; the spotlight grows to fit it.
   No more hover tooltips on the description or on the scoreboard rows.
 - **Library scrolls as one page:** the selected game's spotlight and its scoreboard scroll together with the covers,
