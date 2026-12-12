@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.18.0 — Friends, Players and Leaderboards
+
+The friends list moves into the launcher, beside new Online, Players and Leaderboards pages and a calmer library.
+
 - **Rank leaderboard:** the rank bar on the Leaderboards page is now a regular table of the ranked players, highest
   rating first (rank, rating, best, games, record, goals, streak; any column sorts).
 - **Players page (was Stats), calmer:** the tabs sit in the middle of the top bar and Stats is now called
