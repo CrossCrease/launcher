@@ -8,8 +8,23 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 The friends list moves into the launcher, beside new Online, Players and Leaderboards pages and a calmer library.
 
-- **Rank leaderboard:** the rank bar on the Leaderboards page is now a regular table of the ranked players, highest
-  rating first (rank, rating, best, games, record, goals, streak; any column sorts).
+- **Smoother everywhere:** animations (library scrolling, the lift of a cover, the colour change between games) now
+  run in step with the display, one step per screen refresh, instead of on a timer that ran out of step with it.
+  The Online, Players and Leaderboards pages scroll smoothly (wheel, Page Up/Down, arrows, Home/End): a page keeps
+  its picture and, while scrolling, draws only the strip that comes into view (1–2 ms a frame instead of 10–17 ms).
+  Switching games no longer redraws the whole spotlight: each game's blurred backdrop, art and cover are made once
+  (ahead of time, shortly after start) and reused, and hovering a scoreboard row only draws its highlight. Pages
+  share their fonts and keep parsed times, and player avatars are drawn once.
+- **Full description in the spotlight:** the game's description is never cut short; the spotlight grows to fit it.
+  No more hover tooltips on the description or on the scoreboard rows.
+- **Library scrolls as one page:** the selected game's spotlight and its scoreboard scroll together with the covers,
+  with one scrollbar from the top.
+- **Game stats on the Online page:** every finished game with saved stats has a **Game stats** button under
+  Latest results that opens its team stats and goals, as on crosscrease.com; the Players page's games have the same
+  button instead of a small arrow.
+- **Rank leaderboard:** the rank bar on the Leaderboards page is now a regular table of every player who has played a
+  Competitive game, highest rating first (rank, rating, best, games, record, goals, streak; any column sorts);
+  players still in their placement games show "Unranked".
 - **Players page (was Stats), calmer:** the tabs sit in the middle of the top bar and Stats is now called
   **Players**. Each stats section shows one row of tiles with the rest under **More stats**; the latest games show
   the opponent's name with the two teams under it, five at first, and a click on the row opens its team stats (no
@@ -19,7 +34,7 @@ The friends list moves into the launcher, beside new Online, Players and Leaderb
   and the website's description, with the game's art soft on the right. Games with a CrossCrease server show a
   short scoreboard under it, **On the server**: how many players are online, then one line a game, live games first
   and then the latest results, with the players either side of the score (the teams they play as on hover), mode
-  and time; a click opens the Online page. Text cut short shows in full on hover.
+  and time; a click opens the Online page.
 - **Library shelves:** covers sit on two shelves, Ready to play and Set up to play. A filter (All, Ready to play,
   Needs setup) appears once the library has more than six games.
 - **Friends online count:** when friends are online, the friends button shows a green dot and how many.

@@ -203,6 +203,24 @@ namespace CrossCrease
     {
         public static float Scale = 1f;
 
+        // Shared fonts for the drawn pages, made once (never dispose them). Pages used to make several fonts
+        // for every row on every frame, and each font's Height opens a screen device context.
+        static readonly Dictionary<string, Font> fonts = new Dictionary<string, Font>();
+        static readonly Dictionary<Font, int> fontHeights = new Dictionary<Font, int>();
+        public static Font Font(string family, float size, FontStyle style = FontStyle.Regular)
+        {
+            string key = family + "|" + size.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + (int)style;
+            Font font;
+            if (!fonts.TryGetValue(key, out font)) fonts[key] = font = new Font(family, size, style);
+            return font;
+        }
+        public static int FontHeight(Font font)
+        {
+            int height;
+            if (!fontHeights.TryGetValue(font, out height)) fontHeights[font] = height = font.Height;
+            return height;
+        }
+
         public static readonly Color Background = Color.FromArgb(14, 16, 21);
         public static readonly Color Text = Color.FromArgb(240, 243, 247);
         public static readonly Color Muted = Color.FromArgb(158, 166, 178);
@@ -419,16 +437,49 @@ namespace CrossCrease
         public static readonly Color Blue = Color.FromArgb(92, 170, 255);
 
         // A player's round avatar: their initial on a colour of their own (from the id), tinted toward the theme.
+        // A player's round letter badge. Drawn once per player and size, then reused: pages show
+        // dozens of them and each used to cost a font and a text draw on every frame.
+        static readonly Dictionary<string, Bitmap> avatars = new Dictionary<string, Bitmap>();
+
         public static void DrawAvatar(Graphics g, Rectangle a, string id, string name)
         {
-            int hash = 0;
-            foreach (char c in id ?? name ?? "") hash = hash * 31 + c;
-            var color = Mix(FromHsl(Math.Abs(hash % 360), 0.38f, 0.40f), Theme, 0.15f);
-            using (var brush = new SolidBrush(color)) g.FillEllipse(brush, a);
+            if (a.Width <= 0 || a.Height <= 0 || !g.IsVisible(a)) return;
             string letter = !string.IsNullOrEmpty(name) ? name.Substring(0, 1).ToUpperInvariant() : "?";
-            using (var font = new Font("Segoe UI Semibold", Math.Max(7f, a.Height / Scale * 0.34f), FontStyle.Bold))
-                TextRenderer.DrawText(g, letter, font, a, Color.White,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
+            string key = (id ?? name ?? "") + "|" + letter + "|" + a.Width + "x" + a.Height + "|" + Theme.ToArgb();
+            Bitmap picture;
+            if (!avatars.TryGetValue(key, out picture))
+            {
+                if (avatars.Count > 600) { foreach (var old in avatars.Values) old.Dispose(); avatars.Clear(); }
+                int hash = 0;
+                foreach (char c in id ?? name ?? "") hash = hash * 31 + c;
+                var color = Mix(FromHsl(Math.Abs(hash % 360), 0.38f, 0.40f), Theme, 0.15f);
+                picture = new Bitmap(a.Width, a.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                // The letter is drawn on the solid circle colour, then the circle is cut out with smooth edges.
+                using (var face = new Bitmap(a.Width, a.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+                {
+                    using (var fg = Graphics.FromImage(face))
+                    {
+                        fg.Clear(color);
+                        // Grey-scale smoothing hinted to the pixel grid: on the solid colour it is as crisp as
+                        // Windows text and has no colour fringes (ClearType needs the screen's pixel layout).
+                        fg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                        // (GDI+ draws a font a little smaller than Windows text did: 0.37 matches the earlier 0.34.)
+                        using (var font = new Font("Segoe UI", Math.Max(7.5f, a.Height / Scale * 0.37f), FontStyle.Bold))
+                        using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        using (var white = new SolidBrush(Color.White))
+                            fg.DrawString(letter, font, white, new RectangleF(0, 0, a.Width, a.Height + F(0.5f)), format);
+                    }
+                    using (var pg = Graphics.FromImage(picture))
+                    using (var brush = new TextureBrush(face))
+                    {
+                        pg.SmoothingMode = SmoothingMode.AntiAlias;
+                        pg.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        pg.FillEllipse(brush, 0, 0, a.Width, a.Height);
+                    }
+                }
+                avatars[key] = picture;
+            }
+            g.DrawImageUnscaled(picture, a.X, a.Y);
         }
 
         // Two people (the friends icon), drawn as lines so it stays sharp at every scale.
@@ -1158,6 +1209,54 @@ namespace CrossCrease
         }
     }
 
+    // Runs animations in step with the display: one step per screen refresh, right after the
+    // display shows a frame (DwmFlush), then the window paints. A WinForms timer fires at most every
+    // 10-16 ms and out of step with the screen, which shows as uneven, stuttering motion.
+    static class Animator
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmFlush();
+        [DllImport("user32.dll")] static extern bool PeekMessage(out NativeMessage message, IntPtr window, uint first, uint last, uint remove);
+        [StructLayout(LayoutKind.Sequential)]
+        struct NativeMessage { public IntPtr Window; public uint Message; public IntPtr WParam; public IntPtr LParam; public uint Time; public int X, Y; }
+
+        static readonly List<Func<bool>> steps = new List<Func<bool>>();
+        static bool hooked;
+
+        // Calls step once a frame until it returns false.
+        public static void Run(Func<bool> step)
+        {
+            if (!steps.Contains(step)) steps.Add(step);
+            if (hooked) return;
+            hooked = true;
+            FrameClock.Acquire();
+            Application.Idle += OnIdle;
+        }
+
+        public static void Stop(Func<bool> step) { steps.Remove(step); }
+
+        static void OnIdle(object sender, EventArgs e)
+        {
+            NativeMessage message;
+            while (steps.Count > 0)
+            {
+                // Wait for the display's next frame; without the desktop compositor, about 8 ms.
+                try { if (DwmFlush() != 0) System.Threading.Thread.Sleep(8); }
+                catch { System.Threading.Thread.Sleep(8); }
+                foreach (var step in steps.ToArray())
+                {
+                    bool more;
+                    try { more = step(); } catch { more = false; }
+                    if (!more) steps.Remove(step);
+                }
+                // Paint (and handle input) before the next frame.
+                if (PeekMessage(out message, IntPtr.Zero, 0, 0, 0)) return;
+            }
+            Application.Idle -= OnIdle;
+            hooked = false;
+            FrameClock.Release();
+        }
+    }
+
     sealed class LibraryView : Control
     {
         const float LiftScale = 0.06f;
@@ -1165,7 +1264,7 @@ namespace CrossCrease
         const float ScrollOmega = 22f;
 
         readonly List<LibraryItem> items = new List<LibraryItem>();
-        readonly Timer animation = new Timer { Interval = 8 };
+        Func<bool> frameStep;
         readonly Stopwatch clock = Stopwatch.StartNew();
         long lastTicks;
         bool animating;
@@ -1194,7 +1293,39 @@ namespace CrossCrease
                 ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             TabStop = true;
             BackColor = Ui.Background;
-            animation.Tick += delegate { StepAnimation(); };
+            frameStep = delegate { StepAnimation(); return animating; };
+        }
+
+        // The selected game's spotlight sits at the top of the library and scrolls with the covers
+        // (one page, one scrollbar). It is a child control placed at -scroll.
+        Control topPanel;
+        int topHeight;
+        public Action<Rectangle, int> TopThumb; // shows the scrollbar thumb where the spotlight covers it
+        public Control TopPanel
+        {
+            set
+            {
+                topPanel = value;
+                topHeight = value.Height;
+                Controls.Add(value);
+                value.SizeChanged += delegate
+                {
+                    if (topPanel.Height == topHeight) return;
+                    topHeight = topPanel.Height;
+                    Layout(Width, true);
+                    JumpScroll(scrollTarget);
+                    Invalidate();
+                };
+                PlaceTop();
+            }
+        }
+        int Lead { get { return topPanel != null ? topHeight : 0; } }
+
+        void PlaceTop()
+        {
+            if (topPanel == null) return;
+            if (topPanel.Width != Width) topPanel.Width = Width;
+            if (topPanel.Location != new Point(0, -scroll)) topPanel.Location = new Point(0, -scroll);
         }
 
         public int CardWidth { get { return Ui.S(172); } }
@@ -1260,7 +1391,7 @@ namespace CrossCrease
                 for (int i = 0; i < items.Count; i++) if (filter == "all" || (filter == "ready") == IsReady(items[i])) all.Add(i);
                 groups.Add(new KeyValuePair<Shelf, List<int>>(null, all));
             }
-            int y = HeaderHeight;
+            int y = Lead + HeaderHeight;
             foreach (var group in groups)
             {
                 if (group.Key != null) { group.Key.Y = y; newShelves.Add(group.Key); y += ShelfHeadHeight; }
@@ -1312,7 +1443,8 @@ namespace CrossCrease
             if (FilterCount(filter) == 0 || !ShowFilter) filter = "all";
             Layout(Width, true);
             JumpScroll(scrollTarget);
-            if (selected >= 0) EnsureVisible(selected, false);
+            // With the spotlight on top, the page opens at the top: the spotlight shows the selected game.
+            if (selected >= 0 && topPanel == null) EnsureVisible(selected, false);
             Invalidate();
             if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
         }
@@ -1374,6 +1506,7 @@ namespace CrossCrease
         {
             if (value == scroll) return;
             scroll = value;
+            PlaceTop();
             Invalidate();
             if (IsHandleCreated && !draggingThumb) UpdateHover(PointToClient(MousePosition));
         }
@@ -1444,16 +1577,13 @@ namespace CrossCrease
             if (animating) return;
             animating = true;
             lastTicks = clock.ElapsedTicks;
-            FrameClock.Acquire();
-            animation.Start();
+            Animator.Run(frameStep);
         }
 
         void StopAnimation()
         {
             if (!animating) return;
             animating = false;
-            animation.Stop();
-            FrameClock.Release();
         }
 
         void StepAnimation()
@@ -1489,6 +1619,7 @@ namespace CrossCrease
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            PlaceTop();
             Layout(Width, true);
             JumpScroll(scrollTarget);
             Invalidate();
@@ -1631,16 +1762,21 @@ namespace CrossCrease
             // Gamma-corrected compositing is several times slower and invisible on these dark surfaces.
             g.CompositingQuality = CompositingQuality.AssumeLinear;
             g.Clear(Ui.Background);
-            // Fixed (non-scrolling) wash of the theme colour that fades into the background.
+            // A wash of the theme colour that fades into the background. It starts where the spotlight
+            // ends (the spotlight fades into the same colour) and scrolls with it.
+            int washTop = Lead > 0 ? Lead - scroll : 0;
             int washHeight = Math.Max(1, Math.Min(Height, Math.Max(Ui.S(460), Height * 3 / 4)));
-            using (var wash = new LinearGradientBrush(new Rectangle(0, -1, Math.Max(1, Width), washHeight + 2), Ui.LibraryTop, Ui.Background, 90f))
-            {
-                var blend = new Blend(3);
-                blend.Factors = new[] { 0f, 0.55f, 1f };
-                blend.Positions = new[] { 0f, 0.4f, 1f };
-                wash.Blend = blend;
-                g.FillRectangle(wash, 0, 0, Width, washHeight);
-            }
+            if (washTop > 0)
+                using (var top = new SolidBrush(Ui.LibraryTop)) g.FillRectangle(top, 0, 0, Width, washTop);
+            if (washTop + washHeight > 0)
+                using (var wash = new LinearGradientBrush(new Rectangle(0, washTop - 1, Math.Max(1, Width), washHeight + 2), Ui.LibraryTop, Ui.Background, 90f))
+                {
+                    var blend = new Blend(3);
+                    blend.Factors = new[] { 0f, 0.55f, 1f };
+                    blend.Positions = new[] { 0f, 0.4f, 1f };
+                    wash.Blend = blend;
+                    g.FillRectangle(wash, 0, washTop, Width, washHeight);
+                }
 
             if (items.Count == 0)
             {
@@ -1667,6 +1803,13 @@ namespace CrossCrease
                 using (var path = Ui.Rounded(thumb, thumb.Width / 2f))
                 using (var brush = new SolidBrush(Color.FromArgb(thumbHover || draggingThumb ? 110 : 50, 255, 255, 255)))
                     g.FillPath(brush, path);
+            // The spotlight is a child control on top: it draws the part of the thumb it covers.
+            if (TopThumb != null)
+            {
+                var onTop = thumb;
+                if (!onTop.IsEmpty) onTop.Offset(0, scroll);
+                TopThumb(onTop, thumbHover || draggingThumb ? 110 : 50);
+            }
         }
 
         // "Library" and the filter: All, Ready to play, Needs setup, each with its count.
@@ -1675,7 +1818,7 @@ namespace CrossCrease
 
         void DrawHeader(Graphics g)
         {
-            int top = Ui.S(14) - scroll;
+            int top = Lead + Ui.S(14) - scroll;
             if (top < -HeaderHeight) return;
             using (var titleFont = new Font("Segoe UI", 15f, FontStyle.Bold))
             using (var chipFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
@@ -2018,7 +2161,7 @@ namespace CrossCrease
             if (disposing)
             {
                 StopAnimation();
-                animation.Dispose();
+                Animator.Stop(frameStep);
                 DisposeCards();
                 if (glowMask != null) glowMask.Dispose();
             }
@@ -2096,7 +2239,7 @@ namespace CrossCrease
             if (Ui.AppIcon != null) Icon = Ui.AppIcon;
             else try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            themeTimer.Tick += delegate { StepTheme(); };
+            themeStep = delegate { return StepTheme(); };
             BuildInterface();
             LoadProfiles(this.shortcutGame);
             FitWindowToLibrary(workArea);
@@ -2112,7 +2255,7 @@ namespace CrossCrease
             int count = Math.Max(1, items.Count);
             int width = Math.Max(Ui.S(1100), Math.Min(Ui.S(1240), library.WidthFor(count)));
             if (friends.Visible) width += friends.OpenWidth;
-            int height = topBar.Height + hero.Height + library.HeightFor(count, width) + Ui.S(12);
+            int height = topBar.Height + library.HeightFor(count, width) + Ui.S(12); // the spotlight is part of the library
             height = Math.Max(Ui.S(500), Math.Min(Ui.S(820), height));
             ClientSize = new Size(Math.Min(width, workArea.Width * 9 / 10), Math.Min(height, workArea.Height * 9 / 10));
             MinimumSize = new Size(Math.Min(Ui.S(760), workArea.Width), Math.Min(Ui.S(480), workArea.Height));
@@ -2149,7 +2292,8 @@ namespace CrossCrease
 
         // ----- Theme colour --------------------------------------------------------------
 
-        readonly Timer themeTimer = new Timer { Interval = 8 };
+        Func<bool> themeStep;
+        bool themeRunning;
         readonly Stopwatch themeClock = new Stopwatch();
         Color themeFrom, themeTo;
         const double ThemeSeconds = 0.38;
@@ -2162,7 +2306,7 @@ namespace CrossCrease
 
         void SetTheme(Color target, bool animate)
         {
-            if (themeTimer.Enabled) { themeTimer.Stop(); FrameClock.Release(); }
+            if (themeRunning) { themeRunning = false; Animator.Stop(themeStep); }
             if (!animate || !Visible)
             {
                 Ui.Theme = target;
@@ -2172,33 +2316,64 @@ namespace CrossCrease
             themeFrom = Ui.Theme;
             themeTo = target;
             themeClock.Restart();
-            FrameClock.Acquire();
-            themeTimer.Start();
+            themeRunning = true;
+            Animator.Run(themeStep);
         }
 
-        void StepTheme()
+        bool StepTheme()
         {
+            if (!themeRunning) return false;
             float t = (float)Math.Min(1.0, themeClock.Elapsed.TotalSeconds / ThemeSeconds);
             float eased = t < 0.5f ? 4f * t * t * t : 1f - (float)Math.Pow(-2f * t + 2f, 3) / 2f; // ease in-out
             Ui.Theme = Ui.Mix(themeFrom, themeTo, eased);
-            RepaintTheme();
-            if (t >= 1f) { themeTimer.Stop(); FrameClock.Release(); }
+            RepaintTheme(t >= 1f);
+            if (t >= 1f) themeRunning = false;
+            return themeRunning;
         }
 
-        void RepaintTheme()
+        // last: the colour has arrived; the spotlight then redraws its text too (during the change only its
+        // colour wash is redrawn over its stored pictures).
+        void RepaintTheme(bool last = true)
         {
             topBar.Invalidate(true);
-            hero.SetContent();
+            if (last) hero.SetContent(); else hero.ThemeChanged();
             library.Invalidate();
             if (friends != null) friends.Invalidate();
             if (onlinePage != null) { onlinePage.Invalidate(true); statsPage.Invalidate(true); leaderboardsPage.Invalidate(true); }
             ApplyCaptionColor();
         }
 
+        // Shortly after start, makes each game's spotlight pictures ahead of time, one game every 60 ms,
+        // so switching to a game for the first time is as quick as switching back.
+        // Runs again whenever the library is rebuilt (the covers are made anew then).
+        List<LibraryItem> prepareQueue;
+        Timer prepareTimer;
+        void PrepareSpotlights()
+        {
+            prepareQueue = new List<LibraryItem>(items);
+            if (prepareTimer != null) return;
+            prepareTimer = new Timer { Interval = 60 };
+            prepareTimer.Tick += delegate
+            {
+                var queue = prepareQueue;
+                if (queue == null || queue.Count == 0 || IsDisposed) { prepareTimer.Stop(); prepareTimer.Dispose(); prepareTimer = null; prepareQueue = null; return; }
+                var item = queue[0];
+                queue.RemoveAt(0);
+                try
+                {
+                    var size = hero.PosterSize;
+                    hero.Prepare(Poster(item, size.Width, size.Height, false), Poster(item, Ui.S(420), Ui.S(630), false), CreditsBadge(item.Profile), CreditsLogo(item.Profile));
+                }
+                catch { }
+            };
+            prepareTimer.Start();
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             library.Focus();
+            PrepareSpotlights();
             // "--page online" / "stats" / "leaderboards": open on that page (for a desktop shortcut).
             var args = Environment.GetCommandLineArgs();
             for (int i = 1; i + 1 < args.Length; i++)
@@ -2277,13 +2452,15 @@ namespace CrossCrease
             library.ItemActivated += delegate(object sender, ItemEventArgs args) { ActivateItem(args.Item); };
             library.ItemMenuRequested += delegate(object sender, ItemEventArgs args) { ShowItemMenu(args.Item, args.ScreenLocation); };
 
-            hero = new HeroPanel { Dock = DockStyle.Top, TabIndex = 1 };
+            hero = new HeroPanel { TabIndex = 1 };
             hero.PrimaryButton.Click += delegate { ActivateItem(library.SelectedItem); };
             hero.SettingsButton.Click += delegate { ShowGameSettings(library.SelectedItem); };
             library.ItemSettingsRequested += delegate(object sender, ItemEventArgs e) { ShowGameSettings(e.Item); };
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
             hero.LiveClicked += delegate { OpenOnline(); };
             hero.ResultsClicked += delegate { OpenOnline(); };
+            library.TopPanel = hero; // scrolls with the covers
+            library.TopThumb = hero.SetThumb;
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
@@ -2295,7 +2472,6 @@ namespace CrossCrease
             // Docking runs from the last added: the top bar spans the window, the friends list takes
             // the right side below it, the selection bar and the library the rest.
             Controls.Add(library);
-            Controls.Add(hero);
             Controls.Add(onlinePage);
             Controls.Add(statsPage);
             Controls.Add(leaderboardsPage);
@@ -2349,6 +2525,7 @@ namespace CrossCrease
             if (index < 0) index = items.FindIndex(delegate(LibraryItem item) { return item.State == GameState.Ready; });
             if (index < 0) index = 0;
             library.SetItems(items, index);
+            if (prepareQueue != null || IsHandleCreated) PrepareSpotlights();
             foreach (var item in items) Games.Set(item.Profile.id, item.Profile.name, item.Accent); // names and colours on Online and Stats
             RefreshShortcutIcons();
         }

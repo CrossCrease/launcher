@@ -44,6 +44,9 @@ namespace CrossCrease
                 var request = (HttpWebRequest)WebRequest.Create(url);
                 request.UserAgent = PackageStore.UserAgent;
                 request.Timeout = request.ReadWriteTimeout = 15000;
+                // .NET allows 2 connections a host by default: pages that look up many players at once
+                // (and the polls of the other pages) would wait in line.
+                if (request.ServicePoint.ConnectionLimit < 12) request.ServicePoint.ConnectionLimit = 12;
                 request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
                 using (var response = (HttpWebResponse)request.GetResponse())
                 using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
@@ -133,12 +136,23 @@ namespace CrossCrease
             return list;
         }
 
+        // Parsed times are kept: pages read the same times on every frame.
+        static readonly Dictionary<string, DateTime?> times = new Dictionary<string, DateTime?>();
         public static DateTime? Time(Dictionary<string, object> d, string key)
         {
-            DateTime t;
             string s = Str(d, key);
-            if (s.Length > 0 && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t)) return t;
-            return null;
+            if (s.Length == 0) return null;
+            DateTime? known;
+            lock (times)
+                if (times.TryGetValue(s, out known)) return known;
+            DateTime t;
+            known = DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t) ? t : (DateTime?)null;
+            lock (times)
+            {
+                if (times.Count > 20000) times.Clear();
+                times[s] = known;
+            }
+            return known;
         }
 
         // "just now", "4 min ago", "3 h ago", "2 days ago", "12 Nov".

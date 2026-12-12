@@ -57,6 +57,9 @@ namespace CrossCrease
         readonly Dictionary<string, Dictionary<string, Dictionary<string, object>>> records = new Dictionary<string, Dictionary<string, Dictionary<string, object>>>();
         readonly Dictionary<string, DateTime> recordsLoaded = new Dictionary<string, DateTime>();
         bool recordsLoading;
+        // Per game: every player's Online Versus block (with "player" added) once they have rating
+        // points. The server's leaderboard lists only players past their placement games.
+        readonly Dictionary<string, List<Dictionary<string, object>>> rated = new Dictionary<string, List<Dictionary<string, object>>>();
         const int TableRows = 25;
 
         public LeaderboardView() { poll.Tick += delegate { Load(); }; }
@@ -89,6 +92,7 @@ namespace CrossCrease
                             foreach (var server in Web.Items(stats, "servers"))
                                 if (Web.Obj(server, "versus") != null) { Game = Web.Str(server, "game"); break; }
                         }
+                        if (Game != null && players != null) LoadRecords(Game); // the players with rating points, before the page is drawn
                         {
                             GameIds.Clear();
                             GameIds.AddRange(seen);
@@ -140,14 +144,14 @@ namespace CrossCrease
             y = Activity(g, x, y, w, ref any);
             if (!any) { Text(g, "No leaderboards yet for " + Games.Name(Game) + ".", Font, new Rectangle(x, y, w, Ui.S(24)), Ui.Muted); y += Ui.S(30); }
 
-            using (var small = new Font("Segoe UI", 9f))
+            var small = Ui.Font("Segoe UI", 9f);
             {
                 string linkText = "These leaderboards on crosscrease.com ↗";
-                var link = new Rectangle(x, y, Measure(g, linkText, small), small.Height);
+                var link = new Rectangle(x, y, Measure(g, linkText, small), Ui.FontHeight(small));
                 Text(g, linkText, small, link, Hot(link) ? Ui.Text : Ui.Muted);
                 string url = Web.Site + "/leaderboards/?game=" + Web.Escape(Game);
                 Hit(link, delegate { try { Process.Start(url); } catch { } });
-                y += small.Height;
+                y += Ui.FontHeight(small);
             }
             return y;
         }
@@ -176,16 +180,16 @@ namespace CrossCrease
             int gap = Ui.S(10), min = Ui.S(140);
             int columns = Math.Max(1, Math.Min(items.Count, (w + gap) / (min + gap)));
             int tw = (w - gap * (columns - 1)) / columns;
-            using (var value = new Font("Segoe UI", 15f, FontStyle.Bold))
-            using (var label = new Font("Segoe UI", 8.5f))
+            var value = Ui.Font("Segoe UI", 15f, FontStyle.Bold);
+            var label = Ui.Font("Segoe UI", 8.5f);
             {
-                int h = Ui.S(22) + value.Height + label.Height;
+                int h = Ui.S(22) + Ui.FontHeight(value) + Ui.FontHeight(label);
                 for (int i = 0; i < items.Count; i++)
                 {
                     var r = new Rectangle(x + (i % columns) * (tw + gap), y + (i / columns) * (h + gap), tw, h);
                     Card(g, r, false, 9);
-                    Text(g, items[i].Key, value, new Rectangle(r.X + Ui.S(14), r.Y + Ui.S(10), r.Width - Ui.S(24), value.Height), Ui.Text);
-                    Text(g, items[i].Value, label, new Rectangle(r.X + Ui.S(15), r.Y + Ui.S(10) + value.Height, r.Width - Ui.S(24), label.Height), Ui.Muted);
+                    Text(g, items[i].Key, value, new Rectangle(r.X + Ui.S(14), r.Y + Ui.S(10), r.Width - Ui.S(24), Ui.FontHeight(value)), Ui.Text);
+                    Text(g, items[i].Value, label, new Rectangle(r.X + Ui.S(15), r.Y + Ui.S(10) + Ui.FontHeight(value), r.Width - Ui.S(24), Ui.FontHeight(label)), Ui.Muted);
                 }
                 y += ((items.Count + columns - 1) / columns) * (h + gap) - gap;
             }
@@ -201,17 +205,27 @@ namespace CrossCrease
             y = Heading(g, x, y, title, ranked + " ranked · " + all + (all == 1 ? " player" : " players") + " · " + N(Web.Int(versus, "ratedGames")) + " competitive games");
             var ladder = Web.Obj(versus, "ladder");
             var board = Web.Items(versus, "leaderboard");
-            using (var small = new Font("Segoe UI", 9f))
+            var small = Ui.Font("Segoe UI", 9f);
                 if (ladder != null)
                 {
                     string intro = "Competitive games give a rating: everyone starts at " + N(Web.Int(ladder, "start")) + ", a win against an equal opponent is worth about 8 points, and a rank shows after " + Web.Int(ladder, "placementGames") + " Competitive games.";
-                    var size = TextRenderer.MeasureText(g, intro, small, new Size(w, int.MaxValue), Flags | TextFormatFlags.WordBreak);
-                    TextRenderer.DrawText(g, intro, small, new Rectangle(x, y - Ui.S(4), w, size.Height + 2), Ui.Muted, Flags | TextFormatFlags.WordBreak);
+                    var size = TextRenderer.MeasureText(intro, small, new Size(w, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.WordBreak);
+                    DrawText(g, intro, small, new Rectangle(x, y - Ui.S(4), w, size.Height + 2), Ui.Muted, Flags | TextFormatFlags.WordBreak);
                     y += size.Height + Ui.S(14);
                 }
 
-            // The rank leaderboard: a regular table of the ranked players, highest rating first (sortable
-            // like the others); then every top list the server sends.
+            // The rank leaderboard: a regular table of every player with rating points, highest first
+            // (sortable like the others); then every top list the server sends. The ranked players come
+            // with the stats; the ones still in their placement games are looked up player by player.
+            if (players != null) LoadRecords(Game);
+            List<Dictionary<string, object>> extra;
+            if (rated.TryGetValue(Game, out extra))
+            {
+                var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var row in board) listed.Add(Web.Str(row, "player"));
+                board = new List<Dictionary<string, object>>(board);
+                foreach (var row in extra) if (listed.Add(Web.Str(row, "player"))) board.Add(row);
+            }
             if (board.Count > 0)
             {
                 var columns = new List<Column>
@@ -300,12 +314,39 @@ namespace CrossCrease
             new Thread(delegate()
             {
                 var found = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
-                foreach (var name in names)
+                var withPoints = new List<Dictionary<string, object>>();
+                // Looked up a few at a time, in parallel: a page of players takes about a second.
+                var answers = new Dictionary<string, object>[names.Count];
+                int next = -1;
+                var workers = new List<Thread>();
+                for (int t = 0; t < Math.Min(6, names.Count); t++)
                 {
-                    string ignored;
-                    var answer = Web.Get("player?game=" + Web.Escape(game) + "&name=" + Web.Escape(name), out ignored);
+                    var worker = new Thread(delegate()
+                    {
+                        int i;
+                        while ((i = Interlocked.Increment(ref next)) < names.Count)
+                        {
+                            string ignored;
+                            answers[i] = Web.Get("player?game=" + Web.Escape(game) + "&name=" + Web.Escape(names[i]), out ignored);
+                        }
+                    }) { IsBackground = true };
+                    workers.Add(worker);
+                    worker.Start();
+                }
+                foreach (var worker in workers) worker.Join();
+                for (int n = 0; n < names.Count; n++)
+                {
+                    string name = names[n];
+                    var answer = answers[n];
                     var record = Web.Obj(answer, "record");
                     if (record != null && Web.Int(record, "games") > 0) found[name] = record;
+                    var versus = Web.Obj(Web.Obj(answer, "player"), "versus");
+                    if (versus != null && Web.Int(versus, "ratedGames") > 0)
+                    {
+                        var row = new Dictionary<string, object>(versus);
+                        row["player"] = Web.Str(answer, "name").Length > 0 ? Web.Str(answer, "name") : name;
+                        withPoints.Add(row);
+                    }
                 }
                 try
                 {
@@ -313,6 +354,7 @@ namespace CrossCrease
                     {
                         recordsLoading = false;
                         records[game] = found;
+                        rated[game] = withPoints;
                         recordsLoaded[game] = DateTime.UtcNow;
                         Invalidate();
                     });
@@ -526,11 +568,11 @@ namespace CrossCrease
             int gap = Ui.S(12), min = Ui.S(250);
             int columns = Math.Max(1, (w + gap) / (min + gap));
             int cw = (w - gap * (columns - 1)) / columns;
-            using (var title = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
-            using (var name = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
-            using (var sub = new Font("Segoe UI", 8.5f))
-            using (var value = new Font("Segoe UI", 11f, FontStyle.Bold))
-            using (var place = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+            var title = Ui.Font("Segoe UI Semibold", 8.5f, FontStyle.Bold);
+            var name = Ui.Font("Segoe UI Semibold", 10f, FontStyle.Bold);
+            var sub = Ui.Font("Segoe UI", 8.5f);
+            var value = Ui.Font("Segoe UI", 11f, FontStyle.Bold);
+            var place = Ui.Font("Segoe UI", 8.5f, FontStyle.Bold);
             {
                 int rowH = Ui.S(40), head = Ui.S(40);
                 // Each line of cards is as tall as its longest list.
@@ -550,7 +592,7 @@ namespace CrossCrease
                     var r = new Rectangle(x + (i % columns) * (cw + gap), lineTop[line], cw, lineTop[line + 1] - lineTop[line] - gap);
                     if (r.Bottom < 0 || r.Top > Height) continue;
                     Card(g, r, false, 10);
-                    Text(g, card.Title.ToUpperInvariant(), title, new Rectangle(r.X + Ui.S(16), r.Y + Ui.S(15), r.Width - Ui.S(32), title.Height), Ui.Muted);
+                    Text(g, card.Title.ToUpperInvariant(), title, new Rectangle(r.X + Ui.S(16), r.Y + Ui.S(15), r.Width - Ui.S(32), Ui.FontHeight(title)), Ui.Muted);
                     for (int k = 0; k < Math.Min(shown, card.Rows.Count); k++)
                     {
                         var row = card.Rows[k];
@@ -564,7 +606,7 @@ namespace CrossCrease
                         var pr = new Rectangle(rr.X + Ui.S(8), rr.Y + (rowH - pd) / 2, pd, pd);
                         if (k < 3 && !card.Plain)
                             using (var b = new SolidBrush(Color.FromArgb(60, Medals[k]))) g.FillEllipse(b, pr);
-                        TextRenderer.DrawText(g, (k + 1).ToString(), place, pr, k < 3 && !card.Plain ? Ui.Mix(Medals[k], Color.White, 0.25f) : Ui.Dim, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                        DrawText(g, (k + 1).ToString(), place, pr, k < 3 && !card.Plain ? Ui.Mix(Medals[k], Color.White, 0.25f) : Ui.Dim, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                         int ax = pr.Right + Ui.S(10);
                         if (!card.Clubs)
                         {
@@ -575,14 +617,14 @@ namespace CrossCrease
                         int vw = Math.Min(Measure(g, row.Value, value) + 2, rr.Width / 2);
                         int nameW = rr.Right - Ui.S(10) - vw - Ui.S(8) - ax;
                         bool two = !string.IsNullOrEmpty(row.Sub);
-                        int ty = rr.Y + (rowH - name.Height - (two ? sub.Height : 0)) / 2;
-                        Text(g, row.Name, name, new Rectangle(ax, ty, nameW, name.Height), Ui.Text);
-                        if (two) Text(g, row.Sub, sub, new Rectangle(ax, ty + name.Height, nameW, sub.Height), Ui.Dim);
-                        Text(g, row.Value, value, new Rectangle(rr.Right - Ui.S(10) - vw, rr.Y + (rowH - value.Height) / 2, vw, value.Height), k == 0 && !card.Plain ? Ui.Mix(Medals[0], Color.White, 0.2f) : Ui.Text, TextFormatFlags.Right);
+                        int ty = rr.Y + (rowH - Ui.FontHeight(name) - (two ? Ui.FontHeight(sub) : 0)) / 2;
+                        Text(g, row.Name, name, new Rectangle(ax, ty, nameW, Ui.FontHeight(name)), Ui.Text);
+                        if (two) Text(g, row.Sub, sub, new Rectangle(ax, ty + Ui.FontHeight(name), nameW, Ui.FontHeight(sub)), Ui.Dim);
+                        Text(g, row.Value, value, new Rectangle(rr.Right - Ui.S(10) - vw, rr.Y + (rowH - Ui.FontHeight(value)) / 2, vw, Ui.FontHeight(value)), k == 0 && !card.Plain ? Ui.Mix(Medals[0], Color.White, 0.2f) : Ui.Text, TextFormatFlags.Right);
                         if (!card.Clubs) { string n = row.Name; Hit(rr, delegate { Open(n); }); }
                     }
                     if (card.Rows.Count == 0)
-                        Text(g, "Nobody yet.", sub, new Rectangle(r.X + Ui.S(16), r.Y + head, r.Width - Ui.S(32), sub.Height), Ui.Dim);
+                        Text(g, "Nobody yet.", sub, new Rectangle(r.X + Ui.S(16), r.Y + head, r.Width - Ui.S(32), Ui.FontHeight(sub)), Ui.Dim);
                 }
                 return lineTop[lines] - gap;
             }
@@ -625,14 +667,14 @@ namespace CrossCrease
                 if (sort.Value) d = -d;
                 return d != 0 ? d : string.Compare(Web.Str(a, "player"), Web.Str(b, "player"), StringComparison.OrdinalIgnoreCase);
             });
-            using (var head = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
-            using (var cell = new Font("Segoe UI", 9.5f))
-            using (var bold = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
-            using (var heading = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
+            var head = Ui.Font("Segoe UI Semibold", 8.5f, FontStyle.Bold);
+            var cell = Ui.Font("Segoe UI", 9.5f);
+            var bold = Ui.Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
+            var heading = Ui.Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
             {
-                Text(g, title, heading, new Rectangle(x, y, w, heading.Height), Ui.Text);
-                Text(g, "Click a column to sort", head, new Rectangle(x, y + Ui.S(3), w, head.Height), Ui.Dim, TextFormatFlags.Right);
-                y += heading.Height + Ui.S(10);
+                Text(g, title, heading, new Rectangle(x, y, w, Ui.FontHeight(heading)), Ui.Text);
+                Text(g, "Click a column to sort", head, new Rectangle(x, y + Ui.S(3), w, Ui.FontHeight(head)), Ui.Dim, TextFormatFlags.Right);
+                y += Ui.FontHeight(heading) + Ui.S(10);
                 int placeW = Ui.S(34), nameW = Ui.S(170), colW = Ui.S(58);
                 // Columns that do not fit are left out from the right; the website has them all.
                 int room = w - placeW - nameW - Ui.S(12);
@@ -705,8 +747,8 @@ namespace CrossCrease
                     y += Ui.S(32);
                 }
                 if (columns.Count > shown.Count)
-                    Text(g, (columns.Count - shown.Count) + " more columns on a wider window", head, new Rectangle(x, y + Ui.S(8), w / 2, head.Height), Ui.Dim);
-                if (columns.Count > shown.Count) y += Ui.S(8) + head.Height;
+                    Text(g, (columns.Count - shown.Count) + " more columns on a wider window", head, new Rectangle(x, y + Ui.S(8), w / 2, Ui.FontHeight(head)), Ui.Dim);
+                if (columns.Count > shown.Count) y += Ui.S(8) + Ui.FontHeight(head);
             }
             return y;
         }

@@ -76,15 +76,35 @@ namespace CrossCrease
 
         int PadX { get { return Ui.S(32); } }
         int PadY { get { return Ui.S(28); } }
-        // The spotlight itself; the activity cards add a row under it.
-        int SpotHeight { get { return Ui.S(330); } }
+        // The spotlight itself (taller when the description needs it); the scoreboard adds rows under it.
+        int BaseHeight { get { return Ui.S(330); } }
+        int spotHeight;
+        int SpotHeight { get { return Math.Max(BaseHeight, spotHeight); } }
+        int AboutTop { get { return PadY + Ui.S(118) + Ui.S(46) + Ui.S(18); } }
+        int AboutWidth { get { return Math.Max(Ui.S(120), Math.Min(infoRight - infoX, Ui.S(640))); } }
+        string About { get { return Item == null ? null : Info != null && !string.IsNullOrWhiteSpace(Info.About) ? Info.About : Item.Profile.description; } }
+        static Font aboutFont;
+        static Font AboutFont { get { return aboutFont ?? (aboutFont = new Font("Segoe UI", 10.5f)); } }
+
+        // The description's full height at the current width (it is never cut short).
+        int AboutHeight()
+        {
+            string about = About;
+            if (string.IsNullOrWhiteSpace(about)) return 0;
+            using (var bitmap = new Bitmap(1, 1))
+            using (var g = Graphics.FromImage(bitmap))
+            {
+                Ui.HighQuality(g);
+                return (int)Math.Ceiling(g.MeasureString(about, AboutFont, AboutWidth).Height);
+            }
+        }
         int RowHeight { get { return Ui.S(36); } }
         const int ActivityRows = 4;
         int ActivityHeight { get { return Ui.S(34) + Math.Max(1, cards.Count) * RowHeight + Ui.S(22); } }
         bool HasActivity { get { return Server; } }
         // A larger render of the cover for the art behind the spotlight's right side.
         public Bitmap Art;
-        public Size PosterSize { get { int h = SpotHeight - PadY * 2; return new Size(h * 2 / 3, h); } }
+        public Size PosterSize { get { int h = BaseHeight - PadY * 2; return new Size(h * 2 / 3, h); } }
         bool Server { get { return Info != null && Info.HasServer && Item != null; } }
 
         public void SetButtons(params FlatButton[] buttons)
@@ -111,6 +131,14 @@ namespace CrossCrease
             Invalidate(true);
         }
 
+        // The theme colour moved (while it fades to the next game's): only the picture is redrawn, from
+        // its stored layers.
+        public void ThemeChanged()
+        {
+            DisposeCache();
+            Invalidate();
+        }
+
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
@@ -119,6 +147,8 @@ namespace CrossCrease
             infoX = coverRect.Right + Ui.S(32);
 
             infoRight = Width - PadX;
+            int about = AboutHeight();
+            spotHeight = about > 0 ? AboutTop + about + Ui.S(26) : 0;
 
             // Actions: Play (or Set up) and Game settings.
             int h = Ui.S(46), gap = Ui.S(12), bx = infoX, by = PadY + Ui.S(118);
@@ -174,32 +204,12 @@ namespace CrossCrease
             int card = cards.FindIndex(delegate(ActivityCard c) { return c.Rect.Contains(e.Location); });
             if (card != hoverCard)
             {
+                // The hover band is drawn over the stored picture: only its rows repaint.
+                if (hoverCard >= 0 && hoverCard < cards.Count) Invalidate(HoverRect(cards[hoverCard].Rect));
                 hoverCard = card;
-                DisposeCache();
-                Invalidate();
+                if (card >= 0) Invalidate(HoverRect(cards[card].Rect));
                 tips.Hide(this);
                 hoverClip = -1;
-                if (card >= 0)
-                {
-                    // The players are on the line; the tip adds the teams they played as.
-                    string home, away, homeTeam, awayTeam, detail; int hs, aws; bool scored;
-                    if (cards[card].Kind == CardKind.Result)
-                    {
-                        var x = Info.Results[cards[card].Index];
-                        home = x.Home; away = x.Away; homeTeam = x.HomeTeam; awayTeam = x.AwayTeam; detail = x.Detail; hs = x.HomeScore; aws = x.AwayScore; scored = x.Scored;
-                    }
-                    else
-                    {
-                        var x = Info.Live[cards[card].Index];
-                        home = x.Home; away = x.Away; homeTeam = x.HomeTeam; awayTeam = x.AwayTeam; detail = x.Detail; hs = x.HomeScore; aws = x.AwayScore; scored = x.Scored;
-                    }
-                    if (!string.IsNullOrEmpty(homeTeam) || !string.IsNullOrEmpty(awayTeam))
-                    {
-                        string tip = home + (string.IsNullOrEmpty(homeTeam) ? "" : " (" + homeTeam + ")") + "  " + (scored ? hs + " \u2013 " + aws : "v") + "  " +
-                            away + (string.IsNullOrEmpty(awayTeam) ? "" : " (" + awayTeam + ")") + (string.IsNullOrEmpty(detail) ? "" : "\n" + detail);
-                        tips.Show(tip, this, cards[card].Rect.Left + Ui.S(70), cards[card].Rect.Bottom + Ui.S(2));
-                    }
-                }
             }
             Cursor = card >= 0 ? Cursors.Hand : Cursors.Default;
             if (card >= 0) return;
@@ -217,7 +227,7 @@ namespace CrossCrease
             base.OnMouseLeave(e);
             tips.Hide(this);
             hoverClip = -1;
-            if (hoverCard >= 0) { hoverCard = -1; DisposeCache(); Invalidate(); }
+            if (hoverCard >= 0) { if (hoverCard < cards.Count) Invalidate(HoverRect(cards[hoverCard].Rect)); hoverCard = -1; }
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
@@ -239,6 +249,33 @@ namespace CrossCrease
             if (Width <= 0 || Height <= 0) return;
             if (cache == null) cache = Render();
             e.Graphics.DrawImageUnscaled(cache, 0, 0);
+            if (hoverCard >= 0 && hoverCard < cards.Count)
+                using (var path = Ui.Rounded(HoverRect(cards[hoverCard].Rect), Ui.F(6)))
+                using (var hover = new SolidBrush(Color.FromArgb(14, 255, 255, 255)))
+                {
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    e.Graphics.FillPath(hover, path);
+                }
+            if (!thumb.IsEmpty && thumb.Y < Height)
+                using (var path = Ui.Rounded(thumb, thumb.Width / 2f))
+                using (var brush = new SolidBrush(Color.FromArgb(thumbAlpha, 255, 255, 255)))
+                {
+                    Ui.HighQuality(e.Graphics);
+                    e.Graphics.FillPath(brush, path);
+                }
+        }
+
+        // The library's scrollbar thumb, in this panel's coordinates: the spotlight scrolls inside the
+        // library and covers its top, so it draws the part of the thumb that falls on it.
+        Rectangle thumb;
+        int thumbAlpha;
+        public void SetThumb(Rectangle rect, int alpha)
+        {
+            if (rect == thumb && alpha == thumbAlpha) return;
+            var old = thumb;
+            thumb = rect; thumbAlpha = alpha;
+            if (!old.IsEmpty) Invalidate(Rectangle.Inflate(old, 2, 2));
+            if (!rect.IsEmpty) Invalidate(Rectangle.Inflate(rect, 2, 2));
         }
 
         Bitmap Render()
@@ -280,16 +317,79 @@ namespace CrossCrease
         void DrawBackdrop(Graphics g, int w, int h)
         {
             if (Poster != null)
+                g.DrawImageUnscaled(Layer("blur", Poster, w, LayerHeight, () => BlurLayer(Poster, w, LayerHeight)), 0, 0);
+            else
+            {
+                using (var glow = new LinearGradientBrush(new Rectangle(-1, 0, w * 2 / 3 + 2, h), Color.FromArgb(70, Ui.Theme), Color.FromArgb(0, Ui.Theme), 0f))
+                    g.FillRectangle(glow, 0, 0, w * 2 / 3, h);
+            }
+            DrawWashAndArt(g, w, h);
+        }
+
+        // ----- stored layers: the parts of the picture that only change with the game or the size -----
+        // (redrawing them took most of the 15-35 ms a spotlight redraw cost, on every frame of the
+        // colour fade after a game switch)
+
+        readonly Dictionary<string, Bitmap> layers = new Dictionary<string, Bitmap>();
+
+        Bitmap Layer(string kind, object source, int w, int h, Func<Bitmap> make)
+        {
+            string key = kind + "|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(source) + "|" + w + "x" + h;
+            Bitmap layer;
+            if (layers.TryGetValue(key, out layer)) return layer;
+            if (layers.Count >= 24) { foreach (var old in layers.Values) old.Dispose(); layers.Clear(); }
+            layer = make();
+            layers[key] = layer;
+            return layer;
+        }
+
+        // The stored layers are made for the tallest spotlight and drawn from the top, so one set fits
+        // every game whatever its description and scoreboard add.
+        int LayerHeight { get { return Ui.S(760); } }
+
+        // Makes a game's layers ahead of time (shortly after start), so even the first switch to it is quick.
+        public void Prepare(Bitmap poster, Bitmap art, Image badge, Image logo)
+        {
+            int w = Width;
+            if (w <= 0) return;
+            if (logo != null && logo.Height > 0) LogoLayer(logo);
+            if (poster != null) Layer("blur", poster, w, LayerHeight, () => BlurLayer(poster, w, LayerHeight));
+            if (art != null && w > Ui.S(700)) ArtLayer(art, w, Height);
+            if (poster != null) CoverLayer(poster, badge);
+        }
+
+        // The partner logo beside the title, scaled once (and decoded once: images load lazily).
+        Bitmap LogoLayer(Image logo)
+        {
+            int lh = (int)Math.Round(Ui.F(30)), lw = Math.Max(1, (int)Math.Round(lh * (float)logo.Width / logo.Height));
+            return Layer("logo", logo, lw, lh, () =>
+            {
+                var bitmap = new Bitmap(lw, lh, PixelFormat.Format32bppPArgb);
+                using (var lg = Graphics.FromImage(bitmap))
+                {
+                    lg.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    lg.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    lg.DrawImage(logo, new Rectangle(0, 0, lw, lh));
+                }
+                return bitmap;
+            });
+        }
+
+        // The cover, tiny and stretched (a cheap strong blur), darkened.
+        Bitmap BlurLayer(Bitmap poster, int w, int h)
+        {
+            var bitmap = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bitmap))
             {
                 using (var tiny = new Bitmap(14, 21, PixelFormat.Format32bppPArgb))
                 {
                     using (var tg = Graphics.FromImage(tiny))
                     {
                         tg.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                        tg.DrawImage(Poster, new Rectangle(0, 0, tiny.Width, tiny.Height));
+                        tg.DrawImage(poster, new Rectangle(0, 0, tiny.Width, tiny.Height));
                     }
                     float bw = w + Ui.F(160), bh = bw * 1.5f;
-                    var dest = new RectangleF(-Ui.F(80), h * 0.35f - bh * 0.3f, bw, bh);
+                    var dest = new RectangleF(-Ui.F(80), BaseHeight * 0.35f - bh * 0.3f, bw, bh);
                     var matrix = new ColorMatrix(new[] {
                         new[] { 0.55f, 0f, 0f, 0f, 0f }, new[] { 0f, 0.55f, 0f, 0f, 0f }, new[] { 0f, 0f, 0.55f, 0f, 0f },
                         new[] { 0f, 0f, 0f, 1f, 0f }, new[] { 0f, 0f, 0f, 0f, 1f } });
@@ -304,11 +404,11 @@ namespace CrossCrease
                     }
                 }
             }
-            else
-            {
-                using (var glow = new LinearGradientBrush(new Rectangle(-1, 0, w * 2 / 3 + 2, h), Color.FromArgb(70, Ui.Theme), Color.FromArgb(0, Ui.Theme), 0f))
-                    g.FillRectangle(glow, 0, 0, w * 2 / 3, h);
-            }
+            return bitmap;
+        }
+
+        void DrawWashAndArt(Graphics g, int w, int h)
+        {
             // Washed in the library's own colour (the selected cover's tint), so it reads as one surface
             // with the library below.
             var bg = Ui.LibraryTop;
@@ -317,14 +417,23 @@ namespace CrossCrease
             // the bottom (the picture itself fades, so there is no edge).
             if (Art != null && w > Ui.S(700))
             {
-                float ph = h * 1.2f, pw = ph * Art.Width / Art.Height;
-                var art = Rectangle.Round(new RectangleF(w - pw * 0.9f, -h * 0.06f, pw, ph));
-                using (var layer = FadedArt(Art, art.Width, art.Height, h - art.Y))
-                    g.DrawImageUnscaled(layer, art.X, art.Y);
+                Point at;
+                var layer = ArtLayer(Art, w, h, out at);
+                g.DrawImageUnscaled(layer, at.X, at.Y);
             }
             int fade = h * 45 / 100;
             using (var down = new LinearGradientBrush(new Rectangle(0, h - fade - 1, w, fade + 2), Color.FromArgb(0, bg), bg, 90f))
                 g.FillRectangle(down, 0, h - fade, w, fade);
+        }
+
+        // The game's art beside the spotlight's text, sized to the whole panel.
+        Bitmap ArtLayer(Bitmap art, int w, int h) { Point at; return ArtLayer(art, w, h, out at); }
+        Bitmap ArtLayer(Bitmap art, int w, int h, out Point at)
+        {
+            float ph = h * 1.2f, pw = ph * art.Width / art.Height;
+            var rect = Rectangle.Round(new RectangleF(w - pw * 0.9f, -h * 0.06f, pw, ph));
+            at = rect.Location;
+            return Layer("art", art, rect.Width, h * 10000 + w, () => FadedArt(art, rect.Width, rect.Height, h - rect.Y));
         }
 
         // The art at the given size with its alpha faded: in from the left over 70 % of its width, out
@@ -365,7 +474,31 @@ namespace CrossCrease
 
         void DrawCover(Graphics g)
         {
-            var rect = coverRect;
+            // Drawn once per game and size (with room for its shadow), then reused.
+            int margin = Ui.S(24);
+            g.DrawImageUnscaled(CoverLayer(Poster, Badge), coverRect.X - margin, coverRect.Y - margin);
+        }
+
+        Bitmap CoverLayer(Bitmap poster, Image badge)
+        {
+            int margin = Ui.S(24);
+            var size = PosterSize;
+            object source = (object)poster ?? (object)this;
+            return Layer("cover" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(badge ?? (object)this), source,
+                size.Width + margin * 2, size.Height + margin * 2, () =>
+                {
+                    var bitmap = new Bitmap(size.Width + margin * 2, size.Height + margin * 2, PixelFormat.Format32bppPArgb);
+                    using (var lg = Graphics.FromImage(bitmap))
+                    {
+                        Ui.HighQuality(lg);
+                        DrawCoverAt(lg, new Rectangle(margin, margin, size.Width, size.Height), poster, badge);
+                    }
+                    return bitmap;
+                });
+        }
+
+        static void DrawCoverAt(Graphics g, Rectangle rect, Bitmap poster, Image badge)
+        {
             float r = Ui.F(12);
             // A soft shadow below the cover.
             for (int i = 4; i >= 1; i--)
@@ -377,25 +510,25 @@ namespace CrossCrease
             }
             using (var path = Ui.Rounded(rect, r))
             {
-                if (Poster != null)
-                    using (var texture = new TextureBrush(Poster, WrapMode.Clamp))
+                if (poster != null)
+                    using (var texture = new TextureBrush(poster, WrapMode.Clamp))
                     {
                         texture.TranslateTransform(rect.X, rect.Y);
-                        texture.ScaleTransform(rect.Width / (float)Poster.Width, rect.Height / (float)Poster.Height);
+                        texture.ScaleTransform(rect.Width / (float)poster.Width, rect.Height / (float)poster.Height);
                         g.FillPath(texture, path);
                     }
-                if (Badge != null && Badge.Width > 0 && Badge.Height > 0)
+                if (badge != null && badge.Width > 0 && badge.Height > 0)
                 {
                     var clip = g.Clip;
                     g.SetClip(path);
-                    float bw = rect.Width * 0.86f, bh = bw * Badge.Height / Badge.Width;
-                    if (bh > rect.Height * 0.34f) { bh = rect.Height * 0.34f; bw = bh * Badge.Width / Badge.Height; }
+                    float bw = rect.Width * 0.86f, bh = bw * badge.Height / badge.Width;
+                    if (bh > rect.Height * 0.34f) { bh = rect.Height * 0.34f; bw = bh * badge.Width / badge.Height; }
                     float pad = Ui.F(10), band = bh + pad * 2f, fade = Ui.F(28), top = rect.Bottom - band;
                     using (var shade = new LinearGradientBrush(new RectangleF(rect.X, top - fade, rect.Width, fade + 1), Color.FromArgb(0, 8, 10, 14), Color.FromArgb(225, 8, 10, 14), 90f))
                         g.FillRectangle(shade, rect.X, top - fade, rect.Width, fade);
                     using (var solid = new SolidBrush(Color.FromArgb(225, 8, 10, 14)))
                         g.FillRectangle(solid, rect.X, top, rect.Width, band + 1);
-                    g.DrawImage(Badge, Rectangle.Round(new RectangleF(rect.X + (rect.Width - bw) / 2f, top + pad, bw, bh)));
+                    g.DrawImage(badge, Rectangle.Round(new RectangleF(rect.X + (rect.Width - bw) / 2f, top + pad, bw, bh)));
                     g.Clip = clip;
                 }
                 using (var sheen = new LinearGradientBrush(rect, Color.FromArgb(34, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 70f))
@@ -413,7 +546,6 @@ namespace CrossCrease
             using (var titleFont = Ui.HeavyFont(28f))
             using (var stateFont = new Font("Segoe UI Semibold", 10f, FontStyle.Bold))
             using (var detailFont = new Font("Segoe UI", 9f))
-            using (var aboutFont = new Font("Segoe UI", 10.5f))
             {
                 // Eyebrow: system, season, the website's word for how far the game is.
                 var parts = new List<string>();
@@ -439,7 +571,7 @@ namespace CrossCrease
                     {
                         using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, Ui.F(1))))
                             g.DrawLine(pen, divider, mid - Ui.F(15), divider, mid + Ui.F(15));
-                        g.DrawImage(CreditsLogo, lx, mid - lh / 2f, lw, lh);
+                        g.DrawImageUnscaled(LogoLayer(CreditsLogo), (int)Math.Round(lx), (int)Math.Round(mid - lh / 2f));
                     }
                 }
 
@@ -462,24 +594,15 @@ namespace CrossCrease
                         NoteClip(g, Detail, detailFont, area, false);
                     }
 
-                // About, under the buttons: up to two lines (three when there is no numbers strip).
-                string about = Info != null && !string.IsNullOrWhiteSpace(Info.About) ? Info.About : Item.Profile.description;
+                // About, under the buttons, in full (the spotlight grows to fit it).
+                string about = About;
                 if (!string.IsNullOrWhiteSpace(about))
-                {
-                    int top = PadY + Ui.S(118) + Ui.S(46) + Ui.S(18);
-                    int lines = 2;
-                    int lineHeight = (int)Math.Ceiling(aboutFont.GetHeight(g));
-                    int width = Math.Min(right - x, Ui.S(640));
-                    using (var format = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit })
                     using (var brush = new SolidBrush(Color.FromArgb(204, 214, 227)))
-                    {
-                        var area = new RectangleF(x, top, width, lineHeight * lines + 1);
-                        g.DrawString(about, aboutFont, brush, area, format);
-                        NoteClip(g, about, aboutFont, area, true);
-                    }
-                }
+                        g.DrawString(about, AboutFont, brush, new RectangleF(x, AboutTop, AboutWidth, SpotHeight - AboutTop));
             }
         }
+
+        Rectangle HoverRect(Rectangle r) { return new Rectangle(r.X - Ui.S(8), r.Y + 1, r.Width + Ui.S(16), r.Height - 1); }
 
         // The activity under the spotlight as a plain scoreboard: a heading with how many are online,
         // then one line a game: Live or Final, the players either side of the score, mode and time.
@@ -516,9 +639,6 @@ namespace CrossCrease
                     {
                         var card = cards[i];
                         var r = card.Rect;
-                        if (i == hoverCard)
-                            using (var path = Ui.Rounded(new Rectangle(r.X - Ui.S(8), r.Y + 1, r.Width + Ui.S(16), r.Height - 1), Ui.F(6)))
-                            using (var hover = new SolidBrush(Color.FromArgb(14, 255, 255, 255))) g.FillPath(hover, path);
                         if (i > 0) g.DrawLine(line, r.X, r.Y, r.Right, r.Y);
                         int y = r.Y, h = r.Height;
                         string home, away, detail; int hs, aws; bool scored, live = card.Kind == CardKind.Live, starting = false;
