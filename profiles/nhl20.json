@@ -2,22 +2,60 @@
   "id": "nhl20",
   "name": "NHL 20",
   "system": "PlayStation 4",
-  "description": "CrossCrease NHL 20, early support. Set up installs the game from your own .pkg files; the launcher downloads the CrossCrease runtime and Play starts the game in it, offline. NHL 20 is new to CrossCrease and may not run properly yet.",
-  "package_feed": "https://github.com/CrossCrease/nhl17/releases/latest/download/crosscrease-nhl17-feed.json",
-  "packages": ["runtime"],
-  "runtime_name": "CrossCrease runtime",
-  "executable": "{package:runtime}\\runtime\\shadPS4.exe",
-  "arguments_template": "-g \"{required_file}\"",
+  "description": "CrossCrease NHL 20, early support. Set up installs the game from your own .pkg files; the launcher downloads the CrossCrease NHL 20 runtime, which includes the online connection files. Play starts the base game (1.00) on the CrossCrease server, so you can play Online Versus. NHL 20 is new to CrossCrease and may not run properly yet.",
+  "package_feed": "https://github.com/CrossCrease/nhl20/releases/latest/download/crosscrease-nhl20-feed.json",
+  "packages": ["nhl20-runtime"],
+  "minimum_versions": { "nhl20-runtime": "0.1.0" },
+  "runtime_name": "CrossCrease NHL 20 runtime",
+  "executable": "{package:nhl20-runtime}\\tools\\crosscrease-nhl20.exe",
+  "arguments_template": "play -Game \"{required_file}\" -DataDirectory \"{data}\" -ServerAddress \"{setting:server_address}\" -OnlineId \"{setting:online_id}\"",
   "working_directory": "{data}",
   "required_file_relative": "eboot.bin",
   "search_roots": [
-    "%USERPROFILE%\\Documents\\CrossCrease\\NHL 20"
+    "%USERPROFILE%\\Documents\\CrossCrease\\NHL 20",
+    "%USERPROFILE%\\Documents\\CrossCrease\\NHL 20\\CUSA15447"
   ],
   "package_install": {
     "format": "ps4_pkg",
     "title_pattern": "^NHL\\W*20\\b",
     "folder": "%USERPROFILE%\\Documents\\CrossCrease\\NHL 20"
   },
+  "settings": [
+    {
+      "id": "online_id",
+      "label": "Online ID",
+      "description": "Your name online in NHL 20: 3 to 16 letters, numbers, - or _.",
+      "pattern": "^[a-zA-Z0-9_-]{3,16}$"
+    },
+    {
+      "id": "password",
+      "label": "Password",
+      "description": "Protects your online ID on the NHL 20 server: 8 to 64 characters, no \\ \" { or }. The first time you play with a new online ID, this becomes its password.",
+      "pattern": "^[^\"\\\\{}]{8,64}$",
+      "secret": true
+    },
+    {
+      "id": "server_address",
+      "label": "Server",
+      "description": "Type default to use the CrossCrease server, or enter a host name or IP address.",
+      "pattern": "^[a-zA-Z0-9.:-]{1,253}$",
+      "default": "default",
+      "advanced": true
+    }
+  ],
+  "play_settings": ["online_id", "password", "server_address"],
+  "toggles": [
+    {
+      "id": "use_update",
+      "label": "Start with the game update",
+      "description": "Off by default: CrossCrease plays the base game (1.00), the only version that plays online on the CrossCrease server. Turn it on to use an update next to the game; online play then does not work.",
+      "default": false,
+      "revision": 1,
+      "requires": "game_update",
+      "arguments_off": "-BaseOnly",
+      "launches": ["play"]
+    }
+  ],
   "crash_reports": {
     "crash_file": "{data}\\user\\log\\crash.txt",
     "log_files": ["{data}\\user\\log\\shad_log.txt"]

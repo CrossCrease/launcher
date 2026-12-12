@@ -4,6 +4,14 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **NHL 20 gets its own runtime and online play.** The NHL 20 profile now installs the CrossCrease NHL 20 runtime
+  from `CrossCrease/nhl20` (package `nhl20-runtime`, needs 0.1.0) instead of the NHL 17 runtime, and **Play** starts
+  the base game (1.00) on the CrossCrease NHL 20 server through `tools\crosscrease-nhl20.exe`, with Online ID,
+  Password and Server settings like NHL 17 and "Start with the game update" (off by default; online needs 1.00).
+  The package has its own id because the NHL 17 runtime (0.4.x) that NHL 20 used until now would count as newer
+  than NHL 20's 0.1.0; that old download is no longer used for NHL 20. Tested with a local feed: Download runtime
+  installed 0.1.0 next to an old 0.4.17, and Play signed in to a local NHL 20 server.
+
 ## 0.18.0 — Friends, Players and Leaderboards
 
 The friends list moves into the launcher, beside new Online, Players and Leaderboards pages and a calmer library.
