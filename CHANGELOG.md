@@ -12,9 +12,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   more **All stats** buttons). The player list no longer says "0 games".
 - **Library spotlight:** the selected game fills the top of the library: a large cover, system and season, the
   website's word for how far it is ("Playable"), its state and version, a larger Play button and Game settings,
-  and the website's description, with the game's art soft on the right. Games with a CrossCrease server show an
-  **Activity** row under it: games running now (one team a line with the score; click to watch), players online,
-  and the latest results by player (teams on hover). Text cut short shows in full on hover.
+  and the website's description, with the game's art soft on the right. Games with a CrossCrease server show a
+  short scoreboard under it, **On the server**: how many players are online, then one line a game, live games first
+  and then the latest results, with the players either side of the score (the teams they play as on hover), mode
+  and time; a click opens the Online page. Text cut short shows in full on hover.
 - **Library shelves:** covers sit on two shelves, Ready to play and Set up to play. A filter (All, Ready to play,
   Needs setup) appears once the library has more than six games.
 - **Friends online count:** when friends are online, the friends button shows a green dot and how many.
