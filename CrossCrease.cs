@@ -1321,6 +1321,10 @@ namespace CrossCrease
         }
         int Lead { get { return topPanel != null ? topHeight : 0; } }
 
+        // From the top panel's bottom to below the first row of covers: what must stay in view under it.
+        public int FirstRowSpan { get { return HeaderHeight + (shelvesShown ? ShelfHeadHeight : 0) + CardHeight + Ui.S(14); } }
+        bool shelvesShown;
+
         void PlaceTop()
         {
             if (topPanel == null) return;
@@ -1392,6 +1396,7 @@ namespace CrossCrease
                 groups.Add(new KeyValuePair<Shelf, List<int>>(null, all));
             }
             int y = Lead + HeaderHeight;
+            if (apply) shelvesShown = groups.Count > 0 && groups[0].Key != null;
             foreach (var group in groups)
             {
                 if (group.Key != null) { group.Key.Y = y; newShelves.Add(group.Key); y += ShelfHeadHeight; }
@@ -2460,6 +2465,9 @@ namespace CrossCrease
             hero.LiveClicked += delegate { OpenOnline(); };
             hero.ResultsClicked += delegate { OpenOnline(); };
             library.TopPanel = hero; // scrolls with the covers
+            hero.Room = () => library.Height - library.FirstRowSpan;
+            int roomHeight = -1;
+            library.SizeChanged += delegate { if (library.Height != roomHeight) { roomHeight = library.Height; hero.RoomChanged(); } };
             library.TopThumb = hero.SetThumb;
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };

@@ -56,7 +56,7 @@ namespace CrossCrease
         int infoX, infoRight;
         enum CardKind { Live, Result }
         // One line of the activity list under the spotlight: a game being played or a finished one.
-        sealed class ActivityCard { public CardKind Kind; public int Index; public Rectangle Rect; }
+        sealed class ActivityCard { public CardKind Kind; public int Index; public Rectangle Rect; public bool Compact; }
         readonly List<ActivityCard> cards = new List<ActivityCard>();
         int hoverCard = -1, hoverClip = -1;
         // Text drawn shorter than it is (ending in "..."): where, and the whole text, shown on hover.
@@ -101,7 +101,12 @@ namespace CrossCrease
         int RowHeight { get { return Ui.S(36); } }
         const int ActivityRows = 4;
         int ActivityHeight { get { return Ui.S(34) + Math.Max(1, cards.Count) * RowHeight + Ui.S(22); } }
-        bool HasActivity { get { return Server; } }
+        bool HasActivity { get { return Server && rowsRoom > 0; } }
+        int rowsRoom = ActivityRows;
+
+        // How tall the spotlight may be so the library's first row of covers stays in view (set by the
+        // library; null: no limit). The scoreboard shows as many rows as fit, none when even one does not.
+        public Func<int> Room;
         // A larger render of the cover for the art behind the spotlight's right side.
         public Bitmap Art;
         public Size PosterSize { get { int h = BaseHeight - PadY * 2; return new Size(h * 2 / 3, h); } }
@@ -164,25 +169,108 @@ namespace CrossCrease
 
             // Under the spotlight, a short scoreboard: games being played, then the latest results.
             cards.Clear();
-            if (Server)
+            rowsRoom = ActivityRows;
+            if (Server && Room != null)
+            {
+                int room = Room() - SpotHeight - Ui.S(34) - Ui.S(22);
+                rowsRoom = Math.Max(0, Math.Min(ActivityRows, room / RowHeight));
+            }
+            if (HasActivity)
             {
                 int width = Math.Min(Width - PadX * 2, Ui.S(760)), y = SpotHeight + Ui.S(34);
-                for (int i = 0; i < Info.Live.Count && cards.Count < ActivityRows; i++)
+                for (int i = 0; i < Info.Live.Count && cards.Count < rowsRoom; i++)
                     cards.Add(new ActivityCard { Kind = CardKind.Live, Index = i });
-                for (int i = 0; i < Info.Results.Count && cards.Count < ActivityRows; i++)
+                for (int i = 0; i < Info.Results.Count && cards.Count < rowsRoom; i++)
                     cards.Add(new ActivityCard { Kind = CardKind.Result, Index = i });
                 foreach (var card in cards) { card.Rect = new Rectangle(PadX, y, width, RowHeight); y += RowHeight; }
             }
+            else if (Server && Info != null)
+            {
+                // No room for the scoreboard under the spotlight: one line in the spotlight itself, under the
+                // description (players online and the live or latest game), when it fits there.
+                int top = AboutTop + (about > 0 ? about + Ui.S(12) : 0), lineHeight = Ui.S(28);
+                if (top + lineHeight <= SpotHeight - Ui.S(4))
+                {
+                    var card = new ActivityCard { Compact = true, Rect = new Rectangle(infoX, top, Math.Min(infoRight - infoX, Ui.S(640)), lineHeight) };
+                    card.Kind = Info.Live.Count > 0 ? CardKind.Live : CardKind.Result;
+                    if (Info.Live.Count > 0 || Info.Results.Count > 0 || Info.Online > 0) cards.Add(card);
+                }
+            }
             int height = SpotHeight + (HasActivity ? ActivityHeight : 0);
-            if (Height != height) Height = height; // lays out again at the new height
-            DisposeCache();
+            laidOutWidth = Width;
+            if (naturalHeight != height || cache != null && cache.Height != height) DisposeCache();
+            naturalHeight = height;
+            GlideTo(height);
         }
+
+        // ----- the height glides from one game's to the next (the covers below move with it) -----------
+
+        int naturalHeight, laidOutWidth = -1;
+        float shownHeight, heightSpeed;
+        bool gliding;
+        long lastGlide;
+        readonly System.Diagnostics.Stopwatch glideClock = System.Diagnostics.Stopwatch.StartNew();
+        Func<bool> glideStep;
+
+        void GlideTo(int height)
+        {
+            bool resized = laidOutWidthChanged;
+            laidOutWidthChanged = false;
+            if (Height == height && !gliding) return;
+            // At start, hidden, or after a window resize: straight to the new height.
+            if (!IsHandleCreated || !Visible || Height <= 1 || resized)
+            {
+                gliding = false;
+                shownHeight = height; heightSpeed = 0;
+                Height = height;
+                return;
+            }
+            if (!gliding)
+            {
+                shownHeight = Height; heightSpeed = 0;
+                lastGlide = glideClock.ElapsedTicks;
+                gliding = true;
+                if (glideStep == null) glideStep = StepGlide;
+                Animator.Run(glideStep);
+            }
+        }
+
+        bool StepGlide()
+        {
+            if (!gliding || IsDisposed) return gliding = false;
+            long now = glideClock.ElapsedTicks;
+            float dt = Math.Min(0.05f, (now - lastGlide) / (float)System.Diagnostics.Stopwatch.Frequency);
+            lastGlide = now;
+            if (dt <= 0f) return true;
+            FrameClock.Spring(ref shownHeight, ref heightSpeed, naturalHeight, 20f, dt);
+            if (Math.Abs(shownHeight - naturalHeight) < 0.5f && Math.Abs(heightSpeed) < 8f) { shownHeight = naturalHeight; heightSpeed = 0; gliding = false; }
+            int h = (int)Math.Round(shownHeight);
+            if (Height != h) Height = h;
+            return gliding;
+        }
+
+        bool laidOutWidthChanged;
 
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            if (Width != laidOutWidth)
+            {
+                // A new width lays everything out again (and the height follows at once).
+                laidOutWidthChanged = laidOutWidth >= 0;
+                PerformLayout();
+                Invalidate(true);
+            }
+            else Invalidate(); // only the height moved: the stored picture is shown at the new height
+        }
+
+        // The library's room changed (window height): fit the scoreboard again.
+        public void RoomChanged()
+        {
+            int before = naturalHeight;
+            laidOutWidthChanged = true;
             PerformLayout();
-            Invalidate(true);
+            if (naturalHeight != before) Invalidate(true);
         }
 
         void DisposeCache()
@@ -249,6 +337,17 @@ namespace CrossCrease
             if (Width <= 0 || Height <= 0) return;
             if (cache == null) cache = Render();
             e.Graphics.DrawImageUnscaled(cache, 0, 0);
+            if (Height > cache.Height)
+                // Shrinking towards a shorter spotlight: below the picture is the library's colour, which the
+                // picture already fades into.
+                using (var below = new SolidBrush(Ui.LibraryTop)) e.Graphics.FillRectangle(below, 0, cache.Height, Width, Height - cache.Height);
+            else if (Height < cache.Height)
+            {
+                // Growing (the scoreboard opening): the cut edge fades into the library.
+                int fade = Math.Min(Height, Ui.S(48));
+                using (var down = new LinearGradientBrush(new Rectangle(0, Height - fade - 1, Width, fade + 2), Color.FromArgb(0, Ui.LibraryTop), Ui.LibraryTop, 90f))
+                    e.Graphics.FillRectangle(down, 0, Height - fade, Width, fade);
+            }
             if (hoverCard >= 0 && hoverCard < cards.Count)
                 using (var path = Ui.Rounded(HoverRect(cards[hoverCard].Rect), Ui.F(6)))
                 using (var hover = new SolidBrush(Color.FromArgb(14, 255, 255, 255)))
@@ -280,7 +379,7 @@ namespace CrossCrease
 
         Bitmap Render()
         {
-            int w = Width, h = Height;
+            int w = Width, h = Math.Max(1, naturalHeight > 0 ? naturalHeight : Height);
             var bitmap = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
             clipped.Clear();
             using (var g = Graphics.FromImage(bitmap))
@@ -606,8 +705,61 @@ namespace CrossCrease
 
         // The activity under the spotlight as a plain scoreboard: a heading with how many are online,
         // then one line a game: Live or Final, the players either side of the score, mode and time.
+        // The one-line summary: "● 4 players online  ·  Final  Toast 1 – 2 WetBread  ·  Online Versus · 2 h ago".
+        void DrawCompact(Graphics g, ActivityCard card)
+        {
+            var r = card.Rect;
+            using (var font = new Font("Segoe UI", 9.5f))
+            using (var bold = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            using (var format = (StringFormat)StringFormat.GenericTypographic.Clone())
+            {
+                format.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
+                float x = r.X, right = r.Right;
+                // One baseline for every part (both fonts are the same size).
+                float top = r.Y + (r.Height - font.GetHeight(g)) / 2f;
+                Func<string, Font, Color, bool> part = (text, f, color) =>
+                {
+                    float w = g.MeasureString(text, f, int.MaxValue, format).Width;
+                    if (x + w > right) return false;
+                    using (var brush = new SolidBrush(color)) g.DrawString(text, f, brush, (float)Math.Round(x), (float)Math.Round(top), format);
+                    x += w;
+                    return true;
+                };
+                Func<bool> gap = () =>
+                {
+                    float d = Ui.F(3);
+                    if (x + Ui.F(24) > right) return false;
+                    x += Ui.F(10);
+                    using (var dim = new SolidBrush(Ui.Dim)) g.FillEllipse(dim, x, r.Y + r.Height / 2f - d / 2f, d, d);
+                    x += d + Ui.F(10);
+                    return true;
+                };
+                Action<Color> dot = color =>
+                {
+                    float d = Ui.F(7);
+                    using (var brush = new SolidBrush(color)) g.FillEllipse(brush, x, r.Y + r.Height / 2f - d / 2f, d, d);
+                    x += d + Ui.F(7);
+                };
+                if (Info.Online > 0)
+                {
+                    dot(Ui.Green);
+                    part(Info.Online == 1 ? "1 player online" : Info.Online.ToString("N0", CultureInfo.InvariantCulture) + " players online", font, Ui.Mix(Ui.Green, Ui.Text, 0.35f));
+                }
+                else part("On the server", font, Ui.Muted);
+                string home = null, away = null, detail = null; int hs = 0, aws = 0; bool scored = false, live = false, starting = false;
+                if (Info.Live.Count > 0) { var m = Info.Live[0]; home = m.Home; away = m.Away; detail = m.Detail; hs = m.HomeScore; aws = m.AwayScore; scored = m.Scored; starting = m.Starting; live = true; }
+                else if (Info.Results.Count > 0) { var m = Info.Results[0]; home = m.Home; away = m.Away; detail = m.Detail; hs = m.HomeScore; aws = m.AwayScore; scored = m.Scored; }
+                if (home == null || !gap()) return;
+                if (live) { dot(Color.FromArgb(235, 84, 84)); if (!part("Live  ", font, Color.FromArgb(255, 140, 140))) return; }
+                else if (!part("Latest  ", font, Ui.Muted)) return;
+                if (!part(starting ? "game starting" : home + "  " + (scored ? hs + " \u2013 " + aws : "v") + "  " + away, bold, Ui.Text)) return;
+                if (!string.IsNullOrEmpty(detail) && gap()) part(detail, font, Ui.Muted);
+            }
+        }
+
         void DrawCards(Graphics g)
         {
+            if (cards.Count == 1 && cards[0].Compact) { DrawCompact(g, cards[0]); return; }
             if (!HasActivity) return;
             using (var headFont = new Font("Segoe UI Semibold", 11f, FontStyle.Bold))
             using (var countFont = new Font("Segoe UI", 9.5f))
