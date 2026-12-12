@@ -270,6 +270,9 @@ namespace CrossCrease
 
         float scrollPos, scrollTarget, scrollSpeed;
         bool scrolling;
+        // True while the page glides: pages hold back their own small repaints (pulsing dots, rinks) meanwhile,
+        // so every frame of the glide only draws the newly shown strip.
+        protected bool Scrolling { get { return scrolling; } }
         long lastStep;
         readonly Stopwatch scrollClock = Stopwatch.StartNew();
         readonly Func<bool> scrollStep;
@@ -294,13 +297,10 @@ namespace CrossCrease
             long now = scrollClock.ElapsedTicks;
             float dt = Math.Min(0.05f, (now - lastStep) / (float)Stopwatch.Frequency);
             lastStep = now;
-            // A critically damped spring: quick start, soft landing, no overshoot.
-            const float omega = 22f;
-            float offset = scrollPos - scrollTarget;
-            float accel = -omega * omega * offset - 2f * omega * scrollSpeed;
-            scrollSpeed += accel * dt;
-            scrollPos += scrollSpeed * dt;
-            bool done = Math.Abs(scrollPos - scrollTarget) < 0.5f && Math.Abs(scrollSpeed) < 20f;
+            if (dt <= 0f) return true;
+            // The library's spring (exact, critically damped): quick start, soft landing, no overshoot.
+            FrameClock.Spring(ref scrollPos, ref scrollSpeed, scrollTarget, 22f, dt);
+            bool done = Math.Abs(scrollPos - scrollTarget) < 0.5f && Math.Abs(scrollSpeed) < 8f;
             if (done) scrollPos = scrollTarget;
             MoveTo((int)Math.Round(scrollPos));
             if (done)
@@ -311,7 +311,8 @@ namespace CrossCrease
                 if (now2 != hovered) { hovered = now2; Invalidate(); }
                 Cursor = now2 != null && now2.Click != null ? Cursors.Hand : Cursors.Default;
             }
-            Update();
+            // Painted by the window's message loop right after this step, as the library is (painting here,
+            // inside the frame loop, made every twentieth frame or so wait for one more screen refresh).
             return scrolling;
         }
 
@@ -323,7 +324,9 @@ namespace CrossCrease
             if (dy == 0) return;
             scroll = target;
             int top = FixedTop, view = Height - top;
-            if (buffer == null || !WashScrolls || Math.Abs(dy) >= view || !stale.IsEmpty)
+            // Something already waiting to be drawn moves with the page.
+            var waiting = stale.IsEmpty ? Rectangle.Empty : Rectangle.Intersect(new Rectangle(stale.X, stale.Y - dy, stale.Width, stale.Height), new Rectangle(0, top, Width, view));
+            if (buffer == null || !WashScrolls || Math.Abs(dy) >= view || waiting.Height > view / 3)
             {
                 stale = ClientRectangle;
                 Show();
@@ -338,7 +341,7 @@ namespace CrossCrease
             }
             finally { g.ReleaseHdc(dc); }
             var strip = dy > 0 ? new Rectangle(0, Height - dy, Width, dy) : new Rectangle(0, top, Width, -dy);
-            stale = strip;
+            stale = waiting.IsEmpty ? strip : Rectangle.Union(strip, waiting);
             columnStale = true;
             Show();
         }
@@ -386,7 +389,7 @@ namespace CrossCrease
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            ScrollTo((scrolling ? scrollTarget : scroll) - e.Delta * Ui.S(110) / 120f);
+            ScrollTo((scrolling ? scrollTarget : scroll) - e.Delta * Ui.S(150) / 120f); // as far as the library goes
         }
 
         protected override void OnKeyDown(KeyEventArgs e)

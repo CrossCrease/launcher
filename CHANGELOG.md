@@ -14,7 +14,9 @@ The friends list moves into the launcher, beside new Online, Players and Leaderb
   its picture and, while scrolling, draws only the strip that comes into view (1–2 ms a frame instead of 10–17 ms).
   Switching games no longer redraws the whole spotlight: each game's blurred backdrop, art and cover are made once
   (ahead of time, shortly after start) and reused, and hovering a scoreboard row only draws its highlight. Pages
-  share their fonts and keep parsed times, and player avatars are drawn once.
+  share their fonts and keep parsed times, and player avatars are drawn once. The pages glide exactly like the library
+  (same spring, same distance per wheel notch), and the Online page's live dots and rinks wait while it glides, so
+  they no longer make a scroll frame redraw the whole page.
 - **Full description in the spotlight:** the game's description is never cut short; the spotlight grows to fit it.
   No more hover tooltips on the description or on the scoreboard rows.
 - **Library scrolls as one page:** the selected game's spotlight and its scoreboard scroll together with the covers,
