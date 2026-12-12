@@ -68,10 +68,11 @@ namespace CrossCrease
             livePoll.Tick += delegate { PollRinks(); };
             pulse.Tick += delegate
             {
+                if (Scrolling) return;
                 RecordingPulse = (float)((Environment.TickCount % 1600) / 1600.0);
                 foreach (var r in RecordingAreas) Invalidate(Rectangle.Inflate(r, 2, 2));
             };
-            frame.Tick += delegate { foreach (var rink in rinks.Values) if (!rink.Area.IsEmpty) Invalidate(rink.Area); };
+            frame.Tick += delegate { if (Scrolling) return; foreach (var rink in rinks.Values) if (!rink.Area.IsEmpty) Invalidate(rink.Area); };
         }
 
         public bool Active
