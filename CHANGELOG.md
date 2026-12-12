@@ -20,7 +20,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   description shows the players online and the latest game.
 - The friends list also shows the players of the CrossCrease game servers who have not joined CrossCreaseNet
   yet ("Not on CrossCreaseNet yet"): online first, with their game and when they were last on. Their stats open
-  from the list; they can be added as friends once they join.
+  from the list; they can be added as friends once they join. Only accounts linked to a CrossCreaseNet ID count as
+  joined (the ID service lists them all), never a matching name.
 - **Full description in the spotlight:** the game's description is never cut short; the spotlight grows to fit it.
   No more hover tooltips on the description or on the scoreboard rows.
 - **Rank leaderboard lists everyone with a rating:** every player who has played a Competitive game is in the table,

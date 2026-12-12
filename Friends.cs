@@ -38,6 +38,9 @@ namespace CrossCrease
         public List<FriendPerson> Everyone = new List<FriendPerson>();
         public Dictionary<string, string> SelfLinks = new Dictionary<string, string>();
         public string SelfName = "";
+        // Every game account linked to any CrossCreaseNet ID ("game\nname"), from the ID service; null
+        // from an older service, which does not send it.
+        public HashSet<string> Linked;
         public int OnlineCount, EveryoneTotal, Registered;
     }
 
@@ -230,6 +233,11 @@ namespace CrossCrease
                 {
                     foreach (var p in Items(answer, "online")) snap.OnlineNow.Add(Person(p, null));
                     snap.OnlineCount = Int(answer, "onlineCount");
+                    if (answer.ContainsKey("linked"))
+                    {
+                        snap.Linked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var l in Items(answer, "linked")) snap.Linked.Add(CrossCreaseId.Str(l, "game") + "\n" + CrossCreaseId.Str(l, "name"));
+                    }
                     snap.Registered = Int(answer, "registered");
                 }
                 var page = Items(answer, "players");
@@ -571,7 +579,9 @@ namespace CrossCrease
         {
             var list = new List<FriendPerson>();
             if (snap == null) return list;
-            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // The ID service's list of every linked account; an older service sends none, and then the
+            // accounts of the IDs loaded so far stand in.
+            var taken = new HashSet<string>(snap.Linked ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase);
             Action<Dictionary<string, string>> take = links => { foreach (var l in links) taken.Add(l.Key + "\n" + l.Value); };
             take(snap.SelfLinks);
             foreach (var group in new[] { snap.Friends, snap.Incoming, snap.Outgoing, snap.OnlineNow, snap.Everyone })
