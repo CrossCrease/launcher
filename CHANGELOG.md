@@ -4,6 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Game stats on the Online page:** every finished game with saved stats has a **Game stats** button under
+  Latest results that opens its team stats and goals, as on crosscrease.com; the Players page's games have the same
+  button instead of a small arrow.
 - **Rank leaderboard:** the rank bar on the Leaderboards page is now a regular table of the ranked players, highest
   rating first (rank, rating, best, games, record, goals, streak; any column sorts).
 - **Players page (was Stats), calmer:** the tabs sit in the middle of the top bar and Stats is now called

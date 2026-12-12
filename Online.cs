@@ -45,6 +45,7 @@ namespace CrossCrease
 
     sealed class OnlineView : Canvas
     {
+        readonly HashSet<string> openResults = new HashSet<string>(); // finished games whose saved stats are open
         readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = 10000 };   // the website keeps answers 10 s
         readonly System.Windows.Forms.Timer livePoll = new System.Windows.Forms.Timer { Interval = 500 }; // open rinks, like the website
         readonly System.Windows.Forms.Timer frame = new System.Windows.Forms.Timer { Interval = 33 };     // rink playback
@@ -420,9 +421,17 @@ namespace CrossCrease
             return r.Bottom;
         }
 
+        // A finished game: the teams and players either side of the score, mode and when; a Game stats
+        // button opens the stats the game saved (team stats and goals) under it, as on crosscrease.com.
         int DrawResult(Graphics g, Dictionary<string, object> m, Rectangle r)
         {
             string game = Web.Str(m, "game");
+            var saved = Web.Obj(m, "teamStats");
+            bool hasStats = saved != null && (Web.Obj(saved, "values") != null && Web.Obj(saved, "values").Count > 0 || Web.Arr(saved, "goals").Count > 0);
+            string key = game + ":" + Web.Str(m, "id");
+            bool open = hasStats && openResults.Contains(key);
+            var head = r;
+            if (open) r = new Rectangle(r.X, r.Y, r.Width, r.Height + BoxScoreHeight(g, saved));
             Card(g, r, false, 8);
             var sides = Web.Items(m, "sides");
             var home = sides.Count > 0 ? sides[0] : null;
@@ -436,10 +445,10 @@ namespace CrossCrease
             using (var small = new Font("Segoe UI", 9f))
             using (var score = new Font("Segoe UI", 13f, FontStyle.Bold))
             {
-                int x = r.X + Ui.S(18), cy = r.Y + r.Height / 2;
+                int x = r.X + Ui.S(18), cy = head.Y + head.Height / 2;
                 int tagW = GameTag(g, game, x, cy - Ui.S(10));
                 int left = x + Math.Max(tagW, Ui.S(62)) + Ui.S(14);
-                int right = r.Right - Ui.S(170);
+                int right = r.Right - Ui.S(294); // room for the Game stats button on every row, so the scores line up
                 int mid = left + (right - left) / 2;
                 string s = hasScore ? hs + " – " + aws : outcome == "forfeit" ? "Forfeit" : "No result";
                 int sw = Measure(g, s, score);
@@ -460,9 +469,17 @@ namespace CrossCrease
                 // Mode, extra time and when, on the right.
                 string extra = Web.Bool(m, "shootout") ? "SO" : Web.Bool(m, "overtime") ? "OT" : "";
                 string when = Web.Ago(Web.Time(m, "endedAt") ?? Web.Time(m, "startedAt"));
-                Text(g, Web.Str(m, "mode"), small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12), r.Right - right - Ui.S(28), small.Height), Ui.Muted, TextFormatFlags.Right);
-                Text(g, (extra.Length > 0 ? extra + " · " : "") + when, small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12) + small.Height + Ui.S(2), r.Right - right - Ui.S(28), small.Height), Ui.Dim, TextFormatFlags.Right);
+                int infoRight = r.Right - Ui.S(16);
+                if (hasStats)
+                {
+                    int bw = SmallButton(g, open ? "Hide stats" : "Game stats", infoRight, head.Y + (head.Height - Ui.S(32)) / 2,
+                        delegate { if (!openResults.Remove(key)) openResults.Add(key); Invalidate(); });
+                    infoRight -= bw + Ui.S(14);
+                }
+                Text(g, Web.Str(m, "mode"), small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12), infoRight - right - Ui.S(12), small.Height), Ui.Muted, TextFormatFlags.Right);
+                Text(g, (extra.Length > 0 ? extra + " · " : "") + when, small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12) + small.Height + Ui.S(2), infoRight - right - Ui.S(12), small.Height), Ui.Dim, TextFormatFlags.Right);
             }
+            if (open) BoxScore(g, saved, new Rectangle(r.X + Ui.S(18), head.Bottom, r.Width - Ui.S(36), r.Bottom - head.Bottom - Ui.S(14)), SideName(home, "Home"), SideName(away, "Away"));
             return r.Bottom;
         }
 
