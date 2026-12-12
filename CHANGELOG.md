@@ -12,7 +12,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   (ahead of time, shortly after start) and reused, and hovering a scoreboard row only draws its highlight. Pages
   share their fonts and keep parsed times, and player avatars are drawn once. The pages glide exactly like the library
   (same spring, same distance per wheel notch), and the Online page's live dots and rinks wait while it glides, so
-  they no longer make a scroll frame redraw the whole page.
+  they no longer make a scroll frame redraw the whole page. Pages no longer flash dark for a frame while scrolling, and
+  switching tabs shows the new page in one piece instead of a dark frame first.
 - **Full description in the spotlight:** the game's description is never cut short; the spotlight grows to fit it.
   No more hover tooltips on the description or on the scoreboard rows.
 - **Rank leaderboard lists everyone with a rating:** every player who has played a Competitive game is in the table,

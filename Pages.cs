@@ -166,6 +166,10 @@ namespace CrossCrease
         // Repaints the screen from the picture without drawing anything anew.
         void Show() { ownInvalidate = true; try { Invalidate(); } finally { ownInvalidate = false; } }
 
+        // The picture covers the whole page: no separate clearing first. (Windows' own double buffer is off,
+        // so a cleared background would reach the screen on its own and show as a dark flash.)
+        protected override void OnPaintBackground(PaintEventArgs e) { }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Width <= 0 || Height <= 0) return;
@@ -659,7 +663,29 @@ namespace CrossCrease
             return names;
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr window, IntPtr rect, IntPtr region, int flags);
+        const int SetRedraw = 0x000B, RedrawInvalidate = 0x1, RedrawAllChildren = 0x80, RedrawUpdateNow = 0x100;
+
         void ShowPage(LauncherPage page)
+        {
+            // The switch reaches the screen as one finished picture: drawing waits while pages are shown
+            // and hidden, then everything paints at once (pages show their last picture straight away).
+            // Shown piece by piece, the new page appeared as a dark frame first, then its parts.
+            bool hold = IsHandleCreated && Visible;
+            if (hold) SendMessage(Handle, SetRedraw, IntPtr.Zero, IntPtr.Zero);
+            try { SwitchPage(page); }
+            finally
+            {
+                if (hold)
+                {
+                    SendMessage(Handle, SetRedraw, (IntPtr)1, IntPtr.Zero);
+                    RedrawWindow(Handle, IntPtr.Zero, IntPtr.Zero, RedrawInvalidate | RedrawAllChildren | RedrawUpdateNow);
+                }
+            }
+        }
+
+        void SwitchPage(LauncherPage page)
         {
             currentPage = page;
             topBar.Page = page;
