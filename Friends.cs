@@ -22,6 +22,10 @@ namespace CrossCrease
         public string Id = "", Name = "", Status = "offline", Game = "", GameName = "", Where = "", Relation = "none";
         // The names this player uses in each game (game id -> name), to open their stats.
         public Dictionary<string, string> Links = new Dictionary<string, string>();
+        // A player of a game's server who has no CrossCreaseNet ID yet (from crosscrease.com's player
+        // list): shown so the list is complete, but nobody can add them until they join.
+        public bool NoId;
+        public DateTime? LastSeen;
         public bool Online { get { return Status != "offline" && Status.Length > 0; } }
     }
 
@@ -33,6 +37,7 @@ namespace CrossCrease
         public List<FriendPerson> OnlineNow = new List<FriendPerson>();
         public List<FriendPerson> Everyone = new List<FriendPerson>();
         public Dictionary<string, string> SelfLinks = new Dictionary<string, string>();
+        public string SelfName = "";
         public int OnlineCount, EveryoneTotal, Registered;
     }
 
@@ -189,6 +194,8 @@ namespace CrossCrease
                     if (error != null) { notice = error; noticeIsError = true; }
                     Rebuild();
                     if (CountsChanged != null) CountsChanged(this, EventArgs.Empty);
+                    // The game servers' players (kept a minute): the list shows them once loaded.
+                    PlayerDirectory.Refresh(this, delegate { if (snap != null) Rebuild(); });
                     if (again) { again = false; Reload(false); }
                 });
             }) { IsBackground = true };
@@ -204,7 +211,8 @@ namespace CrossCrease
             if (status != 200) { signedOut = status == 401 && Flag(answer, "signedOut"); error = CrossCreaseId.Problem(status, answer); return null; }
             var snap = new FriendsSnapshot();
             object self;
-            if (answer.TryGetValue("self", out self) && self is Dictionary<string, object>)
+            if (answer.TryGetValue("self", out self) && self is Dictionary<string, object>) snap.SelfName = CrossCreaseId.Str((Dictionary<string, object>)self, "name");
+            if (self is Dictionary<string, object>)
                 foreach (var link in Items((Dictionary<string, object>)self, "links")) snap.SelfLinks[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
             foreach (var f in Items(answer, "friends")) snap.Friends.Add(Person(f, "friend"));
             foreach (var f in Items(answer, "incoming")) snap.Incoming.Add(Person(f, "received"));
@@ -388,6 +396,7 @@ namespace CrossCrease
                 menu.Items.Add("View " + Games.Name(g) + " stats" + (n != p.Name ? " (" + n + ")" : ""), null,
                     delegate { if (StatsRequested != null) StatsRequested(this, new StatsEventArgs { Game = g, Name = n }); });
             }
+            if (p.NoId) { menu.Show(screen); return; } // no ID: nothing to add or block yet
             if (games.Count > 0) menu.Items.Add(new ToolStripSeparator());
             if (p.Relation == "friend")
             {
@@ -526,6 +535,14 @@ namespace CrossCrease
                         if (snap.Everyone.Count < snap.EveryoneTotal)
                             rows.Add(new Row { Kind = RowKind.Button, Text = "Show more players", Click = delegate { everyoneLimit += 50; Reload(false); } });
                     }
+                    var noId = WithoutId();
+                    if (noId.Count > 0)
+                    {
+                        AddHeader("Not on CrossCreaseNet yet", noId.Count.ToString());
+                        for (int i = 0; i < noId.Count && i < noIdLimit; i++) AddPerson(noId[i], "server");
+                        if (noId.Count > noIdLimit)
+                            rows.Add(new Row { Kind = RowKind.Button, Text = "Show more players", Click = delegate { noIdLimit += 50; Rebuild(); } });
+                    }
                 }
             }
             int y = Top0;
@@ -544,6 +561,38 @@ namespace CrossCrease
             contentHeight = y - Top0 + Ui.S(16);
             ClampScroll();
             Invalidate();
+        }
+
+        int noIdLimit = 20;
+
+        // The game servers' players whose name there belongs to no CrossCreaseNet ID that is listed:
+        // online first, then the most recently seen.
+        List<FriendPerson> WithoutId()
+        {
+            var list = new List<FriendPerson>();
+            if (snap == null) return list;
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Action<Dictionary<string, string>> take = links => { foreach (var l in links) taken.Add(l.Key + "\n" + l.Value); };
+            take(snap.SelfLinks);
+            foreach (var group in new[] { snap.Friends, snap.Incoming, snap.Outgoing, snap.OnlineNow, snap.Everyone })
+                foreach (var p in group) take(p.Links);
+            foreach (var game in PlayerDirectory.Games())
+                foreach (var entry in game.Value)
+                {
+                    string name = Web.Str(entry, "name");
+                    // This player's own accounts, also the ones not linked to the ID yet.
+                    if (name.Length == 0 || taken.Contains(game.Key + "\n" + name) || string.Equals(name, snap.SelfName, StringComparison.OrdinalIgnoreCase)) continue;
+                    var p = new FriendPerson { Name = name, Game = game.Key, NoId = true, Status = Web.Bool(entry, "online") ? "online" : "offline", LastSeen = Web.Time(entry, "lastSeen") };
+                    p.Links[game.Key] = name;
+                    list.Add(p);
+                }
+            list.Sort(delegate(FriendPerson a, FriendPerson b)
+            {
+                if (a.Online != b.Online) return a.Online ? -1 : 1;
+                int c = Nullable.Compare(b.LastSeen, a.LastSeen);
+                return c != 0 ? c : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+            return list;
         }
 
         void AddHeader(string text, string count) { rows.Add(new Row { Kind = RowKind.Header, Text = text, Count = count }); }
@@ -727,6 +776,7 @@ namespace CrossCrease
             if (row.Section == "incoming") return "Wants to be your friend";
             if (row.Section == "outgoing") return "Request sent";
             if (row.Section == "friend") return StatusText(p);
+            if (p.NoId) return p.Online ? StatusText(p) : GameLabel(p.Game) + (p.LastSeen.HasValue ? " \u00B7 last on " + Web.Ago(p.LastSeen) : "");
             if (p.Relation == "received") return "Wants to be your friend";
             if (p.Relation == "sent") return p.Online ? StatusText(p) + " \u00B7 request sent" : "Request sent";
             if (p.Relation == "friend") return p.Online ? StatusText(p) : "Friend";
@@ -864,7 +914,8 @@ namespace CrossCrease
             var p = row.Person;
             string relation = row.Section == "incoming" || p.Relation == "received" ? "Wants to be your friend"
                 : row.Section == "outgoing" || p.Relation == "sent" ? "Request sent"
-                : row.Section == "friend" || p.Relation == "friend" ? "Friend" : "";
+                : row.Section == "friend" || p.Relation == "friend" ? "Friend"
+                : p.NoId ? "Not on CrossCreaseNet yet" : "";
             var r = new Rectangle(Pad - Ui.S(10), row.Top - scroll, Width - Pad * 2 + Ui.S(20), row.Height);
             card.ShowFor(form, p, StatusText(p), StatusColor(p), relation, RectangleToScreen(r));
         }
