@@ -158,6 +158,8 @@ namespace CrossCrease
         // A password or other secret: typed into a masked box and stored encrypted for the
         // Windows user (DPAPI) in the game's settings.json.
         public bool secret { get; set; }
+        // Rarely changed (for example the server address): Game settings keeps it under "Advanced".
+        public bool advanced { get; set; }
         // Offered when the player changes a saved value (for example renaming an online ID on the server).
         public SettingChange on_change { get; set; }
     }
@@ -415,6 +417,32 @@ namespace CrossCrease
         }
 
         public static readonly Color Blue = Color.FromArgb(92, 170, 255);
+
+        // A player's round avatar: their initial on a colour of their own (from the id), tinted toward the theme.
+        public static void DrawAvatar(Graphics g, Rectangle a, string id, string name)
+        {
+            int hash = 0;
+            foreach (char c in id ?? name ?? "") hash = hash * 31 + c;
+            var color = Mix(FromHsl(Math.Abs(hash % 360), 0.38f, 0.40f), Theme, 0.15f);
+            using (var brush = new SolidBrush(color)) g.FillEllipse(brush, a);
+            string letter = !string.IsNullOrEmpty(name) ? name.Substring(0, 1).ToUpperInvariant() : "?";
+            using (var font = new Font("Segoe UI Semibold", Math.Max(7f, a.Height / Scale * 0.34f), FontStyle.Bold))
+                TextRenderer.DrawText(g, letter, font, a, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
+        }
+
+        // Two people (the friends icon), drawn as lines so it stays sharp at every scale.
+        public static void DrawPeople(Graphics g, Rectangle r, Color color)
+        {
+            float w = r.Width;
+            using (var pen = new Pen(color, F(1.6f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.DrawEllipse(pen, r.X + w * 0.12f, r.Y + w * 0.08f, w * 0.38f, w * 0.38f);
+                g.DrawArc(pen, r.X - w * 0.02f, r.Y + w * 0.56f, w * 0.66f, w * 0.7f, 195, 150);
+                g.DrawArc(pen, r.X + w * 0.56f, r.Y + w * 0.12f, w * 0.3f, w * 0.3f, 270, 220);
+                g.DrawArc(pen, r.X + w * 0.5f, r.Y + w * 0.6f, w * 0.52f, w * 0.6f, 230, 110);
+            }
+        }
 
         public static string StateCaption(LibraryItem item)
         {
@@ -855,61 +883,96 @@ namespace CrossCrease
         }
     }
 
+    public enum LauncherPage { Library, Online, Stats, Leaderboards }
+
+    // The top bar: logo, the page tabs (Library, Online, Stats), and on the right a launcher update
+    // when there is one, the player's CrossCreaseNet chip (avatar and name, or Join) and the friends
+    // button. The chip opens a menu that also holds the rarely needed tools (reload games, import a
+    // profile, the profiles folder).
     sealed class TopBar : Control
     {
-        public readonly FlatButton ImportButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Import profile" };
-        public readonly FlatButton RefreshButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Refresh" };
-        public readonly FlatButton FolderButton = new FlatButton { Kind = ButtonKind.Ghost, Text = "Profiles folder" };
         // Shown when a newer launcher release exists.
         public readonly FlatButton UpdateButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Launcher update", Visible = false };
-        // CrossCreaseNet: "Join CrossCreaseNet", or the signed-in CrossCrease name.
-        public readonly FlatButton IdButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Join CrossCreaseNet", Mark = ButtonMark.CrossCrease };
+
+        public event EventHandler<PageEventArgs> PageChosen;
+        public event EventHandler<PointEventArgs> ProfileClicked;
+        public event EventHandler FriendsClicked;
+
+        LauncherPage page = LauncherPage.Library;
+        string profileName, profileId; // null: not signed in to CrossCreaseNet
+        int requests;
+        bool friendsOpen;
+        object hot; // the tab (LauncherPage), "profile" or "friends" under the mouse
+        readonly Dictionary<LauncherPage, Rectangle> tabs = new Dictionary<LauncherPage, Rectangle>();
+        Rectangle profileBox, friendsBox;
+
+        public LauncherPage Page { get { return page; } set { page = value; Invalidate(); } }
+        public void SetProfile(string id, string name) { profileId = id; profileName = name; PerformLayout(); Invalidate(); }
+        // incoming: friend requests (amber badge); online: friends online now, shown beside the icon.
+        public void SetFriends(bool open, int incoming, int online)
+        {
+            bool relayout = (online > 0) != (friendsOnline > 0) || online.ToString().Length != friendsOnline.ToString().Length;
+            friendsOpen = open; requests = incoming; friendsOnline = online;
+            if (relayout) PerformLayout();
+            Invalidate();
+        }
+        int friendsOnline;
+
+        static Font CountFont() { return new Font("Segoe UI Semibold", 10f, FontStyle.Bold); }
 
         public TopBar()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Ui.S(54);
             BackColor = Ui.Background;
-            foreach (var button in new[] { ImportButton, RefreshButton, FolderButton, UpdateButton, IdButton })
-            {
-                button.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
-                Controls.Add(button);
-            }
+            UpdateButton.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
+            Controls.Add(UpdateButton);
         }
+
+        static Font TabFont() { return new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold); }
 
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            int h = Ui.S(34), gap = Ui.S(4);
-            var order = new[] { IdButton, FolderButton, RefreshButton, ImportButton, UpdateButton };
-            // In a narrow window the buttons must not run over the logo: Profiles folder goes first,
-            // then Import profile (both rarely needed); CrossCreaseNet, Refresh and a launcher update
-            // always stay.
-            var hidden = new List<FlatButton>();
-            foreach (var drop in new[] { null, FolderButton, ImportButton })
+            int h = Ui.S(36), cy = Height / 2, x = Width - Ui.S(22);
+            int friendsWidth = h;
+            if (friendsOnline > 0)
+                using (var font = CountFont()) friendsWidth = h + Ui.S(12) + TextRenderer.MeasureText(friendsOnline.ToString(), font).Width;
+            friendsBox = new Rectangle(x - friendsWidth, cy - h / 2, friendsWidth, h);
+            x = friendsBox.X - Ui.S(8);
+            int chipWidth;
+            using (var font = TabFont())
             {
-                if (drop != null) hidden.Add(drop);
+                if (profileName != null) chipWidth = Ui.S(8) + Ui.S(26) + Ui.S(9) + TextRenderer.MeasureText(profileName, font).Width + Ui.S(14);
+                else chipWidth = Ui.S(14) + Marks.Measure(ButtonMark.CrossCrease, Ui.S(16)).Width + Ui.S(9) + TextRenderer.MeasureText("Join CrossCreaseNet", font).Width + Ui.S(16);
+                profileBox = new Rectangle(x - chipWidth, cy - h / 2, chipWidth, h);
+                x = profileBox.X - Ui.S(10);
+                if (UpdateButton.Visible)
+                {
+                    int w = UpdateButton.PreferredWidth();
+                    UpdateButton.SetBounds(x - w, cy - h / 2, w, h);
+                }
+                // Tabs in the middle of the bar; on a narrow window they keep clear of the logo and of
+                // what sits on the right.
+                var order = new[] { LauncherPage.Library, LauncherPage.Online, LauncherPage.Stats, LauncherPage.Leaderboards };
+                var widths = new int[order.Length];
                 int total = 0;
-                foreach (var button in order)
-                    if (IsShown(button) && !hidden.Contains(button)) total += button.PreferredWidth() + gap;
-                if (Width - Ui.S(22) - total >= BrandRight() + Ui.S(16)) break;
-            }
-            int x = Width - Ui.S(22);
-            foreach (var button in order)
-            {
-                bool show = IsShown(button) && !hidden.Contains(button);
-                if (button != UpdateButton) button.Visible = show;
-                if (!show) continue;
-                int w = button.PreferredWidth();
-                x -= w;
-                button.SetBounds(x, (Height - h) / 2, w, h);
-                x -= gap;
+                for (int i = 0; i < order.Length; i++) { widths[i] = TextRenderer.MeasureText(TabLabel(order[i]), font).Width + Ui.S(24); total += widths[i]; }
+                int leftLimit = BrandRight() + Ui.S(26), rightLimit = (UpdateButton.Visible ? UpdateButton.Left : profileBox.X) - Ui.S(16);
+                int tx = (Width - total) / 2;
+                if (tx + total > rightLimit) tx = rightLimit - total;
+                if (tx < leftLimit) tx = leftLimit;
+                tabs.Clear();
+                for (int i = 0; i < order.Length; i++)
+                {
+                    tabs[order[i]] = new Rectangle(tx, 0, widths[i], Height);
+                    tx += widths[i];
+                }
             }
         }
 
-        // Import profile, Refresh and Profiles folder are always offered; the update button only when
-        // the launcher made it visible.
-        bool IsShown(FlatButton button) { return button == UpdateButton ? UpdateButton.Visible : true; }
+        // The Stats page is called Players: it is where players and their numbers are.
+        static string TabLabel(LauncherPage page) { return page == LauncherPage.Stats ? "Players" : page.ToString(); }
 
         // Right edge of the logo and version text.
         int BrandRight()
@@ -920,6 +983,33 @@ namespace CrossCrease
             using (var versionFont = new Font("Segoe UI", 8.5f))
                 right += Ui.F(8) + TextRenderer.MeasureText("v" + BuildInfo.Version, versionFont).Width;
             return (int)Math.Ceiling(right);
+        }
+
+        object HitAt(Point p)
+        {
+            foreach (var pair in tabs) if (pair.Value.Contains(p)) return pair.Key;
+            if (profileBox.Contains(p)) return "profile";
+            if (friendsBox.Contains(p)) return "friends";
+            return null;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var now = HitAt(e.Location);
+            if (!Equals(now, hot)) { hot = now; Cursor = now != null ? Cursors.Hand : Cursors.Default; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = null; Invalidate(); }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button != MouseButtons.Left) return;
+            var hit = HitAt(e.Location);
+            if (hit is LauncherPage) { if (PageChosen != null) PageChosen(this, new PageEventArgs { Page = (LauncherPage)hit }); }
+            else if ("profile".Equals(hit)) { if (ProfileClicked != null) ProfileClicked(this, new PointEventArgs { Screen = PointToScreen(new Point(profileBox.Left, profileBox.Bottom + Ui.S(4))) }); }
+            else if ("friends".Equals(hit)) { if (FriendsClicked != null) FriendsClicked(this, EventArgs.Empty); }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -952,228 +1042,91 @@ namespace CrossCrease
                 var versionSize = g.MeasureString(version, versionFont);
                 g.DrawString(version, versionFont, dim, right + Ui.F(8), cy - versionSize.Height / 2f + Ui.F(4));
             }
-        }
-    }
 
-    // Slim selection bar: thumbnail, title, one status line, and actions on the right.
-    sealed class HeroPanel : Control
-    {
-        public LibraryItem Item;
-        public Bitmap Poster;
-        // The profile's credits logo (for example CrossCrease x Puck Peak), drawn after the title when there is room.
-        public Image CreditsLogo;
-        public string Detail = "";
-        // Download/install progress (0..1), or a negative value when nothing is running.
-        public float Progress = -1f;
-        public readonly FlatButton PrimaryButton = new FlatButton { Kind = ButtonKind.Primary, Text = "Play" };
-        public readonly FlatButton SettingsButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Game settings" };
-        public readonly FlatButton FolderButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Open folder" };
-        FlatButton[] shownButtons = new FlatButton[0];
-        int buttonsLeft;
-        Bitmap cache;
-
-        public HeroPanel()
-        {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = Ui.S(80);
-            BackColor = Ui.Background;
-            foreach (var button in new[] { PrimaryButton, SettingsButton, FolderButton })
+            using (var font = TabFont())
             {
-                button.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
-                Controls.Add(button);
-            }
-        }
-
-        int PadX { get { return Ui.S(32); } }
-        public Size PosterSize { get { int h = Ui.S(56); return new Size(h * 2 / 3, h); } }
-        Rectangle PosterRect { get { var s = PosterSize; return new Rectangle(PadX, (Height - s.Height) / 2, s.Width, s.Height); } }
-
-        public void SetButtons(params FlatButton[] buttons)
-        {
-            shownButtons = buttons;
-            foreach (var button in buttons)
-                if (!Controls.Contains(button))
+                // Tabs: the chosen one in full white with a line in the theme colour under it.
+                foreach (var pair in tabs)
                 {
-                    button.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
-                    Controls.Add(button);
-                }
-            var stale = new List<Control>();
-            foreach (Control control in Controls)
-            {
-                bool shown = Array.IndexOf(buttons, control) >= 0;
-                control.Visible = shown;
-                if (!shown && control != PrimaryButton && control != SettingsButton && control != FolderButton) stale.Add(control);
-            }
-            foreach (var control in stale) { Controls.Remove(control); control.Dispose(); }
-            PerformLayout();
-        }
-
-        public void SetContent()
-        {
-            DisposeCache();
-            PerformLayout();
-            Invalidate(true);
-        }
-
-        protected override void OnLayout(LayoutEventArgs e)
-        {
-            base.OnLayout(e);
-            int h = Ui.S(40), gap = Ui.S(10), total = 0;
-            var widths = new int[shownButtons.Length];
-            for (int i = 0; i < shownButtons.Length; i++)
-            {
-                widths[i] = Math.Max(Ui.S(shownButtons[i] == PrimaryButton ? 128 : 0), shownButtons[i].PreferredWidth());
-                total += widths[i] + (i > 0 ? gap : 0);
-            }
-            int x = Width - PadX - total;
-            buttonsLeft = x;
-            for (int i = 0; i < shownButtons.Length; i++)
-            {
-                shownButtons[i].SetBounds(x, (Height - h) / 2, widths[i], h);
-                x += widths[i] + gap;
-            }
-            DisposeCache();
-        }
-
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
-            DisposeCache();
-            Invalidate(true);
-        }
-
-        void DisposeCache()
-        {
-            if (cache != null) { cache.Dispose(); cache = null; }
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) DisposeCache();
-            base.Dispose(disposing);
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e) { }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            if (Width <= 0 || Height <= 0) return;
-            if (cache == null) cache = Render();
-            e.Graphics.DrawImageUnscaled(cache, 0, 0);
-        }
-
-        Bitmap Render()
-        {
-            int w = Width, h = Height;
-            var bitmap = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
-            using (var g = Graphics.FromImage(bitmap))
-            {
-                Ui.HighQuality(g);
-                g.Clear(Ui.BarColor);
-                Color tint = Ui.Theme;
-
-                int glowWidth = Math.Max(1, w * 2 / 3);
-                using (var glow = new LinearGradientBrush(new Rectangle(-1, 0, glowWidth + 2, h), Color.FromArgb(60, tint), Color.FromArgb(0, tint), 0f))
-                    g.FillRectangle(glow, 0, 0, glowWidth, h);
-                using (var line = new Pen(Color.FromArgb(16, 255, 255, 255), Math.Max(1f, Ui.F(1))))
-                {
-                    g.DrawLine(line, 0, 0, w, 0);
-                    g.DrawLine(line, 0, h - 1, w, h - 1);
-                }
-
-                float x = PadX;
-                if (Poster != null)
-                {
-                    var rect = PosterRect;
-                    using (var path = Ui.Rounded(rect, Ui.F(6)))
+                    bool chosen = pair.Key == page, over = Equals(hot, pair.Key);
+                    TextRenderer.DrawText(g, TabLabel(pair.Key), font, pair.Value, chosen || over ? Ui.Text : Ui.Muted,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    if (chosen)
                     {
-                        using (var texture = new TextureBrush(Poster, WrapMode.Clamp))
-                        {
-                            texture.TranslateTransform(rect.X, rect.Y);
-                            texture.ScaleTransform(rect.Width / (float)Poster.Width, rect.Height / (float)Poster.Height);
-                            g.FillPath(texture, path);
-                        }
-                        using (var pen = new Pen(Color.FromArgb(40, 255, 255, 255), Math.Max(1f, Ui.F(1))))
-                            g.DrawPath(pen, path);
-                    }
-                    x = rect.Right + Ui.F(18);
-                }
-                DrawText(g, x, Math.Max(x + Ui.F(120), buttonsLeft - Ui.F(28)));
-                if (Progress >= 0f)
-                {
-                    float barHeight = Math.Max(2f, Ui.F(3));
-                    using (var track = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
-                        g.FillRectangle(track, 0, h - barHeight, w, barHeight);
-                    using (var fill = new SolidBrush(Ui.Mix(tint, Color.White, 0.25f)))
-                        g.FillRectangle(fill, 0, h - barHeight, w * Math.Min(1f, Progress), barHeight);
-                }
-            }
-            return bitmap;
-        }
-
-        void DrawText(Graphics g, float x, float right)
-        {
-            float width = right - x;
-            string title, label;
-            if (Item == null) { title = "No games yet"; label = "CROSSCREASE LIBRARY"; }
-            else
-            {
-                title = Item.Profile.name;
-                label = string.IsNullOrWhiteSpace(Item.Profile.system) ? "GAME PROFILE" : Item.Profile.system.ToUpperInvariant();
-            }
-            using (var titleFont = Ui.HeavyFont(17f))
-            using (var labelFont = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
-            using (var statusFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
-            using (var detailFont = new Font("Segoe UI", 9f))
-            using (var textBrush = new SolidBrush(Ui.Text))
-            using (var mutedBrush = new SolidBrush(Ui.Muted))
-            using (var dimBrush = new SolidBrush(Ui.Dim))
-            using (var single = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter })
-            using (var pathFormat = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisPath })
-            {
-                float cy = Height / 2f;
-                var titleSize = g.MeasureString(title, titleFont);
-                float titleY = cy - titleSize.Height + Ui.F(4);
-                g.DrawString(title, titleFont, textBrush, new RectangleF(x - Ui.F(2), titleY, width, titleSize.Height), single);
-                if (Item != null && CreditsLogo != null && CreditsLogo.Height > 0)
-                {
-                    // As tall as the title's capitals, after a thin divider.
-                    float lh = Ui.F(26), lw = lh * CreditsLogo.Width / CreditsLogo.Height;
-                    float divider = x + g.MeasureString(title, titleFont).Width + Ui.F(10);
-                    float lx = divider + Ui.F(14);
-                    if (lx + lw > right) { lh = Math.Max(Ui.F(16), lh * (right - lx) / lw); lw = lh * CreditsLogo.Width / CreditsLogo.Height; }
-                    if (lx + lw <= right)
-                    {
-                        float mid = titleY + titleSize.Height / 2f + Ui.F(1);
-                        using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, Ui.F(1))))
-                            g.DrawLine(pen, divider, mid - Ui.F(13), divider, mid + Ui.F(13));
-                        g.DrawImage(CreditsLogo, lx, mid - lh / 2f, lw, lh);
+                        int w = pair.Value.Width - Ui.S(24), h = Math.Max(2, Ui.S(3));
+                        using (var path = Ui.Rounded(new RectangleF(pair.Value.X + Ui.S(12), Height - h, w, h + Ui.F(3)), Ui.F(1.5f)))
+                        using (var brush = new SolidBrush(Ui.Mix(Ui.Theme, Color.White, 0.3f)))
+                            g.FillPath(brush, path);
                     }
                 }
 
-                float y = cy + Ui.F(4), cursor = x;
-                var labelSize = g.MeasureString(label, labelFont);
-                g.DrawString(label, labelFont, mutedBrush, cursor, y + Ui.F(1));
-                cursor += labelSize.Width + Ui.F(8);
-                if (Item != null)
+                // The player's chip.
+                bool overProfile = Equals(hot, "profile");
+                using (var path = Ui.Rounded(profileBox, profileBox.Height / 2f))
+                using (var brush = new SolidBrush(Color.FromArgb(overProfile ? 52 : 30, 255, 255, 255)))
+                    g.FillPath(brush, path);
+                if (profileName != null)
                 {
-                    float dot = Ui.F(7);
-                    string state = Ui.StateTitle(Item);
-                    var statusSize = g.MeasureString(state, statusFont);
-                    float lineMid = y + statusSize.Height / 2f;
-                    using (var dotBrush = new SolidBrush(Ui.StateColor(Item)))
-                        g.FillEllipse(dotBrush, cursor, lineMid - dot / 2f, dot, dot);
-                    cursor += dot + Ui.F(6);
-                    g.DrawString(state, statusFont, textBrush, cursor, y);
-                    cursor += statusSize.Width + Ui.F(10);
+                    int a = Ui.S(26);
+                    var avatar = new Rectangle(profileBox.X + Ui.S(5), profileBox.Y + (profileBox.Height - a) / 2, a, a);
+                    Ui.DrawAvatar(g, avatar, profileId, profileName);
+                    TextRenderer.DrawText(g, profileName, font, new Rectangle(avatar.Right + Ui.S(9), profileBox.Y, profileBox.Right - avatar.Right - Ui.S(9), profileBox.Height),
+                        Ui.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
                 }
-                string detail = Item == null ? "Import a game profile to build your library." : (Detail ?? "");
-                if (right - cursor > Ui.F(60))
-                    g.DrawString(detail, detailFont, dimBrush, new RectangleF(cursor, y + Ui.F(1), right - cursor, Ui.F(20)),
-                        Item != null && Item.State == GameState.Ready && Item.Updates.Count == 0 ? pathFormat : single);
+                else
+                {
+                    // The CC mark is wider than tall: the text starts after its real width.
+                    int m = Ui.S(16), mw = Marks.Measure(ButtonMark.CrossCrease, m).Width;
+                    Marks.Draw(g, ButtonMark.CrossCrease, new Point(profileBox.X + Ui.S(14), profileBox.Y + (profileBox.Height - m) / 2), m, 1f);
+                    int tx = profileBox.X + Ui.S(14) + mw + Ui.S(9);
+                    TextRenderer.DrawText(g, "Join CrossCreaseNet", font, new Rectangle(tx, profileBox.Y, profileBox.Right - tx, profileBox.Height),
+                        Ui.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+            }
+
+            // Friends: a round icon button, filled while the list is open, with a badge for requests.
+            bool overFriends = Equals(hot, "friends");
+            using (var path = Ui.Rounded(friendsBox, friendsBox.Height / 2f))
+            using (var brush = new SolidBrush(Color.FromArgb(friendsOpen ? (overFriends ? 70 : 52) : (overFriends ? 40 : 0), 255, 255, 255)))
+                g.FillPath(brush, path);
+            var icon = new Rectangle(friendsBox.X, friendsBox.Y, friendsBox.Height, friendsBox.Height);
+            if (friendsOnline > 0)
+            {
+                // A pill: the icon, a green dot and how many friends are online.
+                icon.X += Ui.S(2);
+                using (var path = Ui.Rounded(friendsBox, friendsBox.Height / 2f))
+                using (var ring = new Pen(Color.FromArgb(friendsOpen || overFriends ? 0 : 26, 255, 255, 255), Math.Max(1f, Ui.F(1))))
+                    g.DrawPath(ring, path);
+                int dot = Ui.S(8), dx = icon.Right - Ui.S(6), dy = friendsBox.Y + (friendsBox.Height - dot) / 2;
+                using (var green = new SolidBrush(Ui.Green)) g.FillEllipse(green, dx, dy, dot, dot);
+                using (var font = CountFont())
+                    TextRenderer.DrawText(g, friendsOnline.ToString(), font, new Rectangle(dx + dot + Ui.S(5), friendsBox.Y, friendsBox.Right - dx - dot - Ui.S(5), friendsBox.Height),
+                        Ui.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+            Ui.DrawPeople(g, Rectangle.Inflate(icon, -Ui.S(9), -Ui.S(9)), friendsOpen || overFriends || friendsOnline > 0 ? Ui.Text : Ui.Muted);
+            if (requests > 0)
+            {
+                string count = requests > 9 ? "9+" : requests.ToString();
+                using (var small = new Font("Segoe UI", 7.5f, FontStyle.Bold))
+                {
+                    int bw = Math.Max(Ui.S(16), TextRenderer.MeasureText(count, small).Width + Ui.S(6)), bh = Ui.S(16);
+                    var badge = new Rectangle(icon.Right - bw + Ui.S(4), friendsBox.Y - Ui.S(2), bw, bh);
+                    using (var path = Ui.Rounded(badge, bh / 2f))
+                    using (var brush = new SolidBrush(Ui.Amber))
+                    using (var ring = new Pen(Ui.TopBarColor, Ui.F(2)))
+                    {
+                        g.FillPath(brush, path);
+                        g.DrawPath(ring, path);
+                    }
+                    TextRenderer.DrawText(g, count, small, badge, Color.FromArgb(20, 16, 8),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
             }
         }
     }
+
+    public sealed class PageEventArgs : EventArgs { public LauncherPage Page; }
+    public sealed class PointEventArgs : EventArgs { public Point Screen; }
 
     // Raises the system timer resolution only while something is animating, so frame timers tick
     // at a steady ~120 Hz instead of the default 15.6 ms granularity.
@@ -1231,6 +1184,9 @@ namespace CrossCrease
         public event EventHandler SelectionChanged;
         public event EventHandler<ItemEventArgs> ItemActivated;
         public event EventHandler<ItemEventArgs> ItemMenuRequested;
+        // The small settings button on a hovered cover: opens that game's Game settings.
+        public event EventHandler<ItemEventArgs> ItemSettingsRequested;
+        bool gearHover;
 
         public LibraryView()
         {
@@ -1248,18 +1204,95 @@ namespace CrossCrease
         int GapX { get { return Ui.S(20); } }
         int GapY { get { return Ui.S(22); } }
         int PadX { get { return Ui.S(32); } }
-        int HeaderHeight { get { return Ui.S(52); } }
+        int HeaderHeight { get { return Ui.S(60); } }
+        int ShelfHeadHeight { get { return Ui.S(36); } }
         int GlowMargin { get { return Ui.S(36); } }
         int Columns { get { return Math.Max(1, (Width - PadX * 2 + GapX) / (CardWidth + GapX)); } }
-        int ContentHeight { get { int rows = (items.Count + Columns - 1) / Columns; return HeaderHeight + rows * (CardHeight + GapY) + Ui.S(8); } }
+        int ContentHeight { get { return contentHeight; } }
         // Width that shows the given number of covers in one row.
         public int WidthFor(int columns) { columns = Math.Max(1, columns); return PadX * 2 + columns * CardWidth + (columns - 1) * GapX; }
         // Height that shows the given number of covers without scrolling, at the given width.
-        public int HeightFor(int count, int width)
+        public int HeightFor(int count, int width) { return Layout(width, false); }
+
+        // ----- Shelves: games ready to play, then games to set up; a filter shows one group -------
+
+        sealed class Shelf { public string Title; public int Count, Y; }
+        static readonly string[] FilterKeys = { "all", "ready", "setup" };
+        string filter = "all";
+        Point[] slots = new Point[0];      // each cover's place, in content coordinates
+        bool[] shown = new bool[0];
+        readonly List<int> order = new List<int>(); // covers in the order they are shown
+        readonly List<Shelf> shelves = new List<Shelf>();
+        Rectangle[] chipRects = new Rectangle[0];   // content coordinates
+        int contentHeight, chipHover = -1;
+
+        static bool IsReady(LibraryItem item) { return item.State == GameState.Ready; }
+
+        int FilterCount(string key)
+        {
+            int n = 0;
+            foreach (var item in items) if (key == "all" || (key == "ready") == IsReady(item)) n++;
+            return n;
+        }
+
+        static string FilterLabel(string key) { return key == "ready" ? "Ready to play" : key == "setup" ? "Needs setup" : "All"; }
+
+        // Places every cover for the given width; returns the content height. apply = false only measures.
+        int Layout(int width, bool apply)
         {
             int columns = Math.Max(1, (width - PadX * 2 + GapX) / (CardWidth + GapX));
-            int rows = Math.Max(1, (count + columns - 1) / columns);
-            return HeaderHeight + rows * (CardHeight + GapY) + Ui.S(8);
+            var newSlots = new Point[items.Count];
+            var newShown = new bool[items.Count];
+            var newOrder = new List<int>();
+            var newShelves = new List<Shelf>();
+            var ready = new List<int>();
+            var setup = new List<int>();
+            for (int i = 0; i < items.Count; i++) (IsReady(items[i]) ? ready : setup).Add(i);
+            var groups = new List<KeyValuePair<Shelf, List<int>>>();
+            if (filter == "all" && ready.Count > 0 && setup.Count > 0)
+            {
+                groups.Add(new KeyValuePair<Shelf, List<int>>(new Shelf { Title = "Ready to play", Count = ready.Count }, ready));
+                groups.Add(new KeyValuePair<Shelf, List<int>>(new Shelf { Title = "Set up to play", Count = setup.Count }, setup));
+            }
+            else
+            {
+                var all = new List<int>();
+                for (int i = 0; i < items.Count; i++) if (filter == "all" || (filter == "ready") == IsReady(items[i])) all.Add(i);
+                groups.Add(new KeyValuePair<Shelf, List<int>>(null, all));
+            }
+            int y = HeaderHeight;
+            foreach (var group in groups)
+            {
+                if (group.Key != null) { group.Key.Y = y; newShelves.Add(group.Key); y += ShelfHeadHeight; }
+                for (int k = 0; k < group.Value.Count; k++)
+                {
+                    int index = group.Value[k];
+                    newSlots[index] = new Point(PadX + (k % columns) * (CardWidth + GapX), y + (k / columns) * (CardHeight + GapY));
+                    newShown[index] = true;
+                    newOrder.Add(index);
+                }
+                int rows = (group.Value.Count + columns - 1) / columns;
+                y += rows * (CardHeight + GapY) + (group.Key != null ? Ui.S(10) : 0);
+            }
+            int height = y + Ui.S(8);
+            if (apply)
+            {
+                slots = newSlots; shown = newShown; contentHeight = height;
+                order.Clear(); order.AddRange(newOrder);
+                shelves.Clear(); shelves.AddRange(newShelves);
+            }
+            return height;
+        }
+
+        void SetFilter(string key)
+        {
+            if (key == filter) return;
+            filter = key;
+            hover = -1;
+            Layout(Width, true);
+            JumpScroll(0);
+            if (selected >= 0 && selected < shown.Length && !shown[selected] && order.Count > 0) Select(order[0]);
+            Invalidate();
         }
         int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
 
@@ -1276,6 +1309,8 @@ namespace CrossCrease
             liftedCards = new Bitmap[items.Count];
             hover = -1;
             selected = items.Count == 0 ? -1 : Math.Max(0, Math.Min(selectIndex, items.Count - 1));
+            if (FilterCount(filter) == 0 || !ShowFilter) filter = "all";
+            Layout(Width, true);
             JumpScroll(scrollTarget);
             if (selected >= 0) EnsureVisible(selected, false);
             Invalidate();
@@ -1295,12 +1330,12 @@ namespace CrossCrease
             EnsureVisible(index, true);
         }
 
-        int ContentTop(int index) { return HeaderHeight + index / Columns * (CardHeight + GapY); }
+        int ContentTop(int index) { return index >= 0 && index < slots.Length ? slots[index].Y : HeaderHeight; }
 
         Rectangle CardRect(int index)
         {
-            int column = index % Columns;
-            return new Rectangle(PadX + column * (CardWidth + GapX), ContentTop(index) - scroll, CardWidth, CardHeight);
+            if (index < 0 || index >= slots.Length || !shown[index]) return new Rectangle(-10000, -10000, CardWidth, CardHeight);
+            return new Rectangle(slots[index].X, slots[index].Y - scroll, CardWidth, CardHeight);
         }
 
         void InvalidateCard(int index)
@@ -1316,7 +1351,7 @@ namespace CrossCrease
             if (Height <= 0) return;
             int top = ContentTop(index), bottom = top + CardHeight, margin = Ui.S(12);
             float target = scrollTarget;
-            if (index < Columns) target = 0;
+            if (order.Count > 0 && top <= ContentTop(order[0])) target = 0;
             else if (top - margin < target) target = top - margin;
             else if (bottom + margin > target + Height) target = bottom + margin - Height;
             if (animate) ScrollTo(target); else JumpScroll(target);
@@ -1343,9 +1378,33 @@ namespace CrossCrease
             if (IsHandleCreated && !draggingThumb) UpdateHover(PointToClient(MousePosition));
         }
 
+        // Where the settings button sits on a cover, following the cover as it lifts.
+        RectangleF GearRect(int index)
+        {
+            var rect = CardRect(index);
+            float t = index < lift.Length ? lift[index] : 0f;
+            float scale = 1f + LiftScale * t, w = rect.Width * scale, h = rect.Height * scale;
+            float left = rect.X + (rect.Width - w) / 2f, top = rect.Y + (rect.Height - h) / 2f - Ui.F(8) * t;
+            float d = Ui.F(34);
+            return new RectangleF(left + w - d - Ui.F(8), top + Ui.F(8), d, d);
+        }
+
+        bool HasGear(int index) { return index >= 0 && index < items.Count && index == hover && items[index].State != GameState.Planned && ItemSettingsRequested != null; }
+
+        int ChipAt(Point point)
+        {
+            for (int i = 0; i < chipRects.Length; i++)
+            {
+                var r = chipRects[i];
+                r.Offset(0, -scroll);
+                if (r.Contains(point)) return i;
+            }
+            return -1;
+        }
+
         int HitTest(Point point)
         {
-            for (int i = 0; i < items.Count; i++)
+            foreach (int i in order)
                 if (CardRect(i).Contains(point)) return i;
             return -1;
         }
@@ -1366,12 +1425,16 @@ namespace CrossCrease
             bool overThumb = !thumb.IsEmpty && thumb.Contains(point);
             if (overThumb != thumbHover) { thumbHover = overThumb; Invalidate(new Rectangle(Width - Ui.S(20), 0, Ui.S(20), Height)); }
             int index = overThumb || !ClientRectangle.Contains(point) ? -1 : HitTest(point);
+            int chip = ChipAt(point);
+            if (chip != chipHover) { chipHover = chip; Invalidate(new Rectangle(0, 0, Width, HeaderHeight)); }
             if (index != hover)
             {
                 hover = index;
-                Cursor = index >= 0 ? Cursors.Hand : Cursors.Default;
                 StartAnimation();
             }
+            Cursor = index >= 0 || chip >= 0 ? Cursors.Hand : Cursors.Default;
+            bool overGear = HasGear(index) && GearRect(index).Contains(point);
+            if (overGear != gearHover) { gearHover = overGear; InvalidateCard(index); }
         }
 
         // ----- Animation -----------------------------------------------------------------
@@ -1426,6 +1489,7 @@ namespace CrossCrease
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            Layout(Width, true);
             JumpScroll(scrollTarget);
             Invalidate();
         }
@@ -1463,9 +1527,16 @@ namespace CrossCrease
                 dragOriginScroll = scroll;
                 return;
             }
+            int chip = ChipAt(e.Location);
+            if (chip >= 0 && e.Button == MouseButtons.Left) { SetFilter(FilterKeys[chip]); return; }
             int index = HitTest(e.Location);
             if (index < 0) return;
             Select(index);
+            if (e.Button == MouseButtons.Left && HasGear(index) && GearRect(index).Contains(e.Location))
+            {
+                ItemSettingsRequested(this, new ItemEventArgs { Item = items[index] });
+                return;
+            }
             if (e.Button == MouseButtons.Right && ItemMenuRequested != null)
                 ItemMenuRequested(this, new ItemEventArgs { Item = items[index], ScreenLocation = PointToScreen(e.Location) });
         }
@@ -1504,15 +1575,15 @@ namespace CrossCrease
         {
             base.OnKeyDown(e);
             if (items.Count == 0) return;
-            int columns = Columns, next = selected;
+            int position = order.IndexOf(selected), next = selected;
             switch (e.KeyCode)
             {
-                case Keys.Left: next--; break;
-                case Keys.Right: next++; break;
-                case Keys.Up: next -= columns; break;
-                case Keys.Down: next += columns; break;
-                case Keys.Home: next = 0; break;
-                case Keys.End: next = items.Count - 1; break;
+                case Keys.Left: next = position > 0 ? order[position - 1] : -1; break;
+                case Keys.Right: next = position >= 0 && position + 1 < order.Count ? order[position + 1] : -1; break;
+                case Keys.Up: next = Nearest(-1); break;
+                case Keys.Down: next = Nearest(1); break;
+                case Keys.Home: next = order.Count > 0 ? order[0] : -1; break;
+                case Keys.End: next = order.Count > 0 ? order[order.Count - 1] : -1; break;
                 case Keys.Enter:
                     if (SelectedItem != null && ItemActivated != null) ItemActivated(this, new ItemEventArgs { Item = SelectedItem });
                     e.Handled = true;
@@ -1530,6 +1601,22 @@ namespace CrossCrease
             }
             if (next >= 0 && next < items.Count) Select(next);
             e.Handled = true;
+        }
+
+        // The cover in the row above (direction -1) or below (1) closest to the selected one's column.
+        int Nearest(int direction)
+        {
+            if (selected < 0 || selected >= slots.Length) return order.Count > 0 ? order[0] : -1;
+            var from = slots[selected];
+            int best = -1, bestRow = 0, bestDx = 0;
+            foreach (int i in order)
+            {
+                int dy = (slots[i].Y - from.Y) * direction;
+                if (dy <= 0) continue;
+                int dx = Math.Abs(slots[i].X - from.X);
+                if (best < 0 || dy < bestRow || (dy == bestRow && dx < bestDx)) { best = i; bestRow = dy; bestDx = dx; }
+            }
+            return best;
         }
 
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); InvalidateCard(selected); }
@@ -1555,35 +1642,19 @@ namespace CrossCrease
                 g.FillRectangle(wash, 0, 0, Width, washHeight);
             }
 
-            int ready = 0;
-            foreach (var item in items) if (item.State == GameState.Ready) ready++;
-            float headerY = Ui.F(10) - scroll;
-            if (headerY > -Ui.F(60) || items.Count == 0)
+            if (items.Count == 0)
             {
-                using (var titleFont = new Font("Segoe UI", 15f, FontStyle.Bold))
                 using (var metaFont = new Font("Segoe UI", 10f))
-                using (var text = new SolidBrush(Ui.Text))
                 using (var muted = new SolidBrush(Ui.Muted))
-                {
-                    var titleSize = g.MeasureString("Library", titleFont);
-                    g.DrawString("Library", titleFont, text, PadX - Ui.F(3), headerY);
-                    if (items.Count > 0)
-                    {
-                        string meta = ready + " of " + items.Count + " ready";
-                        var metaSize = g.MeasureString(meta, metaFont);
-                        g.DrawString(meta, metaFont, muted, PadX + titleSize.Width + Ui.F(4), headerY + (titleSize.Height - metaSize.Height) / 2f + Ui.F(2));
-                    }
-                    else
-                    {
-                        using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                            g.DrawString("No game profiles found.\nUse Import profile to add one.", metaFont, muted, ClientRectangle, center);
-                        return;
-                    }
-                }
+                using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString("No game profiles found.\nUse Import profile to add one.", metaFont, muted, ClientRectangle, center);
+                return;
             }
+            DrawHeader(g);
+            DrawShelves(g);
 
             var lifted = new List<int>();
-            for (int i = 0; i < items.Count; i++)
+            foreach (int i in order)
             {
                 if (lift[i] > 0.0005f) lifted.Add(i);
                 else DrawCard(g, i, 0f, e.ClipRectangle);
@@ -1596,6 +1667,78 @@ namespace CrossCrease
                 using (var path = Ui.Rounded(thumb, thumb.Width / 2f))
                 using (var brush = new SolidBrush(Color.FromArgb(thumbHover || draggingThumb ? 110 : 50, 255, 255, 255)))
                     g.FillPath(brush, path);
+        }
+
+        // "Library" and the filter: All, Ready to play, Needs setup, each with its count.
+        // The filter only helps in a larger library; a few games are all in view anyway.
+        bool ShowFilter { get { return items.Count > 6; } }
+
+        void DrawHeader(Graphics g)
+        {
+            int top = Ui.S(14) - scroll;
+            if (top < -HeaderHeight) return;
+            using (var titleFont = new Font("Segoe UI", 15f, FontStyle.Bold))
+            using (var chipFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
+            using (var countFont = new Font("Segoe UI", 9f))
+            {
+                var titleSize = g.MeasureString("Library", titleFont);
+                using (var text = new SolidBrush(Ui.Text))
+                    g.DrawString("Library", titleFont, text, PadX - Ui.S(3), top);
+                if (!ShowFilter) { chipRects = new Rectangle[0]; return; }
+                int h = Ui.S(32), x = PadX + (int)titleSize.Width + Ui.S(16), y = top + ((int)titleSize.Height - h) / 2 + Ui.S(1);
+                var rects = new Rectangle[FilterKeys.Length];
+                int[] widths = new int[FilterKeys.Length];
+                int total = Ui.S(4);
+                for (int i = 0; i < FilterKeys.Length; i++)
+                {
+                    widths[i] = (int)Math.Ceiling(g.MeasureString(FilterLabel(FilterKeys[i]), chipFont).Width + g.MeasureString(FilterCount(FilterKeys[i]).ToString(), countFont).Width) + Ui.S(29);
+                    total += widths[i];
+                }
+                var group = new Rectangle(x, y, total + Ui.S(4), h);
+                using (var path = Ui.Rounded(group, h / 2f))
+                {
+                    using (var fill = new SolidBrush(Color.FromArgb(12, 255, 255, 255))) g.FillPath(fill, path);
+                    using (var pen = new Pen(Color.FromArgb(22, 255, 255, 255), Math.Max(1f, Ui.Scale))) g.DrawPath(pen, path);
+                }
+                int cx = x + Ui.S(4);
+                for (int i = 0; i < FilterKeys.Length; i++)
+                {
+                    var r = new Rectangle(cx, y + Ui.S(3), widths[i], h - Ui.S(6));
+                    rects[i] = new Rectangle(r.X, r.Y + scroll, r.Width, r.Height);
+                    bool on = FilterKeys[i] == filter;
+                    if (on || i == chipHover)
+                        using (var path = Ui.Rounded(r, r.Height / 2f))
+                        using (var fill = new SolidBrush(on ? Color.FromArgb(44, 255, 255, 255) : Color.FromArgb(18, 255, 255, 255))) g.FillPath(fill, path);
+                    string label = FilterLabel(FilterKeys[i]);
+                    var labelSize = g.MeasureString(label, chipFont);
+                    int tx = r.X + Ui.S(12), ty = r.Y + (r.Height - (int)labelSize.Height) / 2;
+                    using (var brush = new SolidBrush(on ? Ui.Text : Ui.Muted)) g.DrawString(label, chipFont, brush, tx, ty);
+                    var countSize = g.MeasureString(FilterCount(FilterKeys[i]).ToString(), countFont);
+                    using (var brush = new SolidBrush(on ? Ui.Muted : Ui.Dim))
+                        g.DrawString(FilterCount(FilterKeys[i]).ToString(), countFont, brush, tx + (int)labelSize.Width + Ui.S(3), r.Y + (r.Height - (int)countSize.Height) / 2);
+                    cx += widths[i];
+                }
+                chipRects = rects;
+            }
+        }
+
+        void DrawShelves(Graphics g)
+        {
+            if (shelves.Count == 0) return;
+            using (var titleFont = new Font("Segoe UI Semibold", 11.5f, FontStyle.Bold))
+            using (var countFont = new Font("Segoe UI", 10f))
+            using (var text = new SolidBrush(Ui.Text))
+            using (var dim = new SolidBrush(Ui.Dim))
+            {
+                foreach (var shelf in shelves)
+                {
+                    int y = shelf.Y - scroll;
+                    if (y > Height || y + ShelfHeadHeight < 0) continue;
+                    g.DrawString(shelf.Title, titleFont, text, PadX - Ui.S(2), y);
+                    var size = g.MeasureString(shelf.Title, titleFont);
+                    g.DrawString(shelf.Count.ToString(), countFont, dim, PadX + (int)size.Width, y + Ui.S(2));
+                }
+            }
         }
 
         void DrawCard(Graphics g, int index, float t, Rectangle clip)
@@ -1634,6 +1777,20 @@ namespace CrossCrease
             using (var path = Ui.Rounded(card, radius))
             using (var border = new Pen(Color.FromArgb((int)(26 + 64 * t), Ui.Mix(Color.White, item.Accent, 0.45f * t)), Math.Max(1f, Ui.Scale)))
                 g.DrawPath(border, path);
+
+            if (HasGear(index) && t > 0.05f)
+            {
+                // Fades in with the lift; a gear glyph from Windows' own icon font.
+                var gear = GearRect(index);
+                int alpha = (int)(255 * Math.Min(1f, t * 1.6f));
+                using (var fill = new SolidBrush(Color.FromArgb(alpha * (gearHover ? 235 : 190) / 255, gearHover ? Color.FromArgb(46, 52, 63) : Color.FromArgb(14, 16, 21))))
+                    g.FillEllipse(fill, gear);
+                using (var ring = new Pen(Color.FromArgb(alpha * 90 / 255, 255, 255, 255), Math.Max(1f, Ui.Scale)))
+                    g.DrawEllipse(ring, gear);
+                using (var icon = new Font("Segoe MDL2 Assets", 11f))
+                    TextRenderer.DrawText(g, "\uE713", icon, Rectangle.Round(gear), Color.FromArgb(alpha, Ui.Text),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
 
             if (isSelected)
             {
@@ -1943,6 +2100,7 @@ namespace CrossCrease
             BuildInterface();
             LoadProfiles(this.shortcutGame);
             FitWindowToLibrary(workArea);
+            StartWebLibrary();
             // Stay out of sight while a shortcut starts its game; the window appears if it cannot.
             if (this.shortcutGame != null && ItemById(this.shortcutGame) != null && ItemById(this.shortcutGame).State == GameState.Ready) Opacity = 0;
         }
@@ -1953,6 +2111,7 @@ namespace CrossCrease
         {
             int count = Math.Max(1, items.Count);
             int width = Math.Max(Ui.S(1100), Math.Min(Ui.S(1240), library.WidthFor(count)));
+            if (friends.Visible) width += friends.OpenWidth;
             int height = topBar.Height + hero.Height + library.HeightFor(count, width) + Ui.S(12);
             height = Math.Max(Ui.S(500), Math.Min(Ui.S(820), height));
             ClientSize = new Size(Math.Min(width, workArea.Width * 9 / 10), Math.Min(height, workArea.Height * 9 / 10));
@@ -2031,6 +2190,8 @@ namespace CrossCrease
             topBar.Invalidate(true);
             hero.SetContent();
             library.Invalidate();
+            if (friends != null) friends.Invalidate();
+            if (onlinePage != null) { onlinePage.Invalidate(true); statsPage.Invalidate(true); leaderboardsPage.Invalidate(true); }
             ApplyCaptionColor();
         }
 
@@ -2038,6 +2199,15 @@ namespace CrossCrease
         {
             base.OnShown(e);
             library.Focus();
+            // "--page online" / "stats" / "leaderboards": open on that page (for a desktop shortcut).
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 1; i + 1 < args.Length; i++)
+                if (args[i] == "--page")
+                {
+                    if (args[i + 1] == "online") ShowPage(LauncherPage.Online);
+                    else if (args[i + 1] == "stats") ShowPage(LauncherPage.Stats);
+                    else if (args[i + 1] == "leaderboards") ShowPage(LauncherPage.Leaderboards);
+                }
             if (shortcutGame != null)
             {
                 var item = ItemById(shortcutGame);
@@ -2082,6 +2252,13 @@ namespace CrossCrease
         {
             base.OnActivated(e);
             if (Opacity > 0 && IsHandleCreated) BeginInvoke(new MethodInvoker(delegate { OfferCrashReports(null); }));
+            if (friends != null && friends.Visible) friends.Wake();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            friends.SignOffLauncher(); // friends stop seeing "in the launcher" at once
+            base.OnFormClosed(e);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -2103,18 +2280,26 @@ namespace CrossCrease
             hero = new HeroPanel { Dock = DockStyle.Top, TabIndex = 1 };
             hero.PrimaryButton.Click += delegate { ActivateItem(library.SelectedItem); };
             hero.SettingsButton.Click += delegate { ShowGameSettings(library.SelectedItem); };
+            library.ItemSettingsRequested += delegate(object sender, ItemEventArgs e) { ShowGameSettings(e.Item); };
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
+            hero.LiveClicked += delegate { OpenOnline(); };
+            hero.ResultsClicked += delegate { OpenOnline(); };
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };
-            topBar.ImportButton.Click += delegate { ImportProfile(); };
-            topBar.RefreshButton.Click += delegate { ReloadProfiles(); };
-            topBar.FolderButton.Click += delegate { OpenProfilesFolder(); };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
-            topBar.IdButton.Click += delegate { ShowCrossCreaseNet(); };
             RefreshCrossCreaseNetButton();
 
+            BuildFriends();
+            BuildPages();
+
+            // Docking runs from the last added: the top bar spans the window, the friends list takes
+            // the right side below it, the selection bar and the library the rest.
             Controls.Add(library);
             Controls.Add(hero);
+            Controls.Add(onlinePage);
+            Controls.Add(statsPage);
+            Controls.Add(leaderboardsPage);
+            Controls.Add(friends);
             Controls.Add(topBar);
 
             menu = new ContextMenuStrip {
@@ -2164,6 +2349,7 @@ namespace CrossCrease
             if (index < 0) index = items.FindIndex(delegate(LibraryItem item) { return item.State == GameState.Ready; });
             if (index < 0) index = 0;
             library.SetItems(items, index);
+            foreach (var item in items) Games.Set(item.Profile.id, item.Profile.name, item.Accent); // names and colours on Online and Stats
             RefreshShortcutIcons();
         }
 
@@ -2216,13 +2402,16 @@ namespace CrossCrease
             var item = library.SelectedItem;
             SetTheme(ThemeFor(item), true);
             hero.Item = item;
+            hero.Info = SpotFor(item);
             var primary = hero.PrimaryButton;
             primary.ShowPlayIcon = false;
             primary.Accent = Ui.Brand;
             if (item == null)
             {
                 hero.Poster = null;
+                hero.Art = null;
                 hero.CreditsLogo = null;
+                hero.Badge = null;
                 hero.Detail = "";
                 primary.Text = "Import profile";
                 primary.Enabled = true;
@@ -2233,7 +2422,9 @@ namespace CrossCrease
 
             var size = hero.PosterSize;
             hero.Poster = Poster(item, size.Width, size.Height, false);
+            hero.Art = Poster(item, Ui.S(420), Ui.S(630), false);
             hero.CreditsLogo = CreditsLogo(item.Profile);
+            hero.Badge = CreditsBadge(item.Profile);
             bool busy = IsInstalling(item);
             hero.Progress = busy ? installing.Fraction : -1f;
             if (busy)
@@ -2253,9 +2444,8 @@ namespace CrossCrease
                     primary.ShowPlayIcon = true;
                     primary.Accent = item.Accent;
                     primary.Enabled = true;
-                    hero.Detail = string.IsNullOrWhiteSpace(item.Root) ? item.Executable : item.Root;
-                    string version = GameVersionText(item);
-                    if (version != null) hero.Detail = version + " · " + hero.Detail;
+                    // Just the version: the folder is under Game settings, Game files.
+                    hero.Detail = GameVersionText(item) ?? "";
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))

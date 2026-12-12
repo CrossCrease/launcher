@@ -4,6 +4,50 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Rank leaderboard:** the rank bar on the Leaderboards page is now a regular table of the ranked players, highest
+  rating first (rank, rating, best, games, record, goals, streak; any column sorts).
+- **Players page (was Stats), calmer:** the tabs sit in the middle of the top bar and Stats is now called
+  **Players**. Each stats section shows one row of tiles with the rest under **More stats**; the latest games show
+  the opponent's name with the two teams under it, five at first, and a click on the row opens its team stats (no
+  more **All stats** buttons). The player list no longer says "0 games".
+- **Library spotlight:** the selected game fills the top of the library: a large cover, system and season, the
+  website's word for how far it is ("Playable"), its state and version, a larger Play button and Game settings,
+  and the website's description, with the game's art soft on the right. Games with a CrossCrease server show a
+  short scoreboard under it, **On the server**: how many players are online, then one line a game, live games first
+  and then the latest results, with the players either side of the score (the teams they play as on hover), mode
+  and time; a click opens the Online page. Text cut short shows in full on hover.
+- **Library shelves:** covers sit on two shelves, Ready to play and Set up to play. A filter (All, Ready to play,
+  Needs setup) appears once the library has more than six games.
+- **Friends online count:** when friends are online, the friends button shows a green dot and how many.
+- **Friends list open at every start:** closing it lasts until the launcher closes.
+- **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
+  Downloads, Cover & shortcut, Help). Each menu entry shows where things stand ("900p · 60 fps", "Up to date") with an
+  amber dot when something needs you, and the window opens on that page (game not found, download needed) or else on
+  Play. Options sit on one row each; their explanations open from a small ⓘ. A setting a game marks `advanced` (NHL 17's
+  server address) sits under **Advanced**. A settings button now appears on a cover when you point at it.
+- **Friends list** on the right of the window: your CrossCreaseNet friends with the game and place each one is in (or
+  "In the launcher"), friend requests with accept and decline, **Online now** (everyone else in a game or the launcher)
+  and **All players** (every registered player), each with one click to add. Add a friend by name; right-click to remove,
+  cancel or block. **Friends** in the top bar shows or hides it and counts open requests. Friends see you as "In the
+  launcher" while it is open. Needs the ID service's `players` operation (crosscrease-id branch `launcher-friends`).
+- **Cleaner top bar**: **Library**, **Online** and **Stats** tabs next to the logo; your name (or **Join
+  CrossCreaseNet**) and the friends icon on the right, with a badge for open friend requests. Import profile, Refresh
+  and Profiles folder moved into the profile menu (**Reload games** is still F5).
+- **Online page**: game servers, games being played, players looking for a game and the latest results, live from
+  crosscrease.com, with the **live rink** (skaters, puck, clock, goals, team stats) for games that send positions.
+- **Leaderboards page** per game: all-time totals, the Online Versus rank leaderboard (ranked players by rating),
+  leader cards, club hockey and Online Team Play leaders, most active and newest players, and full tables that sort by
+  any column. Synced with crosscrease.com's Leaderboards page; a click on a player opens their stats.
+- **Profile cards** in the friends list: rest the pointer on a player to see the full status line, their name and
+  short stats in each game, and whether you are friends.
+- **Stats** opens on your own profile, with you first in the player list. **Latest games** shows every game
+  (**Show all N games**), and **All stats** on a game opens its team stats and goals as on crosscrease.com.
+- The **Join CrossCreaseNet** button no longer draws its CC mark over the first letter.
+- **Watch live rink** opens a game's rink on the Online page (with a red live dot); the rink no longer opens by itself.
+- **Stats page**: every player's stats per game, synced with crosscrease.com's Players page: Online Versus rank and
+  record, goals, shutouts, streak and team stats, club hockey and Online Team Play leaderboards, latest games. **My
+  stats** in the profile menu, **View … stats** on any friend or player. Needs the ID service's `links` (same branch).
+
 ## 0.17.0 — CrossCreaseNet
 
 The first full release since 0.14.0: it also brings everything from the 0.15.0 to 0.16.0 pre-releases below,

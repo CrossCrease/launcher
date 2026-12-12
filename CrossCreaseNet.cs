@@ -231,17 +231,17 @@ namespace CrossCrease
         void RefreshCrossCreaseNetButton()
         {
             var id = CrossCreaseId.Load();
-            topBar.IdButton.Text = id == null ? "Join CrossCreaseNet" : id.Name;
-            topBar.IdButton.Kind = id == null ? ButtonKind.Secondary : ButtonKind.Ghost;
-            topBar.IdButton.Mark = id == null ? ButtonMark.CrossCrease : ButtonMark.None;
-            topBar.PerformLayout();
-            topBar.Invalidate(true);
+            topBar.SetProfile(id == null ? null : id.Id, id == null ? null : id.Name);
         }
 
         void ShowCrossCreaseNet()
         {
-            using (var dialog = new CrossCreaseNetDialog(CrossCreaseId.Load())) dialog.ShowDialog(DialogOwner);
+            var before = CrossCreaseId.Load();
+            using (var dialog = new CrossCreaseNetDialog(before)) dialog.ShowDialog(DialogOwner);
             RefreshCrossCreaseNetButton();
+            var after = CrossCreaseId.Load();
+            if ((before == null) != (after == null) || (before != null && before.Id != after.Id)) friends.Start(); // joined, signed in or out
+            if (after != null && !friends.Visible) SetFriendsOpen(true);
         }
     }
 
