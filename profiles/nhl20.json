@@ -56,6 +56,22 @@
       "launches": ["play"]
     }
   ],
+  "choices": [
+    {
+      "id": "resolution",
+      "label": "Render resolution",
+      "description": "NHL 20 draws its game picture at 1600x900 and scales it to your screen. 720p draws about a third fewer pixels, for slower graphics cards, and looks a little softer. 1080p and 1440p draw it sharper but need a faster graphics card; go back to 900p if the game slows down. NHL 20 always runs at 60 fps: at 120 its game clock runs too slow.",
+      "default": "900p",
+      "options": [
+        { "value": "720p", "label": "720p (1280x720)", "arguments": "-Resolution 720p" },
+        { "value": "900p", "label": "900p (1600x900, original)", "arguments": "" },
+        { "value": "1080p", "label": "1080p (1920x1080)", "arguments": "-Resolution 1080p" },
+        { "value": "1440p", "label": "1440p (2560x1440)", "arguments": "-Resolution 1440p" }
+      ],
+      "launches": ["play"],
+      "minimum_versions": { "nhl20-runtime": "0.1.1" }
+    }
+  ],
   "crash_reports": {
     "crash_file": "{data}\\user\\log\\crash.txt",
     "log_files": ["{data}\\user\\log\\shad_log.txt"]
