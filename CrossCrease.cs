@@ -1197,6 +1197,38 @@ namespace CrossCrease
             animation.Tick += delegate { StepAnimation(); };
         }
 
+        // The selected game's spotlight sits at the top of the library and scrolls with the covers
+        // (one page, one scrollbar). It is a child control placed at -scroll.
+        Control topPanel;
+        int topHeight;
+        public Action<Rectangle, int> TopThumb; // shows the scrollbar thumb where the spotlight covers it
+        public Control TopPanel
+        {
+            set
+            {
+                topPanel = value;
+                topHeight = value.Height;
+                Controls.Add(value);
+                value.SizeChanged += delegate
+                {
+                    if (topPanel.Height == topHeight) return;
+                    topHeight = topPanel.Height;
+                    Layout(Width, true);
+                    JumpScroll(scrollTarget);
+                    Invalidate();
+                };
+                PlaceTop();
+            }
+        }
+        int Lead { get { return topPanel != null ? topHeight : 0; } }
+
+        void PlaceTop()
+        {
+            if (topPanel == null) return;
+            if (topPanel.Width != Width) topPanel.Width = Width;
+            if (topPanel.Location != new Point(0, -scroll)) topPanel.Location = new Point(0, -scroll);
+        }
+
         public int CardWidth { get { return Ui.S(172); } }
         public int PosterHeight { get { return CardWidth * 3 / 2; } }
         int CaptionHeight { get { return Ui.S(42); } }
@@ -1260,7 +1292,7 @@ namespace CrossCrease
                 for (int i = 0; i < items.Count; i++) if (filter == "all" || (filter == "ready") == IsReady(items[i])) all.Add(i);
                 groups.Add(new KeyValuePair<Shelf, List<int>>(null, all));
             }
-            int y = HeaderHeight;
+            int y = Lead + HeaderHeight;
             foreach (var group in groups)
             {
                 if (group.Key != null) { group.Key.Y = y; newShelves.Add(group.Key); y += ShelfHeadHeight; }
@@ -1312,7 +1344,8 @@ namespace CrossCrease
             if (FilterCount(filter) == 0 || !ShowFilter) filter = "all";
             Layout(Width, true);
             JumpScroll(scrollTarget);
-            if (selected >= 0) EnsureVisible(selected, false);
+            // With the spotlight on top, the page opens at the top: the spotlight shows the selected game.
+            if (selected >= 0 && topPanel == null) EnsureVisible(selected, false);
             Invalidate();
             if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
         }
@@ -1374,6 +1407,7 @@ namespace CrossCrease
         {
             if (value == scroll) return;
             scroll = value;
+            PlaceTop();
             Invalidate();
             if (IsHandleCreated && !draggingThumb) UpdateHover(PointToClient(MousePosition));
         }
@@ -1489,6 +1523,7 @@ namespace CrossCrease
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            PlaceTop();
             Layout(Width, true);
             JumpScroll(scrollTarget);
             Invalidate();
@@ -1631,16 +1666,21 @@ namespace CrossCrease
             // Gamma-corrected compositing is several times slower and invisible on these dark surfaces.
             g.CompositingQuality = CompositingQuality.AssumeLinear;
             g.Clear(Ui.Background);
-            // Fixed (non-scrolling) wash of the theme colour that fades into the background.
+            // A wash of the theme colour that fades into the background. It starts where the spotlight
+            // ends (the spotlight fades into the same colour) and scrolls with it.
+            int washTop = Lead > 0 ? Lead - scroll : 0;
             int washHeight = Math.Max(1, Math.Min(Height, Math.Max(Ui.S(460), Height * 3 / 4)));
-            using (var wash = new LinearGradientBrush(new Rectangle(0, -1, Math.Max(1, Width), washHeight + 2), Ui.LibraryTop, Ui.Background, 90f))
-            {
-                var blend = new Blend(3);
-                blend.Factors = new[] { 0f, 0.55f, 1f };
-                blend.Positions = new[] { 0f, 0.4f, 1f };
-                wash.Blend = blend;
-                g.FillRectangle(wash, 0, 0, Width, washHeight);
-            }
+            if (washTop > 0)
+                using (var top = new SolidBrush(Ui.LibraryTop)) g.FillRectangle(top, 0, 0, Width, washTop);
+            if (washTop + washHeight > 0)
+                using (var wash = new LinearGradientBrush(new Rectangle(0, washTop - 1, Math.Max(1, Width), washHeight + 2), Ui.LibraryTop, Ui.Background, 90f))
+                {
+                    var blend = new Blend(3);
+                    blend.Factors = new[] { 0f, 0.55f, 1f };
+                    blend.Positions = new[] { 0f, 0.4f, 1f };
+                    wash.Blend = blend;
+                    g.FillRectangle(wash, 0, washTop, Width, washHeight);
+                }
 
             if (items.Count == 0)
             {
@@ -1667,6 +1707,13 @@ namespace CrossCrease
                 using (var path = Ui.Rounded(thumb, thumb.Width / 2f))
                 using (var brush = new SolidBrush(Color.FromArgb(thumbHover || draggingThumb ? 110 : 50, 255, 255, 255)))
                     g.FillPath(brush, path);
+            // The spotlight is a child control on top: it draws the part of the thumb it covers.
+            if (TopThumb != null)
+            {
+                var onTop = thumb;
+                if (!onTop.IsEmpty) onTop.Offset(0, scroll);
+                TopThumb(onTop, thumbHover || draggingThumb ? 110 : 50);
+            }
         }
 
         // "Library" and the filter: All, Ready to play, Needs setup, each with its count.
@@ -1675,7 +1722,7 @@ namespace CrossCrease
 
         void DrawHeader(Graphics g)
         {
-            int top = Ui.S(14) - scroll;
+            int top = Lead + Ui.S(14) - scroll;
             if (top < -HeaderHeight) return;
             using (var titleFont = new Font("Segoe UI", 15f, FontStyle.Bold))
             using (var chipFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
@@ -2112,7 +2159,7 @@ namespace CrossCrease
             int count = Math.Max(1, items.Count);
             int width = Math.Max(Ui.S(1100), Math.Min(Ui.S(1240), library.WidthFor(count)));
             if (friends.Visible) width += friends.OpenWidth;
-            int height = topBar.Height + hero.Height + library.HeightFor(count, width) + Ui.S(12);
+            int height = topBar.Height + library.HeightFor(count, width) + Ui.S(12); // the spotlight is part of the library
             height = Math.Max(Ui.S(500), Math.Min(Ui.S(820), height));
             ClientSize = new Size(Math.Min(width, workArea.Width * 9 / 10), Math.Min(height, workArea.Height * 9 / 10));
             MinimumSize = new Size(Math.Min(Ui.S(760), workArea.Width), Math.Min(Ui.S(480), workArea.Height));
@@ -2277,13 +2324,15 @@ namespace CrossCrease
             library.ItemActivated += delegate(object sender, ItemEventArgs args) { ActivateItem(args.Item); };
             library.ItemMenuRequested += delegate(object sender, ItemEventArgs args) { ShowItemMenu(args.Item, args.ScreenLocation); };
 
-            hero = new HeroPanel { Dock = DockStyle.Top, TabIndex = 1 };
+            hero = new HeroPanel { TabIndex = 1 };
             hero.PrimaryButton.Click += delegate { ActivateItem(library.SelectedItem); };
             hero.SettingsButton.Click += delegate { ShowGameSettings(library.SelectedItem); };
             library.ItemSettingsRequested += delegate(object sender, ItemEventArgs e) { ShowGameSettings(e.Item); };
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
             hero.LiveClicked += delegate { OpenOnline(); };
             hero.ResultsClicked += delegate { OpenOnline(); };
+            library.TopPanel = hero; // scrolls with the covers
+            library.TopThumb = hero.SetThumb;
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
@@ -2295,7 +2344,6 @@ namespace CrossCrease
             // Docking runs from the last added: the top bar spans the window, the friends list takes
             // the right side below it, the selection bar and the library the rest.
             Controls.Add(library);
-            Controls.Add(hero);
             Controls.Add(onlinePage);
             Controls.Add(statsPage);
             Controls.Add(leaderboardsPage);

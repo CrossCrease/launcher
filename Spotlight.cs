@@ -239,6 +239,26 @@ namespace CrossCrease
             if (Width <= 0 || Height <= 0) return;
             if (cache == null) cache = Render();
             e.Graphics.DrawImageUnscaled(cache, 0, 0);
+            if (!thumb.IsEmpty && thumb.Y < Height)
+                using (var path = Ui.Rounded(thumb, thumb.Width / 2f))
+                using (var brush = new SolidBrush(Color.FromArgb(thumbAlpha, 255, 255, 255)))
+                {
+                    Ui.HighQuality(e.Graphics);
+                    e.Graphics.FillPath(brush, path);
+                }
+        }
+
+        // The library's scrollbar thumb, in this panel's coordinates: the spotlight scrolls inside the
+        // library and covers its top, so it draws the part of the thumb that falls on it.
+        Rectangle thumb;
+        int thumbAlpha;
+        public void SetThumb(Rectangle rect, int alpha)
+        {
+            if (rect == thumb && alpha == thumbAlpha) return;
+            var old = thumb;
+            thumb = rect; thumbAlpha = alpha;
+            if (!old.IsEmpty) Invalidate(Rectangle.Inflate(old, 2, 2));
+            if (!rect.IsEmpty) Invalidate(Rectangle.Inflate(rect, 2, 2));
         }
 
         Bitmap Render()

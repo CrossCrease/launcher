@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Library scrolls as one page:** the selected game's spotlight and its scoreboard scroll together with the covers,
+  with one scrollbar from the top.
 - **Game stats on the Online page:** every finished game with saved stats has a **Game stats** button under
   Latest results that opens its team stats and goals, as on crosscrease.com; the Players page's games have the same
   button instead of a small arrow.
