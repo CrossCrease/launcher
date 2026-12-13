@@ -26,6 +26,8 @@ Per Windows user, outside the launcher folder.
 | `games\<id>\settings.json` | Values entered in **Game settings…** (for example your online ID). Passwords are stored encrypted for your Windows account. |
 | `locations.json`, `covers\` | Located game folders and custom covers. |
 
+To turn off cover downloads, create `launcher.json` there containing `{ "download_covers": false }`.
+
 ## Test overrides
 
 | Setting | Effect |
