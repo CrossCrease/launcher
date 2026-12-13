@@ -1458,7 +1458,9 @@ namespace CrossCrease
             if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
         }
 
-        void Select(int index)
+        // reveal: scroll the card fully into view (keyboard). A click selects in place: the card is already in
+        // view, and the spotlight changing height must not make the page follow the card down.
+        void Select(int index, bool reveal = true)
         {
             if (index < 0 || index >= items.Count) return;
             if (index != selected)
@@ -1468,7 +1470,7 @@ namespace CrossCrease
                 InvalidateCard(selected);
                 if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
             }
-            EnsureVisible(index, true);
+            if (reveal) EnsureVisible(index, true);
         }
 
         int ContentTop(int index) { return index >= 0 && index < slots.Length ? slots[index].Y : HeaderHeight; }
@@ -1671,7 +1673,7 @@ namespace CrossCrease
             if (chip >= 0 && e.Button == MouseButtons.Left) { SetFilter(FilterKeys[chip]); return; }
             int index = HitTest(e.Location);
             if (index < 0) return;
-            Select(index);
+            Select(index, false);
             if (e.Button == MouseButtons.Left && HasGear(index) && GearRect(index).Contains(e.Location))
             {
                 ItemSettingsRequested(this, new ItemEventArgs { Item = items[index] });
