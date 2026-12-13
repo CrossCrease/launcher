@@ -29,6 +29,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   the page stays where it is. The arrow keys still scroll to the selected game.
 - **Fixed:** making the window wider left a black block at the top of the library (the spotlight kept its picture
   from the old width).
+- Much shorter README. Build, release, profile and feed format reference moved to `DEVELOPERS.md`, which the
+  package now includes.
 
 ## 0.18.2 — NHL 20 resolution choice
 
