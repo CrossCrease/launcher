@@ -4,6 +4,19 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.18.3 — NHL 20 on the Online, Players and Leaderboards pages
+
+- **NHL 20 online, in the launcher:** the Online page shows the NHL 20 server, its games and the players looking
+  for a game, with **Watch live rink** for NHL 20 matches: the puck, both goalies and the skaters, the clock and
+  the team stats the game reports (shots, hits, blocked shots, faceoffs). The Players page has NHL 20 player
+  profiles, and Leaderboards shows NHL 20's totals and its Online Versus rating leaderboard and top lists.
+- **Online Versus rating without ranks:** NHL 20 rates Online Versus games but has no rank ladder. Its
+  leaderboard is a **Rating leaderboard** (no Rank column, sorted by rating), with a short note on how the rating
+  works; a player's profile shows a **Rating** tile (with their best) instead of a rank, and player lists and the
+  friends hover card show "rating 1016". For a game with a rank ladder the points a win is worth now come from that
+  game's own ladder.
+- Games are listed in name order, numbers compared as numbers (NHL 17, NHL 20, NHL 27), on the Online, Players and
+  Leaderboards pages, in the friends hover card and in a friend's menu, whatever order the website sends.
 - Much shorter README. Build, release, profile and feed format reference moved to `DEVELOPERS.md`, which the
   package now includes.
 

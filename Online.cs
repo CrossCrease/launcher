@@ -104,6 +104,7 @@ namespace CrossCrease
                     error = e1 ?? e2;
                     var seen = new List<string>();
                     foreach (var server in Web.Items(stats, "servers")) seen.Add(Web.Str(server, "game"));
+                    seen = Games.Sorted(seen);
                     if (string.Join(",", seen) != string.Join(",", GameIds))
                     {
                         GameIds.Clear();
@@ -199,7 +200,7 @@ namespace CrossCrease
             if (error != null) { Text(g, error, Font, new Rectangle(x, y, w, Ui.S(24)), Ui.Amber); y += Ui.S(32); }
 
             // Servers: one tile each.
-            var servers = Web.Items(stats, "servers").FindAll(s => Filter == "" || Web.Str(s, "game") == Filter);
+            var servers = Games.Sorted(Web.Items(stats, "servers")).FindAll(s => Filter == "" || Web.Str(s, "game") == Filter);
             if (servers.Count > 0)
             {
                 int gap = Ui.S(12), tw = Math.Max(Ui.S(220), (w - gap * (servers.Count - 1)) / servers.Count), th = Ui.S(76);
@@ -216,7 +217,7 @@ namespace CrossCrease
             // Playing now.
             var live = new List<Tuple<string, Dictionary<string, object>>>();
             var searching = new List<Tuple<string, Dictionary<string, object>>>();
-            foreach (var game in Web.Items(matches, "games"))
+            foreach (var game in Games.Sorted(Web.Items(matches, "games")))
             {
                 string id = Web.Str(game, "game");
                 if (Filter != "" && id != Filter) continue;

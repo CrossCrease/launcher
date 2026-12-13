@@ -24,7 +24,7 @@ namespace CrossCrease
     public static class BuildInfo
     {
         // Version source of truth for the launcher. Keep CHANGELOG.md in sync.
-        public const string Version = "0.18.2";
+        public const string Version = "0.18.3";
         // Launcher release feed (same format as game package feeds) checked at startup.
         public const string UpdateFeed = "https://github.com/CrossCrease/launcher/releases/latest/download/crosscrease-launcher-feed.json";
         public const string ReleasesPage = "https://github.com/CrossCrease/launcher/releases/latest";
@@ -2974,7 +2974,7 @@ namespace CrossCrease
             return name.Length <= 2 ? name.ToUpperInvariant() : name.Substring(0, 2).ToUpperInvariant();
         }
 
-        static int NaturalCompare(string a, string b)
+        internal static int NaturalCompare(string a, string b)
         {
             a = a ?? ""; b = b ?? "";
             int i = 0, j = 0;

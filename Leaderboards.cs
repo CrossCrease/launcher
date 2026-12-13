@@ -85,11 +85,12 @@ namespace CrossCrease
                         error = s == null ? e1 : null;
                         var seen = new List<string>();
                         foreach (var server in Web.Items(stats, "servers")) seen.Add(Web.Str(server, "game"));
+                        seen = Games.Sorted(seen);
                         if (Game == null || !seen.Contains(Game))
                         {
                             // Start on the game with the most to show: Online Versus first.
                             Game = seen.Count > 0 ? seen[0] : null;
-                            foreach (var server in Web.Items(stats, "servers"))
+                            foreach (var server in Games.Sorted(Web.Items(stats, "servers")))
                                 if (Web.Obj(server, "versus") != null) { Game = Web.Str(server, "game"); break; }
                         }
                         if (Game != null && players != null) LoadRecords(Game); // the players with rating points, before the page is drawn
@@ -202,17 +203,34 @@ namespace CrossCrease
         {
             string title = Web.Str(versus, "title").Length > 0 ? Web.Str(versus, "title") : "Online Versus";
             int ranked = Web.Int(versus, "rankedPlayers"), all = Web.Int(versus, "players");
-            y = Heading(g, x, y, title, ranked + " ranked · " + all + (all == 1 ? " player" : " players") + " · " + N(Web.Int(versus, "ratedGames")) + " competitive games");
             var ladder = Web.Obj(versus, "ladder");
             var board = Web.Items(versus, "leaderboard");
+            // A server may rate Online Versus games without a rank ladder: then there are no ranks (tiers),
+            // only the rating.
+            bool tiers = ladder != null || board.Exists(r => Web.Obj(r, "tier") != null);
+            int ratedGames = Web.Int(versus, "ratedGames");
+            y = Heading(g, x, y, title, tiers
+                ? ranked + " ranked · " + all + (all == 1 ? " player" : " players") + " · " + N(ratedGames) + " competitive games"
+                : all + (all == 1 ? " player" : " players") + " · " + N(ratedGames) + (ratedGames == 1 ? " rated game" : " rated games"));
             var small = Ui.Font("Segoe UI", 9f);
+            {
+                string intro = null;
                 if (ladder != null)
                 {
-                    string intro = "Competitive games give a rating: everyone starts at " + N(Web.Int(ladder, "start")) + ", a win against an equal opponent is worth about 8 points, and a rank shows after " + Web.Int(ladder, "placementGames") + " Competitive games.";
+                    int k = Web.Int(ladder, "k");
+                    intro = "Competitive games give a rating: everyone starts at " + N(Web.Int(ladder, "start"))
+                        + (k > 0 ? ", a win against an equal opponent is worth about " + N(k / 2) + " points" : "")
+                        + ", and a rank shows after " + Web.Int(ladder, "placementGames") + " Competitive games.";
+                }
+                else if (board.Count > 0)
+                    intro = "Every finished Online Versus game changes both players' rating: a win adds points, a loss takes them away, and beating a higher-rated player is worth more.";
+                if (intro != null)
+                {
                     var size = TextRenderer.MeasureText(intro, small, new Size(w, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.WordBreak);
                     DrawText(g, intro, small, new Rectangle(x, y - Ui.S(4), w, size.Height + 2), Ui.Muted, Flags | TextFormatFlags.WordBreak);
                     y += size.Height + Ui.S(14);
                 }
+            }
 
             // The rank leaderboard: a regular table of every player with rating points, highest first
             // (sortable like the others); then every top list the server sends. The ranked players come
@@ -230,14 +248,14 @@ namespace CrossCrease
             {
                 var columns = new List<Column>
                 {
-                    new Column("tier", "Rank", r => TierOrder(r), r => TierName(r)) { Width = 1.7f },
                     Count("rating", "Rating"),
                     Count("peakRating", "Best"),
                     Count("ratedGames", "GP"), Count("ratedWins", "W"), Count("ratedLosses", "L"), Count("ratedOvertimeLosses", "OTL"),
                     Count("goalsFor", "GF"), Count("goalsAgainst", "GA"),
                     new Column("streak", "Streak", r => Web.Int(r, "streak"), r => Streak(Web.Int(r, "streak"))),
                 };
-                y = Table(g, Game + "-ranks", "Rank leaderboard", board, columns, "rating", x, y, w) + Ui.S(26);
+                if (tiers) columns.Insert(0, new Column("tier", "Rank", r => TierOrder(r), r => TierName(r)) { Width = 1.7f });
+                y = Table(g, Game + "-ranks", tiers ? "Rank leaderboard" : "Rating leaderboard", board, columns, "rating", x, y, w) + Ui.S(26);
             }
             var cards = new List<LeaderCard>();
             foreach (var top in Web.Items(versus, "top"))
@@ -278,7 +296,6 @@ namespace CrossCrease
             {
                 var columns = new List<Column>
                 {
-                    new Column("tier", "Rank", r => TierOrder(r), r => TierName(r)) { Width = 1.7f },
                     Count("rating", "Rating"), Count("peakRating", "Best"),
                     Count("games", "GP"), Count("wins", "W"), Count("losses", "L"), Count("overtimeLosses", "OTL"),
                     Rate("winPercent", "Win%", "0.#", "%"),
@@ -296,7 +313,8 @@ namespace CrossCrease
                     columns.Add(Count("penaltyMinutes", "PIM")); columns.Add(Count("powerPlayGoals", "PPG"));
                     columns.Add(Rate("faceoffPercent", "FO%", "0.#", "%")); columns.Add(Rate("passPercent", "Pass%", "0.#", "%"));
                 }
-                y = Table(g, Game + "-versus", "Every Online Versus player", rows, columns, "tier", x, y, w) + Ui.S(34);
+                if (tiers) columns.Insert(0, new Column("tier", "Rank", r => TierOrder(r), r => TierName(r)) { Width = 1.7f });
+                y = Table(g, Game + "-versus", "Every Online Versus player", rows, columns, tiers ? "tier" : "rating", x, y, w) + Ui.S(34);
             }
             return y;
         }
