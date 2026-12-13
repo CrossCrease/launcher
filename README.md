@@ -100,13 +100,23 @@ name they use there and where they are (for example "NHL 17 as IceQueen_17 · On
 launcher". Friend requests show at the top with accept and decline; **Online now** lists everyone else who is in a
 CrossCrease game or in the launcher, and **All players** every other registered player, 50 at a time. **+** sends a
 friend request; **Add a friend by name** finds players by their CrossCrease name or a game name (Enter adds an exact
-match). Click or right-click a player to open their stats in a game they play (**View NHL 27 stats**), remove a friend, cancel a
-request or block. The people icon at the top right shows or hides the list (open at every start), counts open requests and shows how many friends are online. While the
+match). Click a friend to chat with them; click any other player, or right-click anyone, to open their stats in a game they play (**View NHL 27 stats**), remove a friend, cancel a
+request or block. The people icon at the top right shows or hides the list (open at every start), counts open requests and unread messages, and shows how many friends are online. While the
 launcher is open, friends see you as "In the launcher" (it tells the ID service every 15 seconds, and when it closes);
 a running game's status wins. Resting the pointer on a player shows their profile card next to the list: the full
 line of what they are doing, the name they use in each game with a short stat line from crosscrease.com (Versus rank,
 rating and record, or online games), and whether you are friends. The list updates itself: every 5 seconds while it is on screen in the active window, otherwise every 15.
-Chat and Online Versus challenges stay in the games' F3 panel.
+Online Versus challenges stay in the games' F3 panel.
+
+**Chat.** Clicking a friend (or **Send a message** on right-click) turns the list into your conversation with them; the
+arrow at the top goes back, Esc too. Type in **Message …** at the bottom and press Enter (up to 240 characters, 20 a
+minute). The messages are the same ones the F3 panel shows in every CrossCrease game, so you can chat from the
+launcher with a friend who is in NHL 17, NHL 20 or NHL 27 (Faceoff), and the other way round. A friend who is offline
+gets your messages the next time they are on CrossCreaseNet; messages are kept for 7 days. An open conversation updates
+every 2 seconds. A friend with unread messages shows a blue count and their newest message in the list. A new message
+you are not looking at shows a notice at the bottom of the window (click it to open the conversation); while the
+launcher is minimised or behind another window, Windows shows a notification (unless Do Not Disturb is on) and the
+taskbar button flashes. A message that could not be sent says why; click it to try again (it is never sent twice).
 
 ### Online and Players
 

@@ -4,6 +4,13 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Chat with friends in the launcher.** Click a friend in the friends list to open your conversation: send and read
+  messages from the launcher to a friend in the launcher or in any CrossCrease game (the games' F3 panel shows the same
+  messages), and the other way round. Unread counts on each friend and on the friends button, a notice in the window
+  for new messages, and a Windows notification with a flashing taskbar button while the launcher is minimised or behind
+  another window. Uses the ID service's existing `send` and `state` (no server change). Design:
+  `crosscrease-id/CHAT.md`, phase 1.
+
 ## 0.18.2 — NHL 20 resolution choice
 
 - **NHL 20: Render resolution** in Game settings: 720p for slower graphics cards, 900p (the game's own), 1080p
