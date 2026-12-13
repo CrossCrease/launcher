@@ -64,6 +64,8 @@ namespace CrossCrease
         public string package_feed_format { get; set; }
         // What the setup steps call the downloaded runtime (default "CrossCrease runtime").
         public string runtime_name { get; set; }
+        // The game's page in the public changelog (https only), linked from What's new.
+        public string changelog_url { get; set; }
         public string[] packages { get; set; }
         // Oldest installed version of a package this profile can launch with ({ "runtime": "0.2.0" }).
         // An older installed version counts as missing, so the player is asked to download the current one.
@@ -2470,6 +2472,7 @@ namespace CrossCrease
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
             hero.LiveClicked += delegate { OpenOnline(); };
             hero.ResultsClicked += delegate { OpenOnline(); };
+            hero.NewsClicked += delegate { ShowGameSettings(library.SelectedItem, "news"); };
             library.TopPanel = hero; // scrolls with the covers
             hero.Room = () => library.Height - library.FirstRowSpan;
             int roomHeight = -1;
@@ -2594,6 +2597,7 @@ namespace CrossCrease
             SetTheme(ThemeFor(item), true);
             hero.Item = item;
             hero.Info = SpotFor(item);
+            hero.News = null;
             var primary = hero.PrimaryButton;
             primary.ShowPlayIcon = false;
             primary.Accent = Ui.Brand;
@@ -2637,6 +2641,8 @@ namespace CrossCrease
                     primary.Enabled = true;
                     // Just the version: the folder is under Game settings, Game files.
                     hero.Detail = GameVersionText(item) ?? "";
+                    var notes = ReleaseNotesFor(item);
+                    if (notes.Count > 0) hero.News = "What's new in " + notes[0].version;
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))
@@ -2705,6 +2711,7 @@ namespace CrossCrease
                 AddPackageMenuItems(item);
                 AddToggleMenuItems(item);
                 AddChoiceMenuItems(item);
+                if (HasReleaseNotes(item.Profile)) AddMenuItem("What's new…", delegate { ShowGameSettings(item, "news"); });
                 AddMenuItem(ExistingShortcuts(item.Profile).Count > 0 ? "Update shortcut…" : "Create shortcut…", delegate { ShowShortcutDialog(item, false); });
                 AddMenuItem("Report a problem…", delegate { ShowReportDialog(item, null, null); });
                 menu.Items.Add(new ToolStripSeparator());

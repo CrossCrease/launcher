@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **What's new, per game:** a new page in Game settings lists what each release of the game's runtime changed, with
+  the installed version marked; open it from the link beside the version under the game's title or from the
+  right-click menu. NHL 17 and NHL 20 use the notes in their download feeds; NHL 27 reads Faceoff's GitHub releases.
+  New profile field `changelog_url`.
 - **Looking for a match** (Online Versus): Look for a match beside Play, in the friends list and in the tray menu; posts
   of players who have the same game at the top of the friends list with a play button to ask them; accept or decline
   answers in the list; a started match offers to start the game. Notices for new posts (from everyone, friends only or

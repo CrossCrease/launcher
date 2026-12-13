@@ -38,6 +38,8 @@ namespace CrossCrease
         // The CrossCrease (or partner) band at the foot of the cover, as on the library's cards.
         public Image Badge;
         public string Detail = "";
+        // The link after the version ("What's new in 0.4.17"), or null.
+        public string News;
         public SpotInfo Info;
         // Download/install progress (0..1), or a negative value when nothing is running.
         public float Progress = -1f;
@@ -48,6 +50,9 @@ namespace CrossCrease
         public event EventHandler LiveClicked;
         // A latest result was clicked (the Online page lists them).
         public event EventHandler ResultsClicked;
+        public event EventHandler NewsClicked;
+        Rectangle newsRect;
+        bool hoverNews;
         FlatButton[] shownButtons = new FlatButton[0];
         readonly ToolTip tips = new ToolTip { InitialDelay = 250, AutoPopDelay = 15000 };
         Bitmap cache;
@@ -302,7 +307,9 @@ namespace CrossCrease
                 tips.Hide(this);
                 hoverClip = -1;
             }
-            Cursor = card >= 0 ? Cursors.Hand : Cursors.Default;
+            bool news = newsRect.Contains(e.Location);
+            if (news != hoverNews) { hoverNews = news; Invalidate(newsRect); }
+            Cursor = card >= 0 || news ? Cursors.Hand : Cursors.Default;
             if (card >= 0) return;
             int clip = clipped.FindIndex(delegate(KeyValuePair<Rectangle, string> c) { return c.Key.Contains(e.Location); });
             if (clip != hoverClip)
@@ -318,6 +325,7 @@ namespace CrossCrease
             base.OnMouseLeave(e);
             tips.Hide(this);
             hoverClip = -1;
+            if (hoverNews) { hoverNews = false; Invalidate(newsRect); }
             if (hoverCard >= 0) { if (hoverCard < cards.Count) Invalidate(HoverRect(cards[hoverCard].Rect)); hoverCard = -1; }
         }
 
@@ -325,6 +333,7 @@ namespace CrossCrease
         {
             base.OnMouseClick(e);
             if (e.Button != MouseButtons.Left) return;
+            if (newsRect.Contains(e.Location)) { if (NewsClicked != null) NewsClicked(this, EventArgs.Empty); return; }
             var card = cards.Find(delegate(ActivityCard c) { return c.Rect.Contains(e.Location); });
             if (card == null) return;
             if (card.Kind == CardKind.Live && LiveClicked != null) LiveClicked(this, EventArgs.Empty);
@@ -359,6 +368,9 @@ namespace CrossCrease
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                     e.Graphics.FillPath(hover, path);
                 }
+            if (hoverNews && !newsRect.IsEmpty)
+                using (var line = new Pen(Color.FromArgb(150, 255, 255, 255), Math.Max(1f, Ui.F(1))))
+                    e.Graphics.DrawLine(line, newsRect.X + Ui.F(3), newsRect.Bottom - Ui.F(2), newsRect.Right - Ui.F(3), newsRect.Bottom - Ui.F(2));
             if (!thumb.IsEmpty && thumb.Y < Height)
                 using (var path = Ui.Rounded(thumb, thumb.Width / 2f))
                 using (var brush = new SolidBrush(Color.FromArgb(thumbAlpha, 255, 255, 255)))
@@ -386,6 +398,7 @@ namespace CrossCrease
             int w = Width, h = Math.Max(1, naturalHeight > 0 ? naturalHeight : Height);
             var bitmap = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
             clipped.Clear();
+            newsRect = Rectangle.Empty;
             using (var g = Graphics.FromImage(bitmap))
             {
                 Ui.HighQuality(g);
@@ -695,14 +708,25 @@ namespace CrossCrease
                 using (var dotBrush = new SolidBrush(Ui.StateColor(Item)))
                     g.FillEllipse(dotBrush, x, mid2 - dot / 2f, dot, dot);
                 float sx = Draw(g, Ui.StateTitle(Item), stateFont, Ui.Text, x + dot + Ui.F(8), y);
-                if (!string.IsNullOrWhiteSpace(Detail) && right - sx > Ui.F(80))
+                // The link to the release notes follows the detail, which is cut short to leave it room.
+                float newsWidth = string.IsNullOrWhiteSpace(News) ? 0 : g.MeasureString(News, detailFont).Width;
+                float after = sx + Ui.F(12);
+                if (!string.IsNullOrWhiteSpace(Detail) && right - sx - newsWidth > Ui.F(80))
                     using (var format = new StringFormat(StringFormatFlags.NoWrap) { Trimming = Item.State == GameState.Ready && Item.Updates.Count == 0 ? StringTrimming.EllipsisPath : StringTrimming.EllipsisCharacter })
                     using (var brush = new SolidBrush(Ui.Dim))
                     {
-                        var area = new RectangleF((int)(sx + Ui.F(12)), (int)(y + Ui.F(2)), right - sx - Ui.F(12), Ui.F(20));
+                        float room = right - after - (newsWidth > 0 ? newsWidth + Ui.F(14) : 0);
+                        var area = new RectangleF((int)after, (int)(y + Ui.F(2)), room, Ui.F(20));
                         g.DrawString(Detail, detailFont, brush, area, format);
                         NoteClip(g, Detail, detailFont, area, false);
+                        after += Math.Min(room, g.MeasureString(Detail, detailFont).Width) + Ui.F(14);
                     }
+                if (newsWidth > 0 && after + newsWidth <= right)
+                {
+                    newsRect = new Rectangle((int)after, (int)(y + Ui.F(2)), (int)Math.Ceiling(newsWidth), (int)Math.Ceiling(Ui.F(20)));
+                    using (var brush = new SolidBrush(Ui.Mix(Item.Accent, Color.White, 0.55f)))
+                        g.DrawString(News, detailFont, brush, newsRect.X, newsRect.Y);
+                }
 
                 // About, under the buttons, in full (the spotlight grows to fit it).
                 string about = About;
