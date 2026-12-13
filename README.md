@@ -95,7 +95,7 @@ CrossCrease game; a game links its account to that ID on its own the next time i
 updates. For tests, `CROSSCREASE_ID_FILE` and `CROSSCREASE_ID_URL` (only `http://127.0.0.1`, `localhost` or `[::1]`) override file and
 address. **Sign out on this PC** also revokes the PC's secret on the ID service.
 
-**Friends list.** The right side of the window lists your CrossCreaseNet friends: online first, each with the game, the
+**Friends list.** The right side of the window lists, in this order: your CrossCreaseNet friends who are online, everyone else online now, your friends who are offline, then every other player (on CrossCreaseNet first, then those not on it yet). Friends show the game, the
 name they use there and where they are (for example "NHL 17 as IceQueen_17 · Online Versus · TOR 2-1 MTL"), or "In the
 launcher". Friend requests show at the top with accept and decline; **Online now** lists everyone else who is in a
 CrossCrease game or in the launcher, and **All players** every other registered player, 50 at a time. **+** sends a

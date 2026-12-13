@@ -545,16 +545,18 @@ namespace CrossCrease
                     var online = snap.Friends.FindAll(f => f.Online);
                     var offline = snap.Friends.FindAll(f => !f.Online);
                     if (snap.Friends.Count == 0) { AddHeader("Friends", "0"); AddText("No friends yet. Add players below, or type a name above."); }
+                    // Order (owner, 2026-12-13): friends online, everyone else online, friends offline, then
+                    // the other players: on CrossCreaseNet first, then those not on it yet.
                     if (online.Count > 0) { AddHeader("Friends online", online.Count.ToString()); foreach (var p in online) AddPerson(p, "friend"); }
-                    if (offline.Count > 0) { AddHeader("Offline", offline.Count.ToString()); foreach (var p in offline) AddPerson(p, "friend"); }
+                    AddHeader("Online now", snap.OnlineCount.ToString());
+                    if (snap.OnlineNow.Count == 0) AddText("Nobody else is online right now.");
+                    foreach (var p in snap.OnlineNow) AddPerson(p, "other");
+                    if (offline.Count > 0) { AddHeader("Friends offline", offline.Count.ToString()); foreach (var p in offline) AddPerson(p, "friend"); }
                     if (snap.Outgoing.Count > 0)
                     {
                         AddHeader("Requests sent", snap.Outgoing.Count.ToString());
                         foreach (var p in snap.Outgoing) AddPerson(p, "outgoing");
                     }
-                    AddHeader("Online now", snap.OnlineCount.ToString());
-                    if (snap.OnlineNow.Count == 0) AddText("Nobody else is online right now.");
-                    foreach (var p in snap.OnlineNow) AddPerson(p, "other");
                     if (snap.EveryoneTotal > 0)
                     {
                         AddHeader("All players", snap.EveryoneTotal.ToString());

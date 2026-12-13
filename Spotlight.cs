@@ -198,7 +198,9 @@ namespace CrossCrease
             }
             int height = SpotHeight + (HasActivity ? ActivityHeight : 0);
             laidOutWidth = Width;
-            if (naturalHeight != height || cache != null && cache.Height != height) DisposeCache();
+            // The stored picture is for one size: a new width (the window or the friends list) needs a new one,
+            // or the uncovered strip stays unpainted (black).
+            if (naturalHeight != height || cache != null && (cache.Height != height || cache.Width != Width)) DisposeCache();
             naturalHeight = height;
             GlideTo(height);
         }
@@ -335,6 +337,7 @@ namespace CrossCrease
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Width <= 0 || Height <= 0) return;
+            if (cache != null && cache.Width != Width) DisposeCache();
             if (cache == null) cache = Render();
             e.Graphics.DrawImageUnscaled(cache, 0, 0);
             if (Height > cache.Height)

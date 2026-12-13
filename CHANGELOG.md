@@ -10,6 +10,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   for new messages, and a Windows notification with a flashing taskbar button while the launcher is minimised or behind
   another window. Uses the ID service's existing `send` and `state` (no server change). Design:
   `crosscrease-id/CHAT.md`, phase 1.
+- **Friends list order:** friends online first, then everyone else who is online, then friends who are offline, then
+  the other players (on CrossCreaseNet first, then those not on it yet). "Offline" is now called "Friends offline".
+- **Fixed:** making the window wider left a black block at the top of the library (the spotlight kept its picture
+  from the old width).
 
 ## 0.18.2 — NHL 20 resolution choice
 
