@@ -4,6 +4,22 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.18.2 — NHL 20 resolution choice
+
+- **NHL 20: Render resolution** in Game settings: 720p for slower graphics cards, 900p (the game's own), 1080p
+  or 1440p. Needs NHL 20 runtime 0.1.1; with 0.1.0 the choice is shown disabled with a hint to update.
+  NHL 20 has no frame rate choice: at 120 fps its game clock runs too slow.
+
+## 0.18.1 — NHL 20 online play
+
+- **NHL 20 gets its own runtime and online play.** The NHL 20 profile now installs the CrossCrease NHL 20 runtime
+  from `CrossCrease/nhl20` (package `nhl20-runtime`, needs 0.1.0) instead of the NHL 17 runtime, and **Play** starts
+  the base game (1.00) on the CrossCrease NHL 20 server through `tools\crosscrease-nhl20.exe`, with Online ID,
+  Password and Server settings like NHL 17 and "Start with the game update" (off by default; online needs 1.00).
+  The package has its own id because the NHL 17 runtime (0.4.x) that NHL 20 used until now would count as newer
+  than NHL 20's 0.1.0; that old download is no longer used for NHL 20. Tested with a local feed: Download runtime
+  installed 0.1.0 next to an old 0.4.17, and Play signed in to a local NHL 20 server.
+
 ## 0.18.0 — Friends, Players and Leaderboards
 
 The friends list moves into the launcher, beside new Online, Players and Leaderboards pages and a calmer library.
