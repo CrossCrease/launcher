@@ -99,6 +99,7 @@
     "log_files": ["{data}\\user\\log\\shad_log.txt"]
   },
   "cover_download": { "source": "wikipedia", "file": "NHL 17 cover art.jpg" },
+  "wallpaper_relative": [ "sce_sys/pic1.png", "sce_sys/pic0.png" ],
   "cover_badge": "nhl17/crosscrease-wordmark.png",
   "accent": "#27C9B3"
 }

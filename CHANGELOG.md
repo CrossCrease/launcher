@@ -12,6 +12,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   `crosscrease-id/CHAT.md`, phase 1.
 - **Friends list order:** friends online first, then everyone else who is online, then friends who are offline, then
   the other players (on CrossCreaseNet first, then those not on it yet). "Offline" is now called "Friends offline".
+- **Each game's own wallpaper in the spotlight.** The art on the right of the spotlight at the top of the library is
+  now the game's own wide wallpaper (the picture the PlayStation home screen shows, `sce_sys/pic1.png`), read from
+  your installed copy, instead of the cover a second time. New profile field `wallpaper_relative`; NHL 17, NHL 20
+  and NHL 27 (the game folder Faceoff keeps) have it. A game that is not found shows only its colour.
 - **Fixed:** making the window wider left a black block at the top of the library (the spotlight kept its picture
   from the old width).
 

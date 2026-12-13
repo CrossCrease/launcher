@@ -54,6 +54,10 @@ namespace CrossCrease
         public string cover { get; set; }
         // Where the official cover is downloaded from on the player's PC (never bundled).
         public CoverDownload cover_download { get; set; }
+        // The game's own wide wallpaper inside its folder (relative to the game's root), first found wins:
+        // for PS4 games "sce_sys/pic1.png", the picture the console's home screen shows. Read from the
+        // player's own copy; never downloaded or shipped.
+        public List<string> wallpaper_relative { get; set; }
         // Downloadable packages (runtime, online files, ...) published by the game project.
         public string package_feed { get; set; }
         // Format of package_feed: empty for a CrossCrease feed, "faceoff_release" for a Faceoff release file.
@@ -2367,7 +2371,7 @@ namespace CrossCrease
                 try
                 {
                     var size = hero.PosterSize;
-                    hero.Prepare(Poster(item, size.Width, size.Height, false), Poster(item, Ui.S(420), Ui.S(630), false), CreditsBadge(item.Profile), CreditsLogo(item.Profile));
+                    hero.Prepare(Poster(item, size.Width, size.Height, false), Wallpaper(item), CreditsBadge(item.Profile), CreditsLogo(item.Profile));
                 }
                 catch { }
             };
@@ -2607,7 +2611,7 @@ namespace CrossCrease
 
             var size = hero.PosterSize;
             hero.Poster = Poster(item, size.Width, size.Height, false);
-            hero.Art = Poster(item, Ui.S(420), Ui.S(630), false);
+            hero.Art = Wallpaper(item);
             hero.CreditsLogo = CreditsLogo(item.Profile);
             hero.Badge = CreditsBadge(item.Profile);
             bool busy = IsInstalling(item);
@@ -2919,6 +2923,50 @@ namespace CrossCrease
         {
             if (string.IsNullOrWhiteSpace(profile.executable_relative) && PackageToken.IsMatch(profile.executable ?? "")) return true;
             return File.Exists(executable);
+        }
+
+        readonly Dictionary<string, Bitmap> wallpapers = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
+
+        // The game's own wide wallpaper (profile "wallpaper_relative") from the player's installed copy, for the
+        // spotlight's art; null when the game is not found or has none (then the spotlight shows only its
+        // colour wash, never the cover a second time). Loaded once from a copy in memory, so the file is never
+        // locked, and kept at most 1920 x 1080.
+        internal Bitmap Wallpaper(LibraryItem item)
+        {
+            if (item == null || !item.GameFound || item.Profile.wallpaper_relative == null) return null;
+            string root = ProfileRoot(item.Profile);
+            if (string.IsNullOrWhiteSpace(root)) return null;
+            foreach (var relative in item.Profile.wallpaper_relative)
+            {
+                if (string.IsNullOrWhiteSpace(relative)) continue;
+                string file;
+                try { file = Path.GetFullPath(Path.Combine(root, relative)); }
+                catch { continue; }
+                Bitmap cached;
+                if (wallpapers.TryGetValue(file, out cached)) { if (cached != null) return cached; continue; }
+                Bitmap result = null;
+                try
+                {
+                    if (File.Exists(file))
+                        using (var stream = new MemoryStream(File.ReadAllBytes(file)))
+                        using (var image = Image.FromStream(stream))
+                        {
+                            float scale = Math.Min(1f, Math.Min(1920f / image.Width, 1080f / image.Height));
+                            int w = Math.Max(1, (int)Math.Round(image.Width * scale)), h = Math.Max(1, (int)Math.Round(image.Height * scale));
+                            result = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                            using (var g = Graphics.FromImage(result))
+                            {
+                                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                                g.DrawImage(image, new Rectangle(0, 0, w, h));
+                            }
+                        }
+                }
+                catch { if (result != null) { result.Dispose(); result = null; } }
+                wallpapers[file] = result;
+                if (result != null) return result;
+            }
+            return null;
         }
 
         readonly Dictionary<string, Image> creditLogos = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);

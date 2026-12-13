@@ -107,7 +107,7 @@ namespace CrossCrease
         // How tall the spotlight may be so the library's first row of covers stays in view (set by the
         // library; null: no limit). The scoreboard shows as many rows as fit, none when even one does not.
         public Func<int> Room;
-        // A larger render of the cover for the art behind the spotlight's right side.
+        // The game's own wide wallpaper for the art behind the spotlight's right side, or null (only the wash).
         public Bitmap Art;
         public Size PosterSize { get { int h = BaseHeight - PadY * 2; return new Size(h * 2 / 3, h); } }
         bool Server { get { return Info != null && Info.HasServer && Item != null; } }
@@ -532,15 +532,18 @@ namespace CrossCrease
         Bitmap ArtLayer(Bitmap art, int w, int h) { Point at; return ArtLayer(art, w, h, out at); }
         Bitmap ArtLayer(Bitmap art, int w, int h, out Point at)
         {
-            float ph = h * 1.2f, pw = ph * art.Width / art.Height;
-            var rect = Rectangle.Round(new RectangleF(w - pw * 0.9f, -h * 0.06f, pw, ph));
+            // A wide wallpaper fills the right side to the edge, as tall as the panel; a tall picture (a cover
+            // from an older profile) stands larger, past the right edge.
+            bool wide = art.Width > art.Height * 1.2f;
+            float ph = wide ? h * 1.04f : h * 1.2f, pw = ph * art.Width / art.Height;
+            var rect = Rectangle.Round(wide ? new RectangleF(w - pw, -h * 0.02f, pw, ph) : new RectangleF(w - pw * 0.9f, -h * 0.06f, pw, ph));
             at = rect.Location;
-            return Layer("art", art, rect.Width, h * 10000 + w, () => FadedArt(art, rect.Width, rect.Height, h - rect.Y));
+            return Layer("art", art, rect.Width, h * 10000 + w, () => FadedArt(art, rect.Width, rect.Height, h - rect.Y, wide ? 0.5f : 0.7f, wide ? 0.6f : 0.42f));
         }
 
-        // The art at the given size with its alpha faded: in from the left over 70 % of its width, out
-        // towards the given bottom, and at most 42 % strong.
-        static Bitmap FadedArt(Bitmap source, int w, int h, int visibleBottom)
+        // The art at the given size with its alpha faded: in from the left over the given share of its width,
+        // out towards the given bottom, and at most the given strength.
+        static Bitmap FadedArt(Bitmap source, int w, int h, int visibleBottom, float fadeIn, float strength)
         {
             var layer = new Bitmap(Math.Max(1, w), Math.Max(1, h), PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(layer))
@@ -556,8 +559,8 @@ namespace CrossCrease
                 var across = new float[layer.Width];
                 for (int x = 0; x < layer.Width; x++)
                 {
-                    float t = Math.Min(1f, x / (layer.Width * 0.7f));
-                    across[x] = t * t * (3f - 2f * t) * 0.42f;
+                    float t = Math.Min(1f, x / (layer.Width * fadeIn));
+                    across[x] = t * t * (3f - 2f * t) * strength;
                 }
                 int bottom = Math.Min(layer.Height, Math.Max(1, visibleBottom)), fade = Math.Max(1, bottom * 35 / 100);
                 for (int y = 0; y < layer.Height; y++)

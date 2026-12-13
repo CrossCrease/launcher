@@ -52,5 +52,6 @@
     ]
   },
   "cover_download": { "source": "wikipedia", "file": "NHL27 cover art.jpg" },
+  "wallpaper_relative": [ "PPSA34063-app0/sce_sys/pic1.png", "PPSA34063-app0/sce_sys/pic0.png" ],
   "accent": "#00788C"
 }

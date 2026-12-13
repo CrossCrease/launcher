@@ -328,6 +328,11 @@ Then run `.\publish_to_games.ps1`. It attaches the published launcher ZIP to the
   - `{ "source": "url", "url": "https://…" }` for a direct HTTPS image address
 
   Cover priority is: the player's own cover, then the downloaded cover, then `cover`, then the generated cover.
+- `wallpaper_relative` (optional) lists the game's own wide wallpaper inside the game's folder, relative to its root;
+  the first file found is shown large on the right of the spotlight at the top of the library. PS4 profiles use
+  `["sce_sys/pic1.png", "sce_sys/pic0.png"]` (the picture the console's home screen shows); NHL 27 uses the game folder
+  Faceoff keeps next to `Faceoff.exe` (`PPSA34063-app0/sce_sys/pic1.png`). It is read from the player's own installed
+  copy, never downloaded or shipped. Without one (or while the game is not found) the spotlight shows only its colour.
 - Covers are sorted by name in natural order (NHL 15, NHL 16, … NHL 27).
 
 Use **Import game profile…** (profile menu at the top right) to copy another JSON profile into the launcher, or place JSON files directly in the `profiles` folder and press **F5**.

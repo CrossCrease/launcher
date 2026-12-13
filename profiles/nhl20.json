@@ -77,6 +77,7 @@
     "log_files": ["{data}\\user\\log\\shad_log.txt"]
   },
   "cover_download": { "source": "wikipedia", "file": "NHL20 Cover.jpg" },
+  "wallpaper_relative": [ "sce_sys/pic1.png", "sce_sys/pic0.png" ],
   "cover_badge": "nhl20/crosscrease-wordmark.png",
   "accent": "#0090FF"
 }
