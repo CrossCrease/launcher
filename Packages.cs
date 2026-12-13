@@ -11,7 +11,7 @@ using System.Web.Script.Serialization;
 namespace CrossCrease
 {
     // A package feed is a small JSON file published next to a game project's release assets.
-    // See README.md ("Downloads and updates") for the format.
+    // See DEVELOPERS.md ("Feed format").
     public sealed class PackageFeed
     {
         public int schema_version { get; set; }

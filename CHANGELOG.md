@@ -4,6 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Much shorter README. Build, release, profile and feed format reference moved to `DEVELOPERS.md`, which the
+  package now includes.
+
 ## 0.18.2 — NHL 20 resolution choice
 
 - **NHL 20: Render resolution** in Game settings: 720p for slower graphics cards, 900p (the game's own), 1080p
