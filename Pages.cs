@@ -728,6 +728,8 @@ namespace CrossCrease
                 profileMenu.Items.Add("CrossCreaseNet account...", null, delegate { ShowCrossCreaseNet(); });
             }
             profileMenu.Items.Add(new ToolStripSeparator());
+            AddLauncherSettingsItems(profileMenu);
+            profileMenu.Items.Add(new ToolStripSeparator());
             profileMenu.Items.Add("Reload games (F5)", null, delegate { ReloadProfiles(); });
             profileMenu.Items.Add("Import game profile...", null, delegate { ImportProfile(); });
             profileMenu.Items.Add("Open profiles folder", null, delegate { OpenProfilesFolder(); });

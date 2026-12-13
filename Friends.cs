@@ -25,6 +25,7 @@ namespace CrossCrease
         // A player of a game's server who has no CrossCreaseNet ID yet (from crosscrease.com's player
         // list): shown so the list is complete, but nobody can add them until they join.
         public bool NoId;
+        public bool Self; // this player (their own "looking for a match" post)
         public DateTime? LastSeen;
         // Chat (friends only): unread messages from them, and the newest message between the two.
         public int Unread;
@@ -47,6 +48,13 @@ namespace CrossCrease
         // from an older service, which does not send it.
         public HashSet<string> Linked;
         public int OnlineCount, EveryoneTotal, Registered;
+        // Looking for a match (Looking.cs): open posts, this player's own, the games they can look in,
+        // and the challenges (answers) this player is part of.
+        public List<LookPost> Looking = new List<LookPost>();
+        public LookPost MyPost;
+        public List<LookGame> LookGames = new List<LookGame>();
+        public List<LookChallenge> Challenges = new List<LookChallenge>();
+        public string SelfStatus = "offline", SelfGame = "";
     }
 
     sealed partial class FriendsPanel : Control
@@ -93,7 +101,7 @@ namespace CrossCrease
         readonly System.Windows.Forms.Timer cardDelay = new System.Windows.Forms.Timer { Interval = 450 };
 
         enum RowKind { Header, Person, Text, Button }
-        enum HitKind { None, Row, Add, Accept, Decline, Cancel, Action }
+        enum HitKind { None, Row, Add, Accept, Decline, Cancel, Action, Play }
         sealed class Row
         {
             public RowKind Kind;
@@ -101,6 +109,7 @@ namespace CrossCrease
             public FriendPerson Person;
             public string Section = ""; // friend, incoming, outgoing, other
             public Action Click;
+            public object Tag; // the post or challenge of a "looking for a match" row
             public int Top, Height;
         }
 
@@ -148,6 +157,7 @@ namespace CrossCrease
             id = CrossCreaseId.Load();
             generation++;
             ResetChat();
+            ResetLooking();
             snap = null;
             results = null;
             notice = "";
@@ -189,12 +199,13 @@ namespace CrossCrease
             if (showLoading && snap == null) Invalidate();
             var me = id;
             int gen = generation, limit = everyoneLimit;
+            var games = InstalledGames != null ? InstalledGames() : null;
             var worker = new Thread(delegate()
             {
                 string error = null;
                 bool signedOut = false;
                 FriendsSnapshot result = null;
-                try { result = Load(me, limit, out error, out signedOut); }
+                try { result = Load(me, limit, games, out error, out signedOut); }
                 catch (Exception ex) { error = ex.Message; }
                 Post(delegate
                 {
@@ -207,6 +218,7 @@ namespace CrossCrease
                         if (notice.Length > 0 && !noticeIsError) { } else notice = "";
                         SyncChatPeer();
                         HeardMessages(snap.Friends);
+                        HeardLooking();
                         if (chatPeer != null) LayoutChat();
                     }
                     if (error != null) { notice = error; noticeIsError = true; }
@@ -220,7 +232,7 @@ namespace CrossCrease
             worker.Start();
         }
 
-        static FriendsSnapshot Load(CrossCreaseId me, int limit, out string error, out bool signedOut)
+        static FriendsSnapshot Load(CrossCreaseId me, int limit, Dictionary<string, string> games, out string error, out bool signedOut)
         {
             error = null;
             signedOut = false;
@@ -231,14 +243,24 @@ namespace CrossCrease
             object self;
             if (answer.TryGetValue("self", out self) && self is Dictionary<string, object>) snap.SelfName = CrossCreaseId.Str((Dictionary<string, object>)self, "name");
             if (self is Dictionary<string, object>)
-                foreach (var link in Items((Dictionary<string, object>)self, "links")) snap.SelfLinks[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
+            {
+                var selfItem = (Dictionary<string, object>)self;
+                foreach (var link in Items(selfItem, "links")) snap.SelfLinks[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
+                snap.SelfStatus = CrossCreaseId.Str(selfItem, "status");
+                snap.SelfGame = CrossCreaseId.Str(selfItem, "game");
+            }
+            ReadLooking(answer, snap);
             foreach (var f in Items(answer, "friends")) snap.Friends.Add(Person(f, "friend"));
             foreach (var f in Items(answer, "incoming")) snap.Incoming.Add(Person(f, "received"));
             foreach (var f in Items(answer, "outgoing")) snap.Outgoing.Add(Person(f, "sent"));
             SortFriends(snap.Friends);
             for (int offset = 0; offset < limit; offset += 50)
             {
-                status = me.Call(new Dictionary<string, object> { { "op", "players" }, { "launcher", true }, { "offset", offset } }, out answer);
+                var request = new Dictionary<string, object> { { "op", "players" }, { "launcher", true }, { "offset", offset } };
+                // The games installed here and the version each runs, so this player sees (and may answer)
+                // posts of those games before starting one.
+                if (offset == 0 && games != null) request["games"] = games;
+                status = me.Call(request, out answer);
                 if (status != 200) { signedOut = status == 401 && Flag(answer, "signedOut"); error = CrossCreaseId.Problem(status, answer); return snap; }
                 if (offset == 0)
                 {
@@ -528,6 +550,7 @@ namespace CrossCrease
             else
             {
                 if (notice.Length > 0) AddText(notice);
+                if (results == null && snap != null) AddLookingRows();
                 if (results != null)
                 {
                     AddHeader("Search results", results.Count.ToString());
@@ -821,6 +844,8 @@ namespace CrossCrease
         static string Subtitle(Row row)
         {
             var p = row.Person;
+            string looking = LookSubtitle(row);
+            if (looking != null) return looking;
             if (row.Section == "incoming") return "Wants to be your friend";
             if (row.Section == "outgoing") return "Request sent";
             if (row.Section == "friend") return StatusText(p);
@@ -837,6 +862,7 @@ namespace CrossCrease
             var list = new List<KeyValuePair<HitKind, Rectangle>>();
             var p = row.Person;
             int s = Ui.S(30), y = r.Y + (r.Height - s) / 2, x = r.Right - Ui.S(8) - s;
+            if (LookButtons(row, list, x, y, s)) return list;
             if (row.Section == "incoming" || (row.Section == "other" && p.Relation == "received"))
             {
                 list.Add(new KeyValuePair<HitKind, Rectangle>(HitKind.Decline, new Rectangle(x, y, s, s)));
@@ -851,10 +877,19 @@ namespace CrossCrease
 
         void DrawRoundButton(Graphics g, Rectangle b, HitKind kind, bool hot)
         {
-            Color fill = kind == HitKind.Accept ? Color.FromArgb(hot ? 90 : 55, Ui.Green) : Color.FromArgb(hot ? 50 : 22, 255, 255, 255);
+            Color fill = kind == HitKind.Accept ? Color.FromArgb(hot ? 90 : 55, Ui.Green)
+                : kind == HitKind.Play ? (hot ? Ui.Mix(Crease, Color.White, 0.18f) : Crease)
+                : Color.FromArgb(hot ? 50 : 22, 255, 255, 255);
             using (var brush = new SolidBrush(fill)) g.FillEllipse(brush, b);
             Color fore = kind == HitKind.Accept ? Ui.Green : hot ? Ui.Text : Ui.Muted;
             float cx = b.X + b.Width / 2f, cy = b.Y + b.Height / 2f, a = Ui.F(5.5f);
+            if (kind == HitKind.Play)
+            {
+                // A play triangle, a little right of centre so it looks centred.
+                using (var dark = new SolidBrush(Color.FromArgb(12, 14, 18)))
+                    g.FillPolygon(dark, new[] { new PointF(cx - a * 0.55f, cy - a * 0.85f), new PointF(cx + a * 0.95f, cy), new PointF(cx - a * 0.55f, cy + a * 0.85f) });
+                return;
+            }
             using (var pen = new Pen(fore, Ui.F(1.8f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
                 if (kind == HitKind.Add) { g.DrawLine(pen, cx - a, cy, cx + a, cy); g.DrawLine(pen, cx, cy - a, cx, cy + a); }
@@ -942,7 +977,7 @@ namespace CrossCrease
                     else if (card.Visible) ShowCard();
                     else cardDelay.Start();
                 }
-                Cursor = c || hit == HitKind.Action || hit == HitKind.Add || hit == HitKind.Accept || hit == HitKind.Decline || hit == HitKind.Cancel ? Cursors.Hand : Cursors.Default;
+                Cursor = c || hit == HitKind.Action || hit == HitKind.Add || hit == HitKind.Accept || hit == HitKind.Decline || hit == HitKind.Cancel || hit == HitKind.Play ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
         }
@@ -989,8 +1024,9 @@ namespace CrossCrease
             HitKind hit;
             var row = RowAt(e.Location, out hit);
             if (row == null) return;
-            if (e.Button == MouseButtons.Right && row.Person != null) { ShowPersonMenu(row.Person, PointToScreen(e.Location)); return; }
+            if (e.Button == MouseButtons.Right && row.Person != null && !row.Person.Self) { ShowPersonMenu(row.Person, PointToScreen(e.Location)); return; }
             if (e.Button != MouseButtons.Left) return;
+            if (LookClick(row, hit, PointToScreen(e.Location))) return;
             switch (hit)
             {
                 case HitKind.Action: row.Click(); break;
@@ -1041,6 +1077,7 @@ namespace CrossCrease
             friends.StatsRequested += delegate(object sender, StatsEventArgs e) { ShowStats(e.Game, e.Name); };
             friends.Start();
             BuildChatNotices();
+            BuildLooking();
             UpdateFriendsButton();
         }
 

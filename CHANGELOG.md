@@ -4,6 +4,14 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Looking for a match** (Online Versus): Look for a match beside Play, in the friends list and in the tray menu; posts
+  of players who have the same game at the top of the friends list with a play button to ask them; accept or decline
+  answers in the list; a started match offers to start the game. Notices for new posts (from everyone, friends only or
+  off), answers and accepted matches. The launcher tells CrossCreaseNet which games it has installed and their versions.
+  Needs the CrossCrease ID service with `look` (crosscrease-id, LOOKING-FOR-MATCH.md).
+- **Keep running in the tray.** The first close asks: keep CrossCrease in the tray (messages and match notices keep
+  coming) or quit; changeable under When I close the window in the menu under your name. Tray menu: Open, Look for a
+  match, Do not disturb, Quit. Chat notifications now go through the same tray icon.
 - **Chat with friends in the launcher.** Click a friend in the friends list to open your conversation: send and read
   messages from the launcher to a friend in the launcher or in any CrossCrease game (the games' F3 panel shows the same
   messages), and the other way round. Unread counts on each friend and on the friends button, a notice in the window

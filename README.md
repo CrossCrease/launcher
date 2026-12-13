@@ -106,7 +106,7 @@ launcher is open, friends see you as "In the launcher" (it tells the ID service 
 a running game's status wins. Resting the pointer on a player shows their profile card next to the list: the full
 line of what they are doing, the name they use in each game with a short stat line from crosscrease.com (Versus rank,
 rating and record, or online games), and whether you are friends. The list updates itself: every 5 seconds while it is on screen in the active window, otherwise every 15.
-Online Versus challenges stay in the games' F3 panel.
+Friend challenges are sent from the games' F3 panel; answers to a match post (below) can be accepted in the launcher.
 
 **Chat.** Clicking a friend (or **Send a message** on right-click) turns the list into your conversation with them; the
 arrow at the top goes back, Esc too. Type in **Message …** at the bottom and press Enter (up to 240 characters, 20 a
@@ -117,6 +117,25 @@ every 2 seconds. A friend with unread messages shows a blue count and their newe
 you are not looking at shows a notice at the bottom of the window (click it to open the conversation); while the
 launcher is minimised or behind another window, Windows shows a notification (unless Do Not Disturb is on) and the
 taskbar button flashes. A message that could not be sent says why; click it to try again (it is never sent twice).
+
+**Looking for a match** (Online Versus for now; CHEL and EASHL come later). **Look for a match** beside Play (or in the
+friends list, or the tray menu) tells everyone who has that game that you want to play now; for NHL 20 and NHL 27 pick
+any mode, Competitive or Casual. The post shows at the top of every friends list (launcher and the games' F3 panel) and
+lasts while CrossCrease is open (it ends when you start a match, stop it, or have been offline for two minutes). Players
+on another version of the game see it greyed. The round play button on someone's post asks them to play; they accept
+or decline in their list (with the green tick or the cross). Once a match is on, the play button starts the game, and
+the game server puts you two together in Online Versus. A new post in a game you have, someone answering yours, and an
+accepted match each show a notice (or a Windows notification). **Match notices** in the menu under your name chooses
+from everyone, friends only or off. The launcher tells CrossCreaseNet which games are installed on this PC and the
+version each runs, so it can show you the posts you can answer.
+
+**Closing to the tray.** The first time you close the window, CrossCrease asks whether to keep running in the tray
+(you still get messages and match notices) or quit; change it later under **When I close the window** in the menu under
+your name. In the tray, click the icon to open the window (right after a notification it opens what the notification
+was about; Windows 11 does not tell the launcher when the notification itself is clicked); right-click it for Look for a
+match, Do not disturb and Quit CrossCrease. Both choices are kept in `%LOCALAPPDATA%\CrossCrease\launcher.json`
+(`close_to_tray`, `match_notices`). A game started from a desktop shortcut also sends the launcher to the tray when that
+is chosen.
 
 ### Online and Players
 

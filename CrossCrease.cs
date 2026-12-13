@@ -2410,7 +2410,7 @@ namespace CrossCrease
                         wait.Stop();
                         wait.Dispose();
                         var ready = ItemById(shortcutGame);
-                        if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) { BeginInvoke(new MethodInvoker(Close)); return; }
+                        if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) { BeginInvoke(new MethodInvoker(CloseAfterLaunch)); return; }
                         ShowFromShortcut();
                         OfferCrashReports(null);
                     };
@@ -2653,6 +2653,8 @@ namespace CrossCrease
                         var update = UpdateButton(item);
                         if (update != null) { buttons.Add(update); hero.Detail = UpdateSummary(item); }
                     }
+                    var look = LookButton(item);
+                    if (look != null) buttons.Add(look);
                     buttons.Add(hero.SettingsButton);
                     hero.SetButtons(buttons.ToArray());
                     break;

@@ -44,6 +44,7 @@ namespace CrossCrease
         public readonly FlatButton PrimaryButton = new FlatButton { Kind = ButtonKind.Primary, Text = "Play" };
         public readonly FlatButton SettingsButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Game settings" };
         public readonly FlatButton FolderButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Open folder" };
+        public readonly FlatButton LookButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Look for a match" };
         public event EventHandler LiveClicked;
         // A latest result was clicked (the Online page lists them).
         public event EventHandler ResultsClicked;
@@ -67,7 +68,7 @@ namespace CrossCrease
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = SpotHeight;
             BackColor = Ui.Background;
-            foreach (var button in new[] { PrimaryButton, SettingsButton, FolderButton })
+            foreach (var button in new[] { PrimaryButton, SettingsButton, FolderButton, LookButton })
             {
                 button.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
                 Controls.Add(button);
@@ -121,7 +122,7 @@ namespace CrossCrease
                     button.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
                     Controls.Add(button);
                 }
-            var keep = new[] { PrimaryButton, SettingsButton, FolderButton };
+            var keep = new[] { PrimaryButton, SettingsButton, FolderButton, LookButton };
             var stale = new List<Control>();
             foreach (Control control in Controls)
                 if (Array.IndexOf(buttons, control) < 0 && Array.IndexOf(keep, control) < 0) stale.Add(control);

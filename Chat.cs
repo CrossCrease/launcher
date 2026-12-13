@@ -639,7 +639,8 @@ namespace CrossCrease
         }
 
         // Shows the notice in the bottom right corner of the owner window, left of the friends list
-        // (right: its width, 0 when it is closed) so it never covers the message box.
+        // (right: its width, 0 when it is closed) so it never covers the message box. friendId: what a
+        // click opens ("chat:<id>" or "look:<game>").
         public void ShowFor(Form owner, int right, string friendId, string friendName, string message)
         {
             FriendId = friendId; name = friendName; text = message;
@@ -693,49 +694,22 @@ namespace CrossCrease
         struct FlashInfo { public uint Size; public IntPtr Window; public uint Flags; public uint Count; public uint Timeout; }
 
         ChatToast chatToast;
-        NotifyIcon messageIcon;
-        string messageIconFriend = "";
 
         void BuildChatNotices()
         {
             friends.MessageArrived += delegate(object sender, ChatMessageEventArgs e) { NoticeMessage(e.Friend, e.Text); };
-            FormClosed += delegate { if (messageIcon != null) { messageIcon.Visible = false; messageIcon.Dispose(); messageIcon = null; } };
         }
 
-        // In front: a notice inside the window. Minimised or behind another window (a game): a Windows
-        // notification and a flashing taskbar button.
+        // A new message: a notice in the window, or a Windows notification (Looking.cs, ShowNotice).
         void NoticeMessage(FriendPerson friend, string text)
         {
-            bool front = Form.ActiveForm == this && WindowState != FormWindowState.Minimized;
-            if (front)
-            {
-                if (chatToast == null)
-                {
-                    chatToast = new ChatToast();
-                    chatToast.Opened += delegate { OpenChatFromNotice(chatToast.FriendId); };
-                }
-                chatToast.ShowFor(this, friends.Visible ? friends.Width : 0, friend.Id, friend.Name, text);
-                return;
-            }
-            var flash = new FlashInfo { Window = Handle, Flags = 3 | 12, Count = 0, Timeout = 0 }; // FLASHW_ALL | FLASHW_TIMERNOFG
-            flash.Size = (uint)Marshal.SizeOf(flash);
-            try { FlashWindowEx(ref flash); } catch { }
-            if (messageIcon == null)
-            {
-                messageIcon = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "CrossCrease" };
-                messageIcon.BalloonTipClicked += delegate { messageIcon.Visible = false; OpenChatFromNotice(messageIconFriend); };
-                messageIcon.MouseClick += delegate { messageIcon.Visible = false; OpenChatFromNotice(messageIconFriend); };
-                messageIcon.BalloonTipClosed += delegate { messageIcon.Visible = false; };
-            }
-            messageIconFriend = friend.Id;
-            messageIcon.Visible = true;
-            messageIcon.ShowBalloonTip(8000, friend.Name, text, ToolTipIcon.None);
+            if (doNotDisturb) return;
+            ShowNotice(friend.Name, text, "chat:" + friend.Id);
         }
 
         void OpenChatFromNotice(string friendId)
         {
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-            Activate();
+            ShowFromTray();
             if (!friends.Visible) SetFriendsOpen(true);
             friends.OpenChatWith(friendId);
         }
