@@ -532,11 +532,15 @@ namespace CrossCrease
         Bitmap ArtLayer(Bitmap art, int w, int h) { Point at; return ArtLayer(art, w, h, out at); }
         Bitmap ArtLayer(Bitmap art, int w, int h, out Point at)
         {
-            // A wide wallpaper fills the right side to the edge, as tall as the panel; a tall picture (a cover
-            // from an older profile) stands larger, past the right edge.
+            // A wide wallpaper fills the right side to the edge: as tall as the panel, and at least 62 % of its
+            // width, so a short spotlight (no results below the title) gets as wide a picture as a tall one; a
+            // picture taller than the panel is cut at the bottom (it fades out there), keeping the faces at the
+            // top. A tall picture (a cover from an older profile) stands larger, past the right edge.
             bool wide = art.Width > art.Height * 1.2f;
-            float ph = wide ? h * 1.04f : h * 1.2f, pw = ph * art.Width / art.Height;
-            var rect = Rectangle.Round(wide ? new RectangleF(w - pw, -h * 0.02f, pw, ph) : new RectangleF(w - pw * 0.9f, -h * 0.06f, pw, ph));
+            float aspect = art.Width / (float)art.Height;
+            float ph = wide ? Math.Max(h * 1.04f, w * 0.62f / aspect) : h * 1.2f, pw = ph * aspect;
+            var rect = Rectangle.Round(wide ? new RectangleF(w - pw, -Math.Max(h * 0.02f, (ph - h) * 0.2f), pw, ph)
+                : new RectangleF(w - pw * 0.9f, -h * 0.06f, pw, ph));
             at = rect.Location;
             return Layer("art", art, rect.Width, h * 10000 + w, () => FadedArt(art, rect.Width, rect.Height, h - rect.Y, wide ? 0.5f : 0.7f, wide ? 0.6f : 0.42f));
         }
