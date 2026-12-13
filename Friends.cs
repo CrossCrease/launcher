@@ -261,6 +261,12 @@ namespace CrossCrease
                 // posts of those games before starting one.
                 if (offset == 0 && games != null) request["games"] = games;
                 status = me.Call(request, out answer);
+                if (status == 400 && request.ContainsKey("games"))
+                {
+                    // An ID service from before "looking for a match" refuses the field: ask again without it.
+                    request.Remove("games");
+                    status = me.Call(request, out answer);
+                }
                 if (status != 200) { signedOut = status == 401 && Flag(answer, "signedOut"); error = CrossCreaseId.Problem(status, answer); return snap; }
                 if (offset == 0)
                 {
