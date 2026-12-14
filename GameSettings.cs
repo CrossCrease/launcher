@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace CrossCrease
 {
     // One place for everything a player may want to change for a game. Split into short pages with a
-    // menu on the left (Play, Player, Game files, Downloads, Cover & shortcut, Help) so it never opens
+    // menu on the left (Play, Player, Game files, Downloads, What's new, Cover & shortcut, Help) so it never opens
     // as one long list; each menu entry shows where things stand, and it opens on the page that needs
     // attention (game not found, download waiting) or else on Play.
     public sealed partial class MainForm
@@ -26,7 +26,7 @@ namespace CrossCrease
             return items.Find(delegate(LibraryItem item) { return item.Profile.id == id; });
         }
 
-        // page: "play", "player", "files", "downloads", "library" or "help"; null opens the one that matters.
+        // page: "play", "player", "files", "downloads", "news", "library" or "help"; null opens the one that matters.
         void ShowGameSettings(LibraryItem item, string page = null)
         {
             if (item == null || item.State == GameState.Planned || settingsWindow != null) return;
@@ -139,6 +139,7 @@ namespace CrossCrease
                 if (owner.feeds.TryGetValue(item.Profile.id, out feed)) parts.Add(feed.release);
                 string error;
                 if (owner.feedErrors.TryGetValue(item.Profile.id, out error)) parts.Add(error);
+                foreach (var note in owner.ReleaseNotesFor(item)) parts.Add(note.version);
                 return string.Join("|", parts.ToArray());
             }
 
@@ -183,6 +184,11 @@ namespace CrossCrease
                     DownloadState(item, out missing, out updates);
                     string detail = owner.IsInstalling(item) ? "Installing…" : missing.Count > 0 ? "Download needed" : updates.Count > 0 ? "Update available" : "Up to date";
                     pages.Add(new SettingsMenu.Entry("downloads", "Downloads", detail) { Attention = missing.Count > 0 || updates.Count > 0 });
+                }
+                if (owner.HasReleaseNotes(profile))
+                {
+                    var notes = owner.ReleaseNotesFor(item);
+                    pages.Add(new SettingsMenu.Entry("news", "What's new", notes.Count > 0 ? "Latest: " + notes[0].version : "Release notes"));
                 }
                 pages.Add(new SettingsMenu.Entry("library", "Cover & shortcut", owner.UserCoverPath(profile) != null ? "Your own cover" : "Cover, desktop shortcut"));
                 pages.Add(new SettingsMenu.Entry("help", "Help", profile.credits != null ? "Report a problem, credits" : "Report a problem"));
@@ -253,6 +259,7 @@ namespace CrossCrease
                     case "player": AddPlayerSettings(item); break;
                     case "files": AddGameFiles(item); break;
                     case "downloads": AddDownloads(item); break;
+                    case "news": AddNews(item); break;
                     case "library": AddCover(item); AddShortcut(item); break;
                     default: AddReport(item); if (item.Profile.credits != null) AddCredits(item); break;
                 }
@@ -487,6 +494,62 @@ namespace CrossCrease
                     buttons.Add(Button("Open saves & data folder", ButtonKind.Ghost, item.Accent, delegate { owner.OpenFolder(dataFolder); }));
                 PlaceButtons(buttons.ToArray(), false);
             }
+
+            // What's new: every listed release of the game's runtime, newest first, with the installed one marked.
+            void AddNews(LibraryItem item)
+            {
+                var profile = item.Profile;
+                var app = profile.app_install;
+                string runtime = app != null ? app.name : string.IsNullOrWhiteSpace(profile.runtime_name) ? profile.name + " runtime" : profile.runtime_name;
+                Heading("What's new", "What each release of " + (app != null ? runtime : "the " + runtime) + " changed.");
+                var notes = owner.ReleaseNotesFor(item);
+                string releases = ReleaseNotes.ReleasesPage(MainForm.RuntimeFeed(profile));
+                string installed = owner.InstalledRuntimeVersion(item);
+                if (notes.Count == 0)
+                    Value(owner.checkingFeeds ? "Loading…" : "The release notes could not be loaded. Check your internet connection, then open this page again.", Ui.Muted);
+
+                foreach (var note in notes)
+                {
+                    int order = installed == null ? 0 : PackageStore.CompareVersions(note.version, installed);
+                    var version = new Label { Text = note.version, Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold), AutoSize = true,
+                        Location = new Point(Pad, y), UseMnemonic = false };
+                    content.Controls.Add(version);
+                    int x = Pad + version.PreferredWidth + Ui.S(6);
+                    if (installed != null && order >= 0)
+                        x = Mark(order == 0 ? "● Installed" : "● Not installed yet", order == 0 ? Ui.Green : Ui.Blue, x);
+                    string date = ReleaseNotes.DateText(note.date);
+                    if (date.Length > 0) Mark(date, Ui.Dim, x);
+                    if (releases != null)
+                    {
+                        string url = releases + "/tag/v" + Uri.EscapeDataString(note.version);
+                        var details = new LinkLabel { Text = "Details ↗", AutoSize = true, Font = new Font("Segoe UI", 9f), LinkColor = Ui.Dim,
+                            ActiveLinkColor = Ui.Text, LinkBehavior = LinkBehavior.HoverUnderline, AccessibleName = "Details of release " + note.version };
+                        details.Location = new Point(Pad + ContentWidth - details.PreferredWidth, y + Ui.S(2));
+                        details.LinkClicked += delegate { Open(url); };
+                        content.Controls.Add(details);
+                    }
+                    y += version.PreferredHeight + Ui.S(2);
+                    Value(note.summary.Trim(), order > 0 && installed != null ? Ui.Text : Ui.Muted);
+                    y += Ui.S(10);
+                }
+
+                var buttons = new List<FlatButton>();
+                if (releases != null) buttons.Add(Button("All releases on GitHub", ButtonKind.Ghost, item.Accent, delegate { Open(releases); }));
+                string changelog = profile.changelog_url;
+                if (!string.IsNullOrWhiteSpace(changelog) && changelog.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    buttons.Add(Button("Server and launcher changes", ButtonKind.Ghost, item.Accent, delegate { Open(changelog); }));
+                PlaceButtons(buttons.ToArray(), false);
+            }
+
+            // A small coloured note after a release's version; returns where the next one starts.
+            int Mark(string text, Color color, int x)
+            {
+                var label = new Label { Text = text, ForeColor = color, AutoSize = true, Font = new Font("Segoe UI", 9f), Location = new Point(x, y + Ui.S(2)) };
+                content.Controls.Add(label);
+                return x + label.PreferredWidth + Ui.S(8);
+            }
+
+            static void Open(string url) { try { System.Diagnostics.Process.Start(url); } catch { } }
 
             void AddPlayerSettings(LibraryItem item)
             {

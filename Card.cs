@@ -236,7 +236,7 @@ namespace CrossCrease
                     }
                     y += Ui.S(6);
                 }
-                if (draw) TextRenderer.DrawText(g, "Click for stats and more", small, new Point(pad, y), Ui.Dim, flags);
+                if (draw) TextRenderer.DrawText(g, relation == "Friend" ? "Click to send a message, right-click for more" : "Click for stats and more", small, new Point(pad, y), Ui.Dim, flags);
                 y += small.Height + pad;
             }
             if (draw)

@@ -24,7 +24,7 @@ namespace CrossCrease
     public static class BuildInfo
     {
         // Version source of truth for the launcher. Keep CHANGELOG.md in sync.
-        public const string Version = "0.18.3";
+        public const string Version = "0.19.0";
         // Launcher release feed (same format as game package feeds) checked at startup.
         public const string UpdateFeed = "https://github.com/CrossCrease/launcher/releases/latest/download/crosscrease-launcher-feed.json";
         public const string ReleasesPage = "https://github.com/CrossCrease/launcher/releases/latest";
@@ -54,12 +54,18 @@ namespace CrossCrease
         public string cover { get; set; }
         // Where the official cover is downloaded from on the player's PC (never bundled).
         public CoverDownload cover_download { get; set; }
+        // The game's own wide wallpaper inside its folder (relative to the game's root), first found wins:
+        // for PS4 games "sce_sys/pic1.png", the picture the console's home screen shows. Read from the
+        // player's own copy; never downloaded or shipped.
+        public List<string> wallpaper_relative { get; set; }
         // Downloadable packages (runtime, online files, ...) published by the game project.
         public string package_feed { get; set; }
         // Format of package_feed: empty for a CrossCrease feed, "faceoff_release" for a Faceoff release file.
         public string package_feed_format { get; set; }
         // What the setup steps call the downloaded runtime (default "CrossCrease runtime").
         public string runtime_name { get; set; }
+        // The game's page in the public changelog (https only), linked from What's new.
+        public string changelog_url { get; set; }
         public string[] packages { get; set; }
         // Oldest installed version of a package this profile can launch with ({ "runtime": "0.2.0" }).
         // An older installed version counts as missing, so the player is asked to download the current one.
@@ -1454,7 +1460,9 @@ namespace CrossCrease
             if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
         }
 
-        void Select(int index)
+        // reveal: scroll the card fully into view (keyboard). A click selects in place: the card is already in
+        // view, and the spotlight changing height must not make the page follow the card down.
+        void Select(int index, bool reveal = true)
         {
             if (index < 0 || index >= items.Count) return;
             if (index != selected)
@@ -1464,7 +1472,7 @@ namespace CrossCrease
                 InvalidateCard(selected);
                 if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
             }
-            EnsureVisible(index, true);
+            if (reveal) EnsureVisible(index, true);
         }
 
         int ContentTop(int index) { return index >= 0 && index < slots.Length ? slots[index].Y : HeaderHeight; }
@@ -1667,7 +1675,7 @@ namespace CrossCrease
             if (chip >= 0 && e.Button == MouseButtons.Left) { SetFilter(FilterKeys[chip]); return; }
             int index = HitTest(e.Location);
             if (index < 0) return;
-            Select(index);
+            Select(index, false);
             if (e.Button == MouseButtons.Left && HasGear(index) && GearRect(index).Contains(e.Location))
             {
                 ItemSettingsRequested(this, new ItemEventArgs { Item = items[index] });
@@ -2367,7 +2375,7 @@ namespace CrossCrease
                 try
                 {
                     var size = hero.PosterSize;
-                    hero.Prepare(Poster(item, size.Width, size.Height, false), Poster(item, Ui.S(420), Ui.S(630), false), CreditsBadge(item.Profile), CreditsLogo(item.Profile));
+                    hero.Prepare(Poster(item, size.Width, size.Height, false), Wallpaper(item), CreditsBadge(item.Profile), CreditsLogo(item.Profile));
                 }
                 catch { }
             };
@@ -2404,7 +2412,7 @@ namespace CrossCrease
                         wait.Stop();
                         wait.Dispose();
                         var ready = ItemById(shortcutGame);
-                        if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) { BeginInvoke(new MethodInvoker(Close)); return; }
+                        if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) { BeginInvoke(new MethodInvoker(CloseAfterLaunch)); return; }
                         ShowFromShortcut();
                         OfferCrashReports(null);
                     };
@@ -2464,6 +2472,7 @@ namespace CrossCrease
             hero.FolderButton.Click += delegate { OpenGameFolder(library.SelectedItem); };
             hero.LiveClicked += delegate { OpenOnline(); };
             hero.ResultsClicked += delegate { OpenOnline(); };
+            hero.NewsClicked += delegate { ShowGameSettings(library.SelectedItem, "news"); };
             library.TopPanel = hero; // scrolls with the covers
             hero.Room = () => library.Height - library.FirstRowSpan;
             int roomHeight = -1;
@@ -2588,6 +2597,7 @@ namespace CrossCrease
             SetTheme(ThemeFor(item), true);
             hero.Item = item;
             hero.Info = SpotFor(item);
+            hero.News = null;
             var primary = hero.PrimaryButton;
             primary.ShowPlayIcon = false;
             primary.Accent = Ui.Brand;
@@ -2607,7 +2617,7 @@ namespace CrossCrease
 
             var size = hero.PosterSize;
             hero.Poster = Poster(item, size.Width, size.Height, false);
-            hero.Art = Poster(item, Ui.S(420), Ui.S(630), false);
+            hero.Art = Wallpaper(item);
             hero.CreditsLogo = CreditsLogo(item.Profile);
             hero.Badge = CreditsBadge(item.Profile);
             bool busy = IsInstalling(item);
@@ -2631,6 +2641,8 @@ namespace CrossCrease
                     primary.Enabled = true;
                     // Just the version: the folder is under Game settings, Game files.
                     hero.Detail = GameVersionText(item) ?? "";
+                    var notes = ReleaseNotesFor(item);
+                    if (notes.Count > 0) hero.News = "What's new in " + notes[0].version;
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))
@@ -2647,6 +2659,8 @@ namespace CrossCrease
                         var update = UpdateButton(item);
                         if (update != null) { buttons.Add(update); hero.Detail = UpdateSummary(item); }
                     }
+                    var look = LookButton(item);
+                    if (look != null) buttons.Add(look);
                     buttons.Add(hero.SettingsButton);
                     hero.SetButtons(buttons.ToArray());
                     break;
@@ -2697,6 +2711,7 @@ namespace CrossCrease
                 AddPackageMenuItems(item);
                 AddToggleMenuItems(item);
                 AddChoiceMenuItems(item);
+                if (HasReleaseNotes(item.Profile)) AddMenuItem("What's new…", delegate { ShowGameSettings(item, "news"); });
                 AddMenuItem(ExistingShortcuts(item.Profile).Count > 0 ? "Update shortcut…" : "Create shortcut…", delegate { ShowShortcutDialog(item, false); });
                 AddMenuItem("Report a problem…", delegate { ShowReportDialog(item, null, null); });
                 menu.Items.Add(new ToolStripSeparator());
@@ -2919,6 +2934,50 @@ namespace CrossCrease
         {
             if (string.IsNullOrWhiteSpace(profile.executable_relative) && PackageToken.IsMatch(profile.executable ?? "")) return true;
             return File.Exists(executable);
+        }
+
+        readonly Dictionary<string, Bitmap> wallpapers = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
+
+        // The game's own wide wallpaper (profile "wallpaper_relative") from the player's installed copy, for the
+        // spotlight's art; null when the game is not found or has none (then the spotlight shows only its
+        // colour wash, never the cover a second time). Loaded once from a copy in memory, so the file is never
+        // locked, and kept at most 1920 x 1080.
+        internal Bitmap Wallpaper(LibraryItem item)
+        {
+            if (item == null || !item.GameFound || item.Profile.wallpaper_relative == null) return null;
+            string root = ProfileRoot(item.Profile);
+            if (string.IsNullOrWhiteSpace(root)) return null;
+            foreach (var relative in item.Profile.wallpaper_relative)
+            {
+                if (string.IsNullOrWhiteSpace(relative)) continue;
+                string file;
+                try { file = Path.GetFullPath(Path.Combine(root, relative)); }
+                catch { continue; }
+                Bitmap cached;
+                if (wallpapers.TryGetValue(file, out cached)) { if (cached != null) return cached; continue; }
+                Bitmap result = null;
+                try
+                {
+                    if (File.Exists(file))
+                        using (var stream = new MemoryStream(File.ReadAllBytes(file)))
+                        using (var image = Image.FromStream(stream))
+                        {
+                            float scale = Math.Min(1f, Math.Min(1920f / image.Width, 1080f / image.Height));
+                            int w = Math.Max(1, (int)Math.Round(image.Width * scale)), h = Math.Max(1, (int)Math.Round(image.Height * scale));
+                            result = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                            using (var g = Graphics.FromImage(result))
+                            {
+                                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                                g.DrawImage(image, new Rectangle(0, 0, w, h));
+                            }
+                        }
+                }
+                catch { if (result != null) { result.Dispose(); result = null; } }
+                wallpapers[file] = result;
+                if (result != null) return result;
+            }
+            return null;
         }
 
         readonly Dictionary<string, Image> creditLogos = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);

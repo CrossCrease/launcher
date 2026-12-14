@@ -26,7 +26,7 @@ Per Windows user, outside the launcher folder.
 | `games\<id>\settings.json` | Values entered in **Game settings…** (for example your online ID). Passwords are stored encrypted for your Windows account. |
 | `locations.json`, `covers\` | Located game folders and custom covers. |
 
-To turn off cover downloads, create `launcher.json` there containing `{ "download_covers": false }`.
+To turn off cover downloads, create `launcher.json` there containing `{ "download_covers": false }`. The same file keeps the player's `close_to_tray` and `match_notices` choices.
 
 ## Test overrides
 
@@ -65,7 +65,7 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
 }
 ```
 
-`changes` (optional) lists what the last releases changed, newest first, as `version` and a short player-facing `summary`; the update prompt shows the entries newer than the installed version. Package `url`s may be relative to the feed's final address (after redirects). Package ids and versions may contain only letters, digits, `.`, `_` and `-`. Packages are ZIP files and are extracted as-is into their version folder.
+`changes` (optional) lists what the last releases changed, newest first, as `version`, a short player-facing `summary` and optionally `date` (`yyyy-MM-dd`). **What's new** (Game settings, and the link beside the version in the library) lists them all; the update prompt shows the ones newer than the installed version. A runtime whose feed is not a CrossCrease feed (Faceoff) gets this list from its GitHub releases instead. Package `url`s may be relative to the feed's final address (after redirects). Package ids and versions may contain only letters, digits, `.`, `_` and `-`. Packages are ZIP files and are extracted as-is into their version folder.
 
 ## Profile format
 
@@ -106,6 +106,8 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
 - `search_roots` are tried automatically, then the user's saved **Locate game** choice. A saved choice that no longer matches the profile is ignored, so changing a profile's layout falls back to discovery.
 - `package_feed` (optional) is the feed URL. `packages` lists the package ids that must be installed before **Play** is offered.
 - `package_feed_format` (optional) says what `package_feed` points at. Omit it for a CrossCrease feed. `"faceoff_release"` reads a Faceoff `faceoff-release.json` (`tag`, `faceoff_version`, `files` with SHA-256 checksums): it becomes one package with the id `faceoff`, the release ZIP next to that file, installed unchanged. Its size comes from the server, and the release page is the GitHub release of that tag. A launcher that does not know a format says so instead of guessing.
+- `changelog_url` (optional, https only) is the game's page in the public changelog, linked from **What's new** as
+  **Server and launcher changes**.
 - `runtime_name` (optional) is what the setup steps call the download. Default: "CrossCrease runtime".
 - `app_install` (optional) is for a game that runs through a partner's own launcher (NHL 27: Faceoff by Puck Peak). `executable_relative` / `required_file_relative` then name the partner's program (`Faceoff.exe`) and the located folder is the app's folder. **Set up** asks whether the player has the app: **Install <name>** downloads the release named by `feed` (read like `package_feed`, with `feed_format`, for example `"faceoff_release"`), checks its SHA-256 and unpacks it unchanged into a `<name>` folder where the player chooses (`folder` is the suggestion; `free_space_mb` warns when the drive has less free space), then saves that location. **I have <name>: select …** locates an existing install. CrossCrease does not update the app afterwards: it updates itself. `{ "name": "Faceoff", "feed": "https://…/faceoff-release.json", "feed_format": "faceoff_release", "folder": "%USERPROFILE%\\Documents\\CrossCrease\\Faceoff", "description": "…", "free_space_mb": 2048 }`.
 - `play_label` (optional) is the text of the main button and the right-click entry, for example "Open Faceoff". Default: "Play".
@@ -135,6 +137,11 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
   - `{ "source": "url", "url": "https://…" }` for a direct HTTPS image address
 
   Cover priority is: the player's own cover, then the downloaded cover, then `cover`, then the generated cover.
+- `wallpaper_relative` (optional) lists the game's own wide wallpaper inside the game's folder, relative to its root;
+  the first file found is shown large on the right of the spotlight at the top of the library. PS4 profiles use
+  `["sce_sys/pic1.png", "sce_sys/pic0.png"]` (the picture the console's home screen shows); NHL 27 uses the game folder
+  Faceoff keeps next to `Faceoff.exe` (`PPSA34063-app0/sce_sys/pic1.png`). It is read from the player's own installed
+  copy, never downloaded or shipped. Without one (or while the game is not found) the spotlight shows only its colour.
 - Covers are sorted by name in natural order (NHL 15, NHL 16, … NHL 27).
 
 Use **Import game profile…** (profile menu at the top right) to copy another JSON profile into the launcher, or place JSON files directly in the `profiles` folder and press **F5**.

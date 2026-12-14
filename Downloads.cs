@@ -69,6 +69,7 @@ namespace CrossCrease
         {
             BeginCoverSync(false);
             if (checkingFeeds) return;
+            BeginPartnerNotesCheck();
             var targets = new List<KeyValuePair<string, string>>();
             var formats = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in items)

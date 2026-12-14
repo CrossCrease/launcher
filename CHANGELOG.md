@@ -4,6 +4,44 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.19.0 — Chat, looking for a match and the tray
+
+- **Chat with players who are not friends.** Click anyone on CrossCreaseNet in the friends list (or choose Send a
+  message in their menu) to write to them; chats with players who are not friends appear under Messages near the top,
+  with unread counts and notices like friends' messages. New setting in the CrossCreaseNet window: "Players who are not
+  my friends can message me" (on by default; off, only friends and players you wrote to first can). A player who has
+  it off shows "only takes messages from friends" and the message box stays locked. Needs the ID service with
+  `chat_settings` (crosscrease-id, CHAT.md); with an older service chat stays friends only.
+- **What's new, per game:** a new page in Game settings lists what each release of the game's runtime changed, with
+  the installed version marked; open it from the link beside the version under the game's title or from the
+  right-click menu. NHL 17 and NHL 20 use the notes in their download feeds; NHL 27 reads Faceoff's GitHub releases.
+  New profile field `changelog_url`.
+- **Looking for a match** (Online Versus): Look for a match beside Play, in the friends list and in the tray menu; posts
+  of players who have the same game at the top of the friends list with a play button to ask them; accept or decline
+  answers in the list; a started match offers to start the game. Notices for new posts (from everyone, friends only or
+  off), answers and accepted matches. The launcher tells CrossCreaseNet which games it has installed and their versions.
+  Needs the CrossCrease ID service with `look` (crosscrease-id, LOOKING-FOR-MATCH.md).
+- **Keep running in the tray.** The first close asks: keep CrossCrease in the tray (messages and match notices keep
+  coming) or quit; changeable under When I close the window in the menu under your name. Tray menu: Open, Look for a
+  match, Do not disturb, Quit. Chat notifications now go through the same tray icon.
+- **Chat with friends in the launcher.** Click a friend in the friends list to open your conversation: send and read
+  messages from the launcher to a friend in the launcher or in any CrossCrease game (the games' F3 panel shows the same
+  messages), and the other way round. Unread counts on each friend and on the friends button, a notice in the window
+  for new messages, and a Windows notification with a flashing taskbar button while the launcher is minimised or behind
+  another window. Uses the ID service's existing `send` and `state` (no server change). Design:
+  `crosscrease-id/CHAT.md`, phase 1.
+- **Friends list order:** friends online first, then everyone else who is online, then friends who are offline, then
+  the other players (on CrossCreaseNet first, then those not on it yet). "Offline" is now called "Friends offline".
+- **Each game's own wallpaper in the spotlight.** The art on the right of the spotlight at the top of the library is
+  now the game's own wide wallpaper (the picture the PlayStation home screen shows, `sce_sys/pic1.png`), read from
+  your installed copy, instead of the cover a second time. New profile field `wallpaper_relative`; NHL 17, NHL 20
+  and NHL 27 (the game folder Faceoff keeps) have it. A game that is not found shows only its colour. The picture
+  covers at least 62 % of the spotlight's width, also when the spotlight is short (no results under the title).
+- **Fixed:** clicking a game in the library (for example one under Set up to play) no longer scrolls the page down;
+  the page stays where it is. The arrow keys still scroll to the selected game.
+- **Fixed:** making the window wider left a black block at the top of the library (the spotlight kept its picture
+  from the old width).
+
 ## 0.18.3 — NHL 20 on the Online, Players and Leaderboards pages
 
 - **NHL 20 online, in the launcher:** the Online page shows the NHL 20 server, its games and the players looking
