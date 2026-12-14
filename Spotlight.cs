@@ -172,6 +172,8 @@ namespace CrossCrease
                 button.Visible = true;
                 bx += width + gap;
             }
+            // The narrowest width that still shows every action button: the window may not shrink past it.
+            SetNeededWidth((order.Count > 0 ? bx - gap : infoX + Ui.S(200)) + PadX);
 
             // Under the spotlight, a short scoreboard: games being played, then the latest results.
             cards.Clear();
@@ -214,6 +216,16 @@ namespace CrossCrease
         // ----- the height glides from one game's to the next (the covers below move with it) -----------
 
         int naturalHeight, laidOutWidth = -1;
+
+        // How wide the spotlight must be for its buttons (they would be cut off or hidden below it).
+        public int NeededWidth { get; private set; }
+        public event EventHandler NeededWidthChanged;
+        void SetNeededWidth(int width)
+        {
+            if (width == NeededWidth) return;
+            NeededWidth = width;
+            if (NeededWidthChanged != null) NeededWidthChanged(this, EventArgs.Empty);
+        }
         float shownHeight, heightSpeed;
         bool gliding;
         long lastGlide;

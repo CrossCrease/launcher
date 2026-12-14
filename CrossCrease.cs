@@ -1019,6 +1019,8 @@ namespace CrossCrease
                 int tx = (Width - total) / 2;
                 if (tx + total > rightLimit) tx = rightLimit - total;
                 if (tx < leftLimit) tx = leftLimit;
+                int needed = leftLimit + total + (Width - rightLimit);
+                if (needed != NeededWidth) { NeededWidth = needed; if (NeededWidthChanged != null) NeededWidthChanged(this, EventArgs.Empty); }
                 tabs.Clear();
                 for (int i = 0; i < order.Length; i++)
                 {
@@ -1027,6 +1029,10 @@ namespace CrossCrease
                 }
             }
         }
+
+        // How wide the bar must be for the logo, the tabs and what sits on the right, side by side.
+        public int NeededWidth { get; private set; }
+        public event EventHandler NeededWidthChanged;
 
         // The Stats page is called Players: it is where players and their numbers are.
         static string TabLabel(LauncherPage page) { return page == LauncherPage.Stats ? "Players" : page.ToString(); }
@@ -2271,7 +2277,22 @@ namespace CrossCrease
             int height = topBar.Height + library.HeightFor(count, width) + Ui.S(12); // the spotlight is part of the library
             height = Math.Max(Ui.S(500), Math.Min(Ui.S(820), height));
             ClientSize = new Size(Math.Min(width, workArea.Width * 9 / 10), Math.Min(height, workArea.Height * 9 / 10));
-            MinimumSize = new Size(Math.Min(Ui.S(760), workArea.Width), Math.Min(Ui.S(480), workArea.Height));
+            UpdateMinimumSize();
+        }
+
+        // The window may not get so narrow that the spotlight's buttons or the top bar's tabs are cut
+        // off: its smallest width follows what they need (with the friends list beside the library when
+        // it is open), but never more than the screen.
+        void UpdateMinimumSize()
+        {
+            if (hero == null || topBar == null) return;
+            var workArea = Screen.FromControl(this).WorkingArea;
+            int client = Math.Max(Ui.S(760), Math.Max(topBar.NeededWidth, hero.NeededWidth + (friends != null && friends.Visible ? friends.OpenWidth : 0)));
+            int frame = Width - ClientSize.Width, caption = Height - ClientSize.Height;
+            var size = new Size(Math.Min(client + frame, workArea.Width), Math.Min(Ui.S(480) + caption, workArea.Height));
+            if (size == MinimumSize) return;
+            MinimumSize = size; // a smaller window grows to it, to the right
+            if (WindowState == FormWindowState.Normal && Right > workArea.Right) Left = Math.Max(workArea.Left, workArea.Right - Width);
         }
 
         [DllImport("dwmapi.dll")]
@@ -2478,8 +2499,10 @@ namespace CrossCrease
             int roomHeight = -1;
             library.SizeChanged += delegate { if (library.Height != roomHeight) { roomHeight = library.Height; hero.RoomChanged(); } };
             library.TopThumb = hero.SetThumb;
+            hero.NeededWidthChanged += delegate { UpdateMinimumSize(); };
 
             topBar = new TopBar { Dock = DockStyle.Top, TabIndex = 2 };
+            topBar.NeededWidthChanged += delegate { UpdateMinimumSize(); };
             topBar.UpdateButton.Click += delegate { UpdateLauncher(); };
             RefreshCrossCreaseNetButton();
 

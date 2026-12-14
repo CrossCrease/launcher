@@ -587,24 +587,25 @@ namespace CrossCrease
                     var online = snap.Friends.FindAll(f => f.Online);
                     var offline = snap.Friends.FindAll(f => !f.Online);
                     if (snap.Friends.Count == 0) { AddHeader("Friends", "0"); AddText("No friends yet. Add players below, or type a name above."); }
-                    // Order (owner, 2026-12-13): friends online, everyone else online, friends offline, then
-                    // the other players: on CrossCreaseNet first, then those not on it yet.
-                    if (online.Count > 0) { AddHeader("Friends online", online.Count.ToString()); foreach (var p in online) AddPerson(p, "friend"); }
-                    AddHeader("Online now", snap.OnlineCount.ToString());
-                    if (snap.OnlineNow.Count == 0) AddText("Nobody else is online right now.");
+                    // Order (owner, 2026-12-14): everyone online, then everyone offline; friends first in
+                    // each, with the friends icon by their names. Then requests sent and the players who are
+                    // not on CrossCreaseNet yet.
+                    AddHeader("Online now", (online.Count + snap.OnlineCount).ToString());
+                    foreach (var p in online) AddPerson(p, "friend");
+                    if (online.Count == 0 && snap.OnlineNow.Count == 0) AddText("Nobody else is online right now.");
                     foreach (var p in snap.OnlineNow) AddPerson(p, "other");
-                    if (offline.Count > 0) { AddHeader("Friends offline", offline.Count.ToString()); foreach (var p in offline) AddPerson(p, "friend"); }
+                    if (offline.Count + snap.EveryoneTotal > 0)
+                    {
+                        AddHeader("Offline", (offline.Count + snap.EveryoneTotal).ToString());
+                        foreach (var p in offline) AddPerson(p, "friend");
+                        foreach (var p in snap.Everyone) AddPerson(p, "other");
+                        if (snap.Everyone.Count < snap.EveryoneTotal)
+                            rows.Add(new Row { Kind = RowKind.Button, Text = "Show more players", Click = delegate { everyoneLimit += 50; Reload(false); } });
+                    }
                     if (snap.Outgoing.Count > 0)
                     {
                         AddHeader("Requests sent", snap.Outgoing.Count.ToString());
                         foreach (var p in snap.Outgoing) AddPerson(p, "outgoing");
-                    }
-                    if (snap.EveryoneTotal > 0)
-                    {
-                        AddHeader("All players", snap.EveryoneTotal.ToString());
-                        foreach (var p in snap.Everyone) AddPerson(p, "other");
-                        if (snap.Everyone.Count < snap.EveryoneTotal)
-                            rows.Add(new Row { Kind = RowKind.Button, Text = "Show more players", Click = delegate { everyoneLimit += 50; Reload(false); } });
                     }
                     var noId = WithoutId();
                     if (noId.Count > 0)
@@ -847,8 +848,17 @@ namespace CrossCrease
                 int total = nameFont.Height + (two ? small.Height : 0);
                 int y = r.Y + (r.Height - total) / 2;
                 bool dim = row.Section == "friend" && !p.Online;
-                TextRenderer.DrawText(g, p.Name, nameFont, new Rectangle(x, y, right - x, nameFont.Height), dim ? Ui.Muted : Ui.Text,
+                // A friend: the friends icon (as on the top bar) right after the name.
+                bool friend = row.Section == "friend" || p.Relation == "friend";
+                int mark = friend ? Ui.S(16) : 0, nameRoom = right - x - (friend ? mark + Ui.S(6) : 0);
+                TextRenderer.DrawText(g, p.Name, nameFont, new Rectangle(x, y, nameRoom, nameFont.Height), dim ? Ui.Muted : Ui.Text,
                     TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping | TextFormatFlags.SingleLine);
+                if (friend && nameRoom > 0)
+                {
+                    int nameWidth = Math.Min(nameRoom, TextRenderer.MeasureText(g, p.Name, nameFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width);
+                    var icon = new Rectangle(x + nameWidth + Ui.S(6), y + (nameFont.Height - mark) / 2, mark, mark);
+                    Ui.DrawPeople(g, icon, dim ? Ui.Dim : Ui.Muted);
+                }
                 // A friend with unread messages: their newest message instead of where they are.
                 string line = unread && p.LastText.Length > 0 && !p.LastMine ? p.LastText : Subtitle(row);
                 if (line.Length > 0)
@@ -1111,6 +1121,7 @@ namespace CrossCrease
             // The window keeps its size and place: the list takes its room from the library and gives
             // it back when closed (growing the window on every open walked it off to the right).
             friends.Visible = open;
+            UpdateMinimumSize();
             UpdateFriendsButton();
             if (open) friends.Wake();
         }
