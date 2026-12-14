@@ -8,8 +8,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   buttons (Play or Update and play, Look for a match, Game settings) and the top bar's tabs need, plus the friends list
   when it is open; opening the friends list in a narrow window widens it as far as needed (never past the screen).
 - **Friends list order:** Looking for a match, Friend requests, Friends online, Online now (the
-  other players online), then Offline, where
-  friends come first with the friends icon after their names. The separate Friends offline and All players groups are
+  other players online), then Offline, in
+  alphabetical order with friends sorted in and the friends icon after their names. The separate Friends offline and All players groups are
   gone. Not on CrossCreaseNet yet comes next, then Requests sent.
 
 ## 0.19.0 — Chat, looking for a match and the tray

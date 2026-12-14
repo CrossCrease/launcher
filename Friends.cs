@@ -587,7 +587,7 @@ namespace CrossCrease
                     var online = snap.Friends.FindAll(f => f.Online);
                     var offline = snap.Friends.FindAll(f => !f.Online);
                     // Order (owner, 2026-12-14): looking for a match, friend requests, (messages,) friends
-                    // online, the other players online, then everyone offline with the friends icon by friends' names (friends first).
+                    // online, the other players online, then everyone offline by name, friends sorted in with the friends icon.
                     // Then the players who are not on CrossCreaseNet yet, then requests sent.
                     AddHeader("Friends online", online.Count.ToString());
                     if (snap.Friends.Count == 0) AddText("No friends yet. Add players below, or type a name above.");
@@ -601,8 +601,12 @@ namespace CrossCrease
                     if (offline.Count + snap.EveryoneTotal > 0)
                     {
                         AddHeader("Offline", (offline.Count + snap.EveryoneTotal).ToString());
-                        foreach (var p in offline) AddPerson(p, "friend");
-                        foreach (var p in snap.Everyone) AddPerson(p, "other");
+                        // One list by name: friends sorted in among the others, marked by the friends icon.
+                        var all = new List<KeyValuePair<FriendPerson, string>>();
+                        foreach (var p in offline) all.Add(new KeyValuePair<FriendPerson, string>(p, "friend"));
+                        foreach (var p in snap.Everyone) all.Add(new KeyValuePair<FriendPerson, string>(p, "other"));
+                        all.Sort((a, b) => string.Compare(a.Key.Name, b.Key.Name, StringComparison.OrdinalIgnoreCase));
+                        foreach (var entry in all) AddPerson(entry.Key, entry.Value);
                         if (snap.Everyone.Count < snap.EveryoneTotal)
                             rows.Add(new Row { Kind = RowKind.Button, Text = "Show more players", Click = delegate { everyoneLimit += 50; Reload(false); } });
                     }
