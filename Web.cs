@@ -194,5 +194,29 @@ namespace CrossCrease
             Tuple<string, Color> g;
             return id != null && known.TryGetValue(id, out g) ? g.Item2 : Ui.Brand;
         }
+
+        // Games in the order every list shows them: by name, numbers as numbers (NHL 17, NHL 20, NHL 27).
+        public static int Compare(string a, string b)
+        {
+            int c = MainForm.NaturalCompare(Name(a), Name(b));
+            return c != 0 ? c : MainForm.NaturalCompare(a, b);
+        }
+
+        public static List<string> Sorted(IEnumerable<string> ids)
+        {
+            var list = new List<string>(ids);
+            list.Sort(Compare);
+            return list;
+        }
+
+        // Items with a "game" key (the website's servers, matches, players), in that order; the
+        // website's order within one game is kept.
+        public static List<Dictionary<string, object>> Sorted(List<Dictionary<string, object>> items)
+        {
+            var indexed = new List<KeyValuePair<int, Dictionary<string, object>>>();
+            for (int i = 0; i < items.Count; i++) indexed.Add(new KeyValuePair<int, Dictionary<string, object>>(i, items[i]));
+            indexed.Sort((x, y) => { int c = Compare(Web.Str(x.Value, "game"), Web.Str(y.Value, "game")); return c != 0 ? c : x.Key.CompareTo(y.Key); });
+            return indexed.ConvertAll(p => p.Value);
+        }
     }
 }
