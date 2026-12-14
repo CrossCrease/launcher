@@ -7,9 +7,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 - **The window can no longer get so narrow that buttons disappear.** Its smallest width now follows what the game's
   buttons (Play or Update and play, Look for a match, Game settings) and the top bar's tabs need, plus the friends list
   when it is open; opening the friends list in a narrow window widens it as far as needed (never past the screen).
-- **Friends list in two groups:** Online now, then Offline. Friends come first in each, with the friends icon after
-  their names; the separate Friends online, Friends offline and All players groups are gone. Requests sent and Not on
-  CrossCreaseNet yet follow as before.
+- **Friends list order:** Looking for a match, Friend requests, Friends online (friends only), then Offline, where
+  friends come first with the friends icon after their names. The separate Online now, Friends offline and All players
+  groups are gone. Requests sent and Not on CrossCreaseNet yet follow as before.
 
 ## 0.19.0 — Chat, looking for a match and the tray
 
