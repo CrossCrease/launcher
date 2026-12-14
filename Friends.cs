@@ -397,7 +397,7 @@ namespace CrossCrease
             menu.Items.Clear();
             // Stats per game the player has a name in; the game they are playing first.
             var games = new List<string>(p.Links.Keys);
-            games.Sort((a, b) => (b == p.Game).CompareTo(a == p.Game) != 0 ? (b == p.Game).CompareTo(a == p.Game) : string.CompareOrdinal(a, b));
+            games.Sort((a, b) => (b == p.Game).CompareTo(a == p.Game) != 0 ? (b == p.Game).CompareTo(a == p.Game) : Games.Compare(a, b));
             foreach (var game in games)
             {
                 string g = game, n = p.Links[game];

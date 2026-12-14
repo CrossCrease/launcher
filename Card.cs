@@ -210,7 +210,7 @@ namespace CrossCrease
                 {
                     y = section("IN GAMES", y);
                     var games = new List<string>(person.Links.Keys);
-                    games.Sort(string.CompareOrdinal);
+                    games.Sort(Games.Compare);
                     foreach (var game in games)
                     {
                         string name = person.Links[game];
@@ -255,6 +255,7 @@ namespace CrossCrease
             {
                 var tier = Web.Obj(v, "tier");
                 if (tier != null && Web.Str(tier, "id") != "unranked") parts.Add(Web.Str(tier, "name") + " · " + Web.Int(v, "rating"));
+                else if (tier == null && Web.Int(v, "ratedGames") > 0 && Web.Has(v, "rating")) parts.Add("Rating " + Web.Int(v, "rating")); // a game without ranks
                 parts.Add(Web.Int(v, "wins") + "–" + Web.Int(v, "losses") + "–" + Web.Int(v, "overtimeLosses"));
                 parts.Add(Web.Int(v, "goalsFor") + " goals");
             }

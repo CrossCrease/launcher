@@ -61,7 +61,7 @@ namespace CrossCrease
             if (own == null || own.Count == 0) return;
             var order = new List<string>();
             if (game != null) order.Add(game);
-            foreach (var g in Web.Items(players, "games")) if (!order.Contains(Web.Str(g, "game"))) order.Add(Web.Str(g, "game"));
+            foreach (var g in Games.Sorted(Web.Items(players, "games"))) if (!order.Contains(Web.Str(g, "game"))) order.Add(Web.Str(g, "game"));
             foreach (var id in order)
             {
                 string name;
@@ -115,7 +115,7 @@ namespace CrossCrease
         // Fills the chips, the list and the profile from the newest answers.
         void Apply()
         {
-            var gamesFound = Web.Items(players, "games");
+            var gamesFound = Games.Sorted(Web.Items(players, "games"));
             band.Chips.Clear();
             foreach (var g in gamesFound) band.Chips.Add(new KeyValuePair<string, string>(Web.Str(g, "game"), Games.Name(Web.Str(g, "game"))));
             if (game == null || !gamesFound.Exists(g => Web.Str(g, "game") == game))
@@ -290,6 +290,7 @@ namespace CrossCrease
                     string line = online ? "Online" : "Last on " + Web.Ago(Web.Time(p, "lastSeen"));
                     if (games > 0) line += " · " + games + (games == 1 ? " game" : " games");
                     if (tier != null && Web.Str(tier, "id") != "unranked" && Web.Str(tier, "name").Length > 0) line += " · " + Web.Str(tier, "name");
+                    else if (tier == null && Web.Int(versus, "ratedGames") > 0 && Web.Has(versus, "rating")) line += " · rating " + Web.Int(versus, "rating"); // a game without ranks
                     Text(g, line, small, new Rectangle(tx, top + Ui.FontHeight(name), r.Right - tx - Ui.S(8), Ui.FontHeight(small)), online ? Ui.Mix(Ui.Green, Ui.Muted, 0.35f) : Ui.Dim);
                     Hit(r, MakeClick(n));
                 }
@@ -435,13 +436,19 @@ namespace CrossCrease
                 int detailed = Web.Int(versus, "detailedGames"), all = Web.Int(versus, "games");
                 Func<string, string, string, string> rec = (kw, kl, ko) => Web.Int(versus, kw) + "\u2013" + Web.Int(versus, kl) + "\u2013" + Web.Int(versus, ko);
                 Func<string, int, string> rate = (key, digits) => { var v = Web.Num(versus, key); return v.HasValue ? v.Value.ToString(digits == 2 ? "0.##" : "0.#", CultureInfo.InvariantCulture) : null; };
-                tiles.Add(new Tile("Rank", tier != null ? Web.Str(tier, "name") : "Unranked",
-                    ranked ? "rating " + Web.Int(versus, "rating") + " \u00B7 best " + Web.Int(versus, "peakRating") : Web.Int(versus, "ratedGames") + " of 5 Competitive games played", Ui.Mix(Ui.Theme, Color.White, 0.35f)));
+                // A game whose server has a rating but no rank ladder (no tiers): the rating itself.
+                var ladder = Web.Obj(Web.Obj(Web.Items(stats, "servers").Find(sv => Web.Str(sv, "game") == game), "versus"), "ladder");
+                bool tiers = tier != null || ladder != null;
+                if (tiers)
+                    tiles.Add(new Tile("Rank", tier != null ? Web.Str(tier, "name") : "Unranked",
+                        ranked ? "rating " + Web.Int(versus, "rating") + " \u00B7 best " + Web.Int(versus, "peakRating") : Web.Int(versus, "ratedGames") + " of " + (ladder != null && Web.Int(ladder, "placementGames") > 0 ? Web.Int(ladder, "placementGames") : 5) + " Competitive games played", Ui.Mix(Ui.Theme, Color.White, 0.35f)));
+                else if (Web.Has(versus, "rating"))
+                    tiles.Add(new Tile("Rating", Web.Int(versus, "rating").ToString(), "best " + Web.Int(versus, "peakRating"), Ui.Mix(Ui.Theme, Color.White, 0.35f)));
                 tiles.Add(new Tile("All games", all.ToString(), rec("wins", "losses", "overtimeLosses") + (rate("winPercent", 1) != null ? " \u00B7 " + rate("winPercent", 1) + "% wins" : "")));
                 tiles.Add(new Tile("Goals", Web.Int(versus, "goalsFor") + "\u2013" + Web.Int(versus, "goalsAgainst"), "for \u2013 against" + (rate("goalsPerGame", 2) != null ? " \u00B7 " + rate("goalsPerGame", 2) + " a game" : "")));
                 int streak = Web.Int(versus, "streak");
                 tiles.Add(new Tile("Streak", streak > 0 ? "W" + streak : streak < 0 ? "L" + -streak : "\u2013", "best " + Web.Int(versus, "bestWinStreak") + " wins in a row"));
-                tiles.Add(new Tile("Competitive", rec("ratedWins", "ratedLosses", "ratedOvertimeLosses"), "W\u2013L\u2013OTL"));
+                tiles.Add(new Tile(tiers ? "Competitive" : "Rated games", rec("ratedWins", "ratedLosses", "ratedOvertimeLosses"), "W\u2013L\u2013OTL"));
                 tiles.Add(new Tile("Shutouts", Web.Int(versus, "shutouts").ToString(), null));
                 if (detailed > 0)
                 {
