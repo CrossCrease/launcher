@@ -588,7 +588,7 @@ namespace CrossCrease
                     var offline = snap.Friends.FindAll(f => !f.Online);
                     // Order (owner, 2026-12-14): looking for a match, friend requests, (messages,) friends
                     // online, then everyone offline with the friends icon by friends' names (friends first).
-                    // Then requests sent and the players who are not on CrossCreaseNet yet.
+                    // Then the players who are not on CrossCreaseNet yet, then requests sent.
                     AddHeader("Friends online", online.Count.ToString());
                     if (snap.Friends.Count == 0) AddText("No friends yet. Add players below, or type a name above.");
                     else if (online.Count == 0) AddText("None of your friends are online right now.");
@@ -601,11 +601,6 @@ namespace CrossCrease
                         if (snap.Everyone.Count < snap.EveryoneTotal)
                             rows.Add(new Row { Kind = RowKind.Button, Text = "Show more players", Click = delegate { everyoneLimit += 50; Reload(false); } });
                     }
-                    if (snap.Outgoing.Count > 0)
-                    {
-                        AddHeader("Requests sent", snap.Outgoing.Count.ToString());
-                        foreach (var p in snap.Outgoing) AddPerson(p, "outgoing");
-                    }
                     var noId = WithoutId();
                     if (noId.Count > 0)
                     {
@@ -613,6 +608,11 @@ namespace CrossCrease
                         for (int i = 0; i < noId.Count && i < noIdLimit; i++) AddPerson(noId[i], "server");
                         if (noId.Count > noIdLimit)
                             rows.Add(new Row { Kind = RowKind.Button, Text = "Show more players", Click = delegate { noIdLimit += 50; Rebuild(); } });
+                    }
+                    if (snap.Outgoing.Count > 0)
+                    {
+                        AddHeader("Requests sent", snap.Outgoing.Count.ToString());
+                        foreach (var p in snap.Outgoing) AddPerson(p, "outgoing");
                     }
                 }
             }
