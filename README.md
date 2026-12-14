@@ -37,7 +37,8 @@ Needs Windows 10 or 11. The launcher updates itself.
 - **Game settings:** game files, downloads, updates and rollback, player details, resolution (NHL 17 and 20), frame rate (NHL 17), cover image, shortcuts.
 - **What's new:** the release notes of each game's runtime, from the link beside its version.
 - **CrossCreaseNet:** one ID and friends list for all games. Join with a name or Discord; **F3** opens the friends panel in game.
-- **Friends list and chat:** see where friends are and message them, in the launcher or in game.
+- **Friends list and chat:** see where friends are and message them, in the launcher or in game. Players who are not
+  your friends can message you too, unless you turn that off in the CrossCreaseNet window.
 - **Look for a match:** post that you want to play Online Versus, or answer someone else's post.
 - **Tray:** keep the launcher running to get messages and match notices.
 - **Online, Players, Leaderboards:** live matches, player stats and rankings from [crosscrease.com](https://crosscrease.com).

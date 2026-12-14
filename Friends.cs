@@ -27,7 +27,7 @@ namespace CrossCrease
         public bool NoId;
         public bool Self; // this player (their own "looking for a match" post)
         public DateTime? LastSeen;
-        // Chat (friends only): unread messages from them, and the newest message between the two.
+        // Chat: unread messages from them, and the newest message between the two.
         public int Unread;
         public long LastId;
         public bool LastMine;
@@ -38,6 +38,10 @@ namespace CrossCrease
     sealed class FriendsSnapshot
     {
         public List<FriendPerson> Friends = new List<FriendPerson>();
+        // Chats with players who are not friends (the ID service's "others"), newest first.
+        public List<FriendPerson> Chats = new List<FriendPerson>();
+        // Players who are not friends may message this player (null: an older ID service, no setting).
+        public bool? OpenChat;
         public List<FriendPerson> Incoming = new List<FriendPerson>();
         public List<FriendPerson> Outgoing = new List<FriendPerson>();
         public List<FriendPerson> OnlineNow = new List<FriendPerson>();
@@ -217,7 +221,7 @@ namespace CrossCrease
                         snap = result;
                         if (notice.Length > 0 && !noticeIsError) { } else notice = "";
                         SyncChatPeer();
-                        HeardMessages(snap.Friends);
+                        HeardMessages(Contacts());
                         HeardLooking();
                         if (chatPeer != null) LayoutChat();
                     }
@@ -248,9 +252,12 @@ namespace CrossCrease
                 foreach (var link in Items(selfItem, "links")) snap.SelfLinks[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
                 snap.SelfStatus = CrossCreaseId.Str(selfItem, "status");
                 snap.SelfGame = CrossCreaseId.Str(selfItem, "game");
+                object open;
+                if (selfItem.TryGetValue("openChat", out open) && open is bool) snap.OpenChat = (bool)open;
             }
             ReadLooking(answer, snap);
             foreach (var f in Items(answer, "friends")) snap.Friends.Add(Person(f, "friend"));
+            foreach (var f in Items(answer, "others")) snap.Chats.Add(Person(f, null));
             foreach (var f in Items(answer, "incoming")) snap.Incoming.Add(Person(f, "received"));
             foreach (var f in Items(answer, "outgoing")) snap.Outgoing.Add(Person(f, "sent"));
             SortFriends(snap.Friends);
@@ -452,9 +459,9 @@ namespace CrossCrease
             }
             if (p.NoId) { menu.Show(screen); return; } // no ID: nothing to add or block yet
             if (games.Count > 0) menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Send a message", null, delegate { OpenChat(p); });
             if (p.Relation == "friend")
             {
-                menu.Items.Add("Send a message", null, delegate { OpenChat(p); });
                 menu.Items.Add("Remove " + p.Name + " from friends", null, delegate
                 {
                     if (MessageBox.Show(FindForm(), "Remove " + p.Name + " from your friends?", "Remove friend", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
@@ -570,6 +577,12 @@ namespace CrossCrease
                     {
                         AddHeader("Friend requests", snap.Incoming.Count.ToString());
                         foreach (var p in snap.Incoming) AddPerson(p, "incoming");
+                    }
+                    // Chats with players who are not friends (a friend's chat is on their own row).
+                    if (snap.Chats.Count > 0)
+                    {
+                        AddHeader("Messages", snap.Chats.Count.ToString());
+                        foreach (var p in snap.Chats) AddPerson(p, "chat");
                     }
                     var online = snap.Friends.FindAll(f => f.Online);
                     var offline = snap.Friends.FindAll(f => !f.Online);
@@ -811,7 +824,7 @@ namespace CrossCrease
             var buttons = Buttons(row, r);
             int right = r.Right - Ui.S(8);
             foreach (var b in buttons) right = Math.Min(right, b.Value.X - Ui.S(6));
-            bool unread = p.Unread > 0 && (row.Section == "friend" || p.Relation == "friend");
+            bool unread = p.Unread > 0 && (row.Section == "friend" || row.Section == "chat" || p.Relation == "friend");
             if (unread)
             {
                 string count = p.Unread > 99 ? "99+" : p.Unread.ToString();
@@ -855,6 +868,7 @@ namespace CrossCrease
             if (row.Section == "incoming") return "Wants to be your friend";
             if (row.Section == "outgoing") return "Request sent";
             if (row.Section == "friend") return StatusText(p);
+            if (row.Section == "chat") return (p.LastMine ? "You: " : "") + p.LastText;
             if (p.NoId) return p.Online ? StatusText(p) : GameLabel(p.Game) + (p.LastSeen.HasValue ? " \u00B7 last on " + Web.Ago(p.LastSeen) : "");
             if (p.Relation == "received") return "Wants to be your friend";
             if (p.Relation == "sent") return p.Online ? StatusText(p) + " \u00B7 request sent" : "Request sent";
@@ -1041,8 +1055,9 @@ namespace CrossCrease
                 case HitKind.Decline: Respond(row.Person, false); break;
                 case HitKind.Cancel: CancelRequest(row.Person); break;
                 case HitKind.Row:
-                    // A friend: their conversation. Anyone else: what can be done with them.
-                    if (row.Section == "friend" || (row.Person.Relation == "friend" && !row.Person.NoId)) OpenChat(row.Person);
+                    // A player on CrossCreaseNet: the conversation with them (players who are not friends
+                    // may turn messages from them off; the chat then says so). Not on it yet: the menu.
+                    if (!row.Person.NoId && !row.Person.Self && row.Person.Id.Length > 0) OpenChat(row.Person);
                     else ShowPersonMenu(row.Person, PointToScreen(e.Location));
                     break;
             }

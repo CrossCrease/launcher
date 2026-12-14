@@ -4,6 +4,12 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Chat with players who are not friends.** Click anyone on CrossCreaseNet in the friends list (or choose Send a
+  message in their menu) to write to them; chats with players who are not friends appear under Messages near the top,
+  with unread counts and notices like friends' messages. New setting in the CrossCreaseNet window: "Players who are not
+  my friends can message me" (on by default; off, only friends and players you wrote to first can). A player who has
+  it off shows "only takes messages from friends" and the message box stays locked. Needs the ID service with
+  `chat_settings` (crosscrease-id, CHAT.md); with an older service chat stays friends only.
 - **What's new, per game:** a new page in Game settings lists what each release of the game's runtime changed, with
   the installed version marked; open it from the link beside the version under the game's title or from the
   right-click menu. NHL 17 and NHL 20 use the notes in their download feeds; NHL 27 reads Faceoff's GitHub releases.

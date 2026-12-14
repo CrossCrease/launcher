@@ -9,7 +9,8 @@ using System.Windows.Forms;
 
 namespace CrossCrease
 {
-    // Private chat with a CrossCreaseNet friend, inside the friends list. The messages belong to the two
+    // Private chat with a CrossCreaseNet player (a friend, or anyone who allows messages from players
+    // who are not friends: on by default, off in the CrossCreaseNet window), inside the friends list. The messages belong to the two
     // CrossCrease IDs on the ID service (send, and state with peer/after), the same ones the games' F3
     // panel shows, so a conversation goes on between launcher and launcher, launcher and game, and game
     // and launcher. Design: crosscrease-id/CHAT.md (phase 1).
@@ -47,6 +48,7 @@ namespace CrossCrease
         readonly HashSet<long> chatIds = new HashSet<long>();
         long chatCursor;
         bool chatLoading, chatAgain, chatLoaded;
+        bool chatCanSend = true;      // the ID service allows "send" to the open conversation
         int chatGeneration;
         string chatNotice = "";
         int chatScroll, chatContentHeight;
@@ -77,7 +79,7 @@ namespace CrossCrease
             get
             {
                 int n = 0;
-                if (snap != null) foreach (var f in snap.Friends) n += f.Unread;
+                if (snap != null) foreach (var f in Contacts()) n += f.Unread;
                 return n;
             }
         }
@@ -107,13 +109,22 @@ namespace CrossCrease
 
         // ----- opening and closing ------------------------------------------------------------------
 
-        // Opens the conversation with a friend (by CrossCrease ID), for a notice that was clicked.
+        // Opens the conversation with a player (by CrossCrease ID), for a notice that was clicked.
         public bool OpenChatWith(string friendId)
         {
             if (snap == null || id == null) return false;
-            foreach (var f in snap.Friends)
-                if (f.Id == friendId) { OpenChat(f); return true; }
+            foreach (var group in new[] { snap.Friends, snap.Chats, snap.OnlineNow, snap.Everyone })
+                foreach (var f in group)
+                    if (f.Id == friendId) { OpenChat(f); return true; }
             return false;
+        }
+
+        // Everyone this player has a conversation with: friends and the chats with other players.
+        List<FriendPerson> Contacts()
+        {
+            var all = new List<FriendPerson>();
+            if (snap != null) { all.AddRange(snap.Friends); all.AddRange(snap.Chats); }
+            return all;
         }
 
         void OpenChat(FriendPerson p)
@@ -125,7 +136,8 @@ namespace CrossCrease
             {
                 chatGeneration++;
                 chatLines.Clear(); pendingLines.Clear(); chatIds.Clear();
-                chatCursor = 0; chatLoaded = false; chatNotice = "";
+                chatCursor = 0; chatLoaded = false; chatNotice = ""; chatCanSend = true;
+                compose.ReadOnly = false;
                 chatScroll = 0; chatStick = true;
                 compose.Text = "";
             }
@@ -215,19 +227,31 @@ namespace CrossCrease
             chatCursor = Math.Max(chatCursor, Long(answer, "cursor"));
             pendingLines.RemoveAll(l => l.Id > 0 && chatIds.Contains(l.Id));
             chatLoaded = true;
-            // The friends came with the conversation: unread counts and where they are.
+            // The friends and other chats came with the conversation: unread counts and where they are.
             var friends = new List<FriendPerson>();
             foreach (var f in Items(answer, "friends")) friends.Add(Person(f, "friend"));
+            var chats = new List<FriendPerson>();
+            foreach (var f in Items(answer, "others")) chats.Add(Person(f, null));
             bool stillFriend = false;
             foreach (var f in friends) if (f.Id == chatPeer.Id) { stillFriend = true; f.Unread = 0; }
+            foreach (var f in chats) if (f.Id == chatPeer.Id) f.Unread = 0;
             if (snap != null)
             {
                 SortFriends(friends);
                 snap.Friends = friends;
+                if (answer.ContainsKey("others")) snap.Chats = chats;
                 SyncChatPeer();
             }
-            if (!stillFriend) chatNotice = "You and " + chatPeer.Name + " are no longer friends. Messages cannot be sent.";
-            HeardMessages(friends);
+            // peerCanSend: whether this player may write to the open conversation; an older ID service
+            // does not send it and allows friends only.
+            object canSend;
+            if (answer.TryGetValue("peerCanSend", out canSend) && canSend is bool) chatCanSend = (bool)canSend;
+            else chatCanSend = stillFriend;
+            if (!chatCanSend)
+                chatNotice = answer.ContainsKey("peerCanSend") ? chatPeer.Name + " only takes messages from friends. Add them as a friend to write."
+                    : "You and " + chatPeer.Name + " are not friends. Messages cannot be sent.";
+            compose.ReadOnly = !chatCanSend;
+            HeardMessages(Contacts());
             LayoutChat();
             if (CountsChanged != null) CountsChanged(this, EventArgs.Empty);
         }
@@ -235,7 +259,7 @@ namespace CrossCrease
         void SendCompose()
         {
             string text = compose.Text.Trim();
-            if (text.Length == 0 || chatPeer == null || id == null) return;
+            if (text.Length == 0 || chatPeer == null || id == null || !chatCanSend) return;
             var clean = new System.Text.StringBuilder();
             foreach (char c in text) if (c >= 32 && c != 127 && !char.IsSurrogate(c)) clean.Append(c);
             text = clean.ToString().Trim();
@@ -303,7 +327,7 @@ namespace CrossCrease
         void SyncChatPeer()
         {
             if (chatPeer == null || snap == null) return;
-            foreach (var f in snap.Friends)
+            foreach (var f in Contacts())
                 if (f.Id == chatPeer.Id) { chatPeer = f; return; }
         }
 
@@ -377,7 +401,7 @@ namespace CrossCrease
                 var lines = new List<ChatLine>(chatLines);
                 foreach (var l in pendingLines) if (l.Id == 0 || !chatIds.Contains(l.Id)) lines.Add(l);
                 if (!chatLoaded && lines.Count == 0) note("Loading...", Ui.Muted);
-                else if (lines.Count == 0) note("No messages yet. Say hello to " + chatPeer.Name + ".", Ui.Muted);
+                else if (lines.Count == 0) note(chatCanSend ? "No messages yet. Say hello to " + chatPeer.Name + "." : "No messages yet.", Ui.Muted);
 
                 ChatLine previous = null;
                 foreach (var line in lines)
