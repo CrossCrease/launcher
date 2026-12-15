@@ -9,6 +9,11 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   in its own window (`CrossCreaseApp.exe`, WebView2) that starts PHP on this PC only and stops it on close;
   `desktop\package.ps1` builds a folder that runs on its own. Play hands the game to CrossCrease.exe. Not part of the
   release package.
+- NHL 17 game settings now offer experimental 120 fps late frame recovery, image filtering, low-latency frame delivery and a local timing log with runtime 0.4.20 or newer.
+
+## 0.20.1 - Frame rate setting for NHL 20
+
+- Choose 60 or 120 fps in NHL 20 game settings with runtime 0.2.3 or newer. The default is 60 fps. Try 120 fps offline on a fast PC with a 120 Hz or faster display.
 
 ## 0.20.0 - Runtime prereleases, replays and friends list improvements
 
