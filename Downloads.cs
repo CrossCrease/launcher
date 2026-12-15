@@ -359,11 +359,11 @@ namespace CrossCrease
         // ----- Installing ----------------------------------------------------------------------
 
         // then: runs after a successful install (for example "Update and play").
-        void InstallPackages(LibraryItem item, IList<string> ids, MethodInvoker then = null)
+        void InstallPackages(LibraryItem item, IList<string> ids, MethodInvoker then = null, PackageFeed selectedFeed = null)
         {
             if (installing != null || item == null || ids == null || ids.Count == 0) return;
-            PackageFeed feed;
-            if (!feeds.TryGetValue(item.Profile.id, out feed)) { BeginUpdateCheck(); return; }
+            PackageFeed feed = selectedFeed;
+            if (feed == null && !feeds.TryGetValue(item.Profile.id, out feed)) { BeginUpdateCheck(); return; }
             if (LauncherTooOld(feed)) { OpenLauncherRelease(); return; }
             var queue = new List<FeedPackage>();
             foreach (var id in ids)

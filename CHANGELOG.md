@@ -8,6 +8,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 - Game stats lists goals, assists and points for players who scored or assisted when the game reported them.
 
+- Try a newer runtime prerelease from Game settings > Downloads and switch back to stable for that game. Stable remains the default.
+
 - Live games and replays share the white ice and faceoff markings from CrossCrease Matches.
 
 - **The window can no longer get so narrow that buttons disappear.** Its smallest width now follows what the game's
