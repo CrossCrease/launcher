@@ -671,9 +671,9 @@ namespace CrossCrease
 
         // ----- drawing -----
 
-        static readonly Color Ice = Color.FromArgb(27, 33, 44);
-        static readonly Color RedLine = Color.FromArgb(150, 214, 64, 69);
-        static readonly Color BlueLine = Color.FromArgb(150, 61, 120, 230);
+        static readonly Color Ice = Color.White;
+        static readonly Color RedLine = Color.FromArgb(215, 250, 25, 60);
+        static readonly Color BlueLine = Color.FromArgb(205, 66, 133, 237);
 
         // The height a rink takes in a width, with the team stats beside it or, on a narrow page, under it.
         public static int Size(int width, out int rinkWidth)
@@ -710,41 +710,55 @@ namespace CrossCrease
             var sk = SkatersAt(at);
             var state = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 28 * s))
+            using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 19 * s))
             {
                 using (var ice = new SolidBrush(Ice)) g.FillPath(ice, path);
                 g.SetClip(path, CombineMode.Intersect);
-                using (var red = new SolidBrush(RedLine)) g.FillRectangle(red, P(99.5f, 0).X, rink.Y, s, rink.Height);
-                using (var blue = new SolidBrush(BlueLine))
-                    foreach (float bx in new[] { 74.5f, 124.5f }) g.FillRectangle(blue, P(bx, 0).X, rink.Y, s, rink.Height);
-                using (var thin = new Pen(RedLine, Math.Max(1f, 0.35f * s)))
+                float fine = Math.Max(.7f, .22f * s);
+                using (var red = new Pen(RedLine, fine))
+                using (var faint = new Pen(Color.FromArgb(115, RedLine), fine))
+                using (var blue = new Pen(Color.FromArgb(115, BlueLine), fine))
+                using (var centre = new Pen(BlueLine, fine))
+                using (var redSpot = new SolidBrush(RedLine))
+                using (var blueSpot = new SolidBrush(BlueLine))
+                using (var crease = new SolidBrush(Color.FromArgb(164, 199, 230)))
                 {
-                    foreach (float gx in new[] { 11f, 189f }) g.DrawLine(thin, P(gx, 5.75f), P(gx, 79.25f));
+                    g.DrawLine(faint, P(100, 0), P(100, 41));
+                    g.DrawLine(faint, P(100, 44), P(100, 85));
+                    var middle = P(100, 42.5f);
+                    g.DrawEllipse(centre, middle.X - 15*s, middle.Y - 15*s, 30*s, 30*s);
+                    g.FillEllipse(blueSpot, middle.X - .6f*s, middle.Y - .6f*s, 1.2f*s, 1.2f*s);
                     foreach (int side in new[] { 1, -1 })
                     {
-                        float gx = side == 1 ? 11f : 189f;
-                        foreach (float cy in new[] { 20.5f, 64.5f })
+                        float end = side == 1 ? 0 : 200;
+                        Func<float, float, PointF> point = (x, y) => P(end + side*x, y);
+                        g.DrawLine(blue, point(73, 0), point(73, 85));
+                        g.DrawLine(faint, point(11, 0), point(11, 85));
+                        g.DrawLine(faint, point(0, 24), point(11, 27.5f));
+                        g.DrawLine(faint, point(0, 61), point(11, 57.5f));
+                        using (var arc = new GraphicsPath())
                         {
-                            var c = P(gx + side * 20, cy);
-                            g.DrawEllipse(thin, c.X - 15 * s, c.Y - 15 * s, 30 * s, 30 * s);
+                            arc.AddLine(point(11, 38.5f), point(15, 38.5f));
+                            arc.AddBezier(point(15, 38.5f), point(17.33f, 41.17f), point(17.33f, 43.83f), point(15, 46.5f));
+                            arc.AddLine(point(15, 46.5f), point(11, 46.5f));
+                            arc.CloseFigure();
+                            g.FillPath(crease, arc);
+                            g.DrawPath(red, arc);
+                        }
+                        foreach (float cy in new[] { 22.5f, 62.5f })
+                        {
+                            var c = point(35, cy);
+                            g.DrawEllipse(red, c.X - 14.5f*s, c.Y - 14.5f*s, 29*s, 29*s);
+                            g.FillEllipse(redSpot, c.X - s, c.Y - s, 2*s, 2*s);
+                            foreach (int dx in new[] { -1, 1 })
+                            foreach (int dy in new[] { -1, 1 })
+                            {
+                                float x = 35 + dx*2;
+                                g.DrawLine(red, point(x, cy + dy*14.5f), point(x, cy + dy*16.5f));
+                                g.DrawLines(red, new[] { point(x, cy + dy*3), point(x, cy + dy), point(35 + dx*5, cy + dy) });
+                            }
                         }
                     }
-                }
-                using (var crease = new SolidBrush(Color.FromArgb(55, 61, 120, 230)))
-                {
-                    var l = P(11, 42.5f); g.FillPie(crease, l.X - 6 * s, l.Y - 6 * s, 12 * s, 12 * s, -90, 180);
-                    var r = P(189, 42.5f); g.FillPie(crease, r.X - 6 * s, r.Y - 6 * s, 12 * s, 12 * s, 90, 180);
-                }
-                using (var centre = new Pen(BlueLine, Math.Max(1f, 0.35f * s)))
-                {
-                    var c = P(100, 42.5f);
-                    g.DrawEllipse(centre, c.X - 15 * s, c.Y - 15 * s, 30 * s, 30 * s);
-                }
-                // Nets.
-                using (var net = new Pen(Color.FromArgb(150, 220, 225, 235), Math.Max(1f, 0.4f * s)))
-                {
-                    g.DrawRectangle(net, P(11 - 3.33f, 39.5f).X, P(0, 39.5f).Y, 3.33f * s, 6 * s);
-                    g.DrawRectangle(net, P(189, 39.5f).X, P(0, 39.5f).Y, 3.33f * s, 6 * s);
                 }
                 // A goal: the net lights up for six seconds.
                 var goal = RecentGoal(at);
@@ -758,6 +772,14 @@ namespace CrossCrease
                 if (sk != null)
                 {
                     float rad = 2.1f * s;
+                    // Contrast behind the original pale markers on white ice.
+                    using (var edge = new Pen(Color.FromArgb(41, 52, 69), Math.Max(2.5f, 1.18f * s)))
+                        foreach (var team in new[] { sk.Item1, sk.Item2 })
+                            for (int j = 0; j + 1 < team.Length; j += 2)
+                            {
+                                var pt = Spot(team[j], team[j + 1], P);
+                                g.DrawEllipse(edge, pt.X - rad, pt.Y - rad, rad * 2, rad * 2);
+                            }
                     using (var homeBrush = new SolidBrush(Color.FromArgb(235, 240, 243, 247)))
                         for (int i = 0; i + 1 < sk.Item1.Length; i += 2) { var p = Spot(sk.Item1[i], sk.Item1[i + 1], P); g.FillEllipse(homeBrush, p.X - rad, p.Y - rad, rad * 2, rad * 2); }
                     using (var awayPen = new Pen(Color.FromArgb(235, 240, 243, 247), Math.Max(1.2f, 0.55f * s)))
@@ -787,10 +809,10 @@ namespace CrossCrease
             }
             g.Restore(state);
             using (var boards = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, 0.6f * s)))
-            using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 28 * s))
+            using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 19 * s))
                 g.DrawPath(boards, path);
             if (pk == null && sk == null)
-                    Canvas.Text(g, Playback ? Note : synced ? "Waiting for positions from the game..." : "Connecting...", Ui.Font("Segoe UI", 9f), rink, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    Canvas.Text(g, Playback ? Note : synced ? "Waiting for positions from the game..." : "Connecting...", Ui.Font("Segoe UI", 9f), rink, Color.DarkSlateGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
             DrawTeamStats(g, area, rinkWidth, rink.Bottom, homeName, awayName);
         }

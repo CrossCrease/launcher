@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Live games and replays share the white ice and faceoff markings from CrossCrease Matches.
+
 - **The window can no longer get so narrow that buttons disappear.** Its smallest width now follows what the game's
   buttons (Play or Update and play, Look for a match, Game settings) and the top bar's tabs need, plus the friends list
   when it is open; opening the friends list in a narrow window widens it as far as needed (never past the screen).
