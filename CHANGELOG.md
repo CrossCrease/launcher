@@ -6,6 +6,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 - Try a newer runtime prerelease from Game settings > Downloads and switch back to stable for that game. Stable remains the default.
 
+- NHL 17 game settings now offer experimental 120 fps late frame recovery, image filtering, low-latency frame delivery and a local timing log with runtime 0.4.20 or newer.
+
 - Live games and replays share the white ice and faceoff markings from CrossCrease Matches.
 
 - **The window can no longer get so narrow that buttons disappear.** Its smallest width now follows what the game's

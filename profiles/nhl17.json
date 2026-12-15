@@ -84,14 +84,97 @@
     {
       "id": "frame_rate",
       "label": "Frame rate",
-      "description": "120 fps needs a 120 Hz (or faster) screen and a fast PC. It applies to offline games (Play Now, Be a Pro, seasons and the other offline modes). Online matches stay near 60 fps, because the game keeps every player in a match in step; you can still play online with 120 selected.",
+      "description": "120 fps needs a 120 Hz (or faster) screen and a fast PC. It applies to offline games (Play Now, Be a Pro, seasons and the other offline modes). Online matches stay near 60 fps, because the game keeps every player in a match in step; you can still play online with 120 selected. Try late frame recovery for offline dips over center ice. It is experimental and has not been tested online.",
       "default": "60",
       "options": [
         { "value": "60", "label": "60 fps (original)", "arguments": "" },
-        { "value": "120", "label": "120 fps", "arguments": "-FrameRate 120" }
+        { "value": "120", "label": "120 fps", "arguments": "-FrameRate 120" },
+        { "value": "120_recover", "label": "120 fps + recovery", "arguments": "-FrameRate 120 -RecoverLateFlips", "minimum_versions": { "runtime": "0.4.20" } }
       ],
       "launches": ["play"],
       "minimum_versions": { "runtime": "0.4.9" }
+    },
+    {
+      "id": "scaling",
+      "label": "Image filter",
+      "description": "At 900p the game already scales the scene to 1080p. Sharp adds contrast to edges at 1080p and above. It can emphasize jagged lines. FSR 1 only upscales above 1080p. Choose Off to compare GPU cost.",
+      "default": "default",
+      "options": [
+        {
+          "value": "default",
+          "label": "Use runtime settings",
+          "arguments": ""
+        },
+        {
+          "value": "off",
+          "label": "Off",
+          "arguments": "-Scaling off"
+        },
+        {
+          "value": "fsr",
+          "label": "FSR 1",
+          "arguments": "-Scaling fsr"
+        },
+        {
+          "value": "sharp",
+          "label": "FSR 1 + sharpening",
+          "arguments": "-Scaling sharp"
+        }
+      ],
+      "launches": [
+        "play"
+      ],
+      "minimum_versions": {
+        "runtime": "0.4.20"
+      }
+    },
+    {
+      "id": "presentation",
+      "label": "Frame delivery",
+      "description": "Low latency shows frames as soon as possible. Try it for quicker stick feedback. Frame spacing may be less even. It does not change online simulation or network delay.",
+      "default": "default",
+      "options": [
+        {
+          "value": "default",
+          "label": "Default (paced)",
+          "arguments": ""
+        },
+        {
+          "value": "ready",
+          "label": "Low latency",
+          "arguments": "-Presentation ready"
+        }
+      ],
+      "launches": [
+        "play"
+      ],
+      "minimum_versions": {
+        "runtime": "0.4.20"
+      }
+    },
+    {
+      "id": "timing_log",
+      "label": "Performance log",
+      "description": "Records frame times and controller timing locally. Turn off after testing. Find timing.log in the latest online session folder under logs.",
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "label": "Off",
+          "arguments": ""
+        },
+        {
+          "value": "on",
+          "label": "Record timings",
+          "arguments": "-TimingLog"
+        }
+      ],
+      "launches": [
+        "play"
+      ],
+      "minimum_versions": {
+        "runtime": "0.4.20"
+      }
     }
   ],
   "crash_reports": {
