@@ -412,6 +412,49 @@ namespace CrossCrease
                 }
             }
 
+            bool checkingPreview;
+            string previewStatus;
+
+            void CheckPreview(GameProfile profile, PackageFeed stable, string runtime)
+            {
+                checkingPreview = true;
+                previewStatus = null;
+                Rebuild();
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    PackageFeed preview = null;
+                    string failure = null;
+                    try { preview = owner.packages.FetchPreview(profile.package_feed, profile.id, stable.release); }
+                    catch (Exception ex) { failure = FriendlyError(ex); }
+                    owner.SafeInvoke(delegate
+                    {
+                        if (IsDisposed || !Visible) return;
+                        checkingPreview = false;
+                        PackageFeed current;
+                        if (!owner.feeds.TryGetValue(profile.id, out current) || current.release != stable.release)
+                            previewStatus = "The release list changed. Check again.";
+                        else if (failure != null) previewStatus = "Could not check prereleases. " + failure;
+                        else if (preview == null) previewStatus = "No prerelease newer than " + stable.release + " is available.";
+                        else if (owner.LauncherTooOld(preview))
+                            previewStatus = "Update the launcher to " + preview.minimum_launcher + " or later to try this prerelease.";
+                        else if (preview.Find(runtime) == null || preview.Find(runtime).version != preview.release ||
+                                 !MeetsMinimum(profile, runtime, preview.release))
+                            previewStatus = "This prerelease has no compatible runtime.";
+                        else if (PackageStore.CompareVersions(preview.release, owner.packages.InstalledVersion(profile.id, runtime)) <= 0)
+                            previewStatus = "You already have this prerelease or a newer version.";
+                        else if (owner.installing == null && Item != null)
+                        {
+                            string message = "Install " + profile.name + " runtime " + preview.release + " for testing?\n\n" +
+                                "Prereleases may crash or have online compatibility issues. You can return to stable here. Your saves and settings are kept.";
+                            if (MessageBox.Show(this, message, "Try prerelease", MessageBoxButtons.YesNo,
+                                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                                owner.InstallPackages(Item, new[] { runtime }, null, preview);
+                        }
+                        if (!IsDisposed) Rebuild();
+                    });
+                });
+            }
+
             void AddDownloads(LibraryItem item)
             {
                 var profile = item.Profile;
@@ -440,6 +483,7 @@ namespace CrossCrease
                         line = name + ": " + installed + " installed, " + offered.version + " available";
                         color = Ui.Blue;
                     }
+                    else if (installed.Contains("-")) line = name + ": " + installed + " installed (prerelease)";
                     else line = name + ": " + installed + " installed" + (offered != null ? " (latest)" : "");
                     string kept = owner.packages.PreviousVersion(profile.id, id);
                     if (installed != null && kept != null && MainForm.MeetsMinimum(profile, id, kept))
@@ -493,6 +537,28 @@ namespace CrossCrease
                 if (Directory.Exists(dataFolder))
                     buttons.Add(Button("Open saves & data folder", ButtonKind.Ghost, item.Accent, delegate { owner.OpenFolder(dataFolder); }));
                 PlaceButtons(buttons.ToArray(), false);
+
+                var token = PackageToken.Match(profile.executable ?? "");
+                if (!token.Success || !PackageStore.SupportsPreviews(profile.package_feed) ||
+                    !string.IsNullOrWhiteSpace(profile.package_feed_format) || owner.FeedUrl(profile) != profile.package_feed) return;
+                string runtime = token.Groups[1].Value;
+                string active = owner.packages.InstalledVersion(profile.id, runtime);
+                Heading("Runtime prereleases", "Try a test build for this game only. Normal update checks still follow stable releases.");
+                bool ready = !busy && !owner.checkingFeeds && !checkingPreview && feed != null && !feed.prerelease &&
+                    feed.game == profile.id && feed.Find(runtime) != null && !string.IsNullOrWhiteSpace(feed.release);
+                var preview = Button(checkingPreview ? "Checking..." : "Check for prerelease", ButtonKind.Secondary,
+                    item.Accent, delegate { CheckPreview(profile, feed, runtime); });
+                preview.Enabled = ready;
+                var actions = new List<FlatButton> { preview };
+                if (active != null && active.Contains("-") && feed != null && feed.Find(runtime) != null && !feed.prerelease)
+                {
+                    var restore = Button("Return to stable " + feed.Find(runtime).version, ButtonKind.Secondary, item.Accent,
+                        delegate { owner.InstallPackages(Item, new[] { runtime }, null, feed); });
+                    restore.Enabled = ready && MeetsMinimum(profile, runtime, feed.Find(runtime).version);
+                    actions.Add(restore);
+                }
+                PlaceButtons(actions.ToArray(), false);
+                if (previewStatus != null) Value(previewStatus, Ui.Dim);
             }
 
             // What's new: every listed release of the game's runtime, newest first, with the installed one marked.

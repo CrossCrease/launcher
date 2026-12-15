@@ -234,6 +234,60 @@ namespace CrossCrease
         // The package id a Faceoff release becomes (profiles list it in "packages").
         public const string FaceoffPackageId = "faceoff";
 
+        static readonly Regex ReleaseFeed = new Regex(
+            @"^https://github\.com/CrossCrease/([A-Za-z0-9_-]+)/releases/latest/download/([A-Za-z0-9._-]+\.json)$",
+            RegexOptions.IgnoreCase);
+
+        public static bool SupportsPreviews(string url)
+        {
+            return ReleaseFeed.IsMatch(url ?? "");
+        }
+
+        sealed class Release
+        {
+            public bool draft { get; set; }
+            public bool prerelease { get; set; }
+            public string tag_name { get; set; }
+            public List<Asset> assets { get; set; }
+        }
+
+        sealed class Asset { public string name { get; set; } }
+
+        internal static string PreviewTag(string json, string asset, string stable)
+        {
+            string best = null;
+            var releases = new JavaScriptSerializer { MaxJsonLength = 4194304 }.Deserialize<List<Release>>(json);
+            foreach (var release in releases)
+            {
+                string tag = release.tag_name;
+                if (release.draft || !release.prerelease || release.assets == null ||
+                    !Regex.IsMatch(tag ?? "", @"^v\d+\.\d+\.\d+-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*$") ||
+                    !release.assets.Exists(delegate(Asset a) { return a.name == asset; })) continue;
+                if (CompareVersions(tag, stable) > 0 && (best == null || CompareVersions(tag, best) > 0))
+                    best = tag;
+            }
+            return best;
+        }
+
+        public PackageFeed FetchPreview(string url, string game, string stable)
+        {
+            var match = ReleaseFeed.Match(url);
+            if (!match.Success) throw new PackageException("This feed does not support prereleases.");
+            string repo = "CrossCrease/" + match.Groups[1].Value, asset = match.Groups[2].Value;
+            Uri ignored;
+            var api = new Uri("https://api.github.com/repos/" + repo + "/releases?per_page=30");
+            string tag = PreviewTag(Encoding.UTF8.GetString(Download(api, out ignored)), asset, stable);
+            if (tag == null) return null;
+            string folder = "https://github.com/" + repo + "/releases/download/" + tag + "/";
+            var feed = FetchFeed(folder + asset);
+            if (!feed.prerelease || feed.game != game || feed.release != tag.Substring(1))
+                throw new PackageException("The prerelease feed does not match the game or release tag.");
+            foreach (var package in feed.packages)
+                if (!new Uri(feed.BaseUri, package.url).AbsoluteUri.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+                    throw new PackageException("A prerelease download points outside its release.");
+            return feed;
+        }
+
         public PackageFeed FetchFeed(string url, string format = null)
         {
             Uri responseUri;
@@ -526,7 +580,18 @@ namespace CrossCrease
             }
             if (pa.Length == 0 && pb.Length > 0) return 1;
             if (pa.Length > 0 && pb.Length == 0) return -1;
-            return string.CompareOrdinal(pa, pb);
+            var left = pa.Split('.');
+            var right = pb.Split('.');
+            for (int i = 0; i < Math.Min(left.Length, right.Length); i++)
+            {
+                string x = left[i], y = right[i];
+                bool nx = Regex.IsMatch(x, "^[0-9]+$"), ny = Regex.IsMatch(y, "^[0-9]+$");
+                if (nx != ny) return nx ? -1 : 1;
+                if (nx && x.Length != y.Length) return x.Length.CompareTo(y.Length);
+                int order = string.CompareOrdinal(x, y);
+                if (order != 0) return order;
+            }
+            return left.Length.CompareTo(right.Length);
         }
 
         static int[] ParseVersion(string value, out string prerelease)
