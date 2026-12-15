@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Updated the NHL 20 resolution help to match the new frame rate setting.
+
+- Added an experimental 120 fps setting for CrossCrease NHL 20 with runtime 0.2.3 or newer.
+
 - NHL 17 game settings now offer experimental 120 fps late frame recovery, image filtering, low-latency frame delivery and a local timing log with runtime 0.4.20 or newer.
 
 ## 0.20.0 - Runtime prereleases, replays and friends list improvements
