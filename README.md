@@ -51,6 +51,10 @@ Needs Windows 10 or 11. The launcher updates itself.
 
 Saves and settings are kept in `%LOCALAPPDATA%\CrossCrease` and survive updates.
 
+### CrossCrease NHL 17 graphics and controls
+
+With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops. Keep the standard frame rate for online play while recovery is experimental. At 900p, **FSR 1 + sharpening** sharpens the finished picture on a 1080p display and also upscales on larger displays. **Low latency** under Frame delivery can make the controls feel quicker at the cost of less even movement. Enable Performance log only while diagnosing a problem.
+
 ## Troubleshooting
 
 | Problem | Fix |
