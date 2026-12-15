@@ -19,6 +19,7 @@ namespace CrossCrease
         public long Start, End;
         public readonly List<long[]> Puck = new List<long[]>();   // ms, x, z, clock (-1 unknown)
         public readonly List<Tuple<long, int[], int[]>> Skaters = new List<Tuple<long, int[], int[]>>();
+        public readonly Dictionary<Tuple<int, int>, Tuple<int, string>> Credits = new Dictionary<Tuple<int, int>, Tuple<int, string>>();
         public readonly List<object[]> Goals = new List<object[]>();                  // ms, period, clock, net
         public readonly List<Tuple<long, int, string>> Periods = new List<Tuple<long, int, string>>(); // ms, period, home defends
         public readonly List<Tuple<long, Dictionary<string, int[]>>> Stats = new List<Tuple<long, Dictionary<string, int[]>>>();
@@ -96,6 +97,14 @@ namespace CrossCrease
             {
                 var p = Web.Arr(item);
                 if (p.Count == 3) Periods.Add(Tuple.Create(Start + Convert.ToInt64(p[0]), Convert.ToInt32(p[1]), p[2] as string ?? ""));
+            }
+            foreach (var item in Web.Arr(head, "credits"))
+            {
+                var row = Web.Arr(item);
+                if (row.Count != 5) continue;
+                var when = Tuple.Create(Convert.ToInt32(row[0]), Convert.ToInt32(row[1]));
+                string player = "#" + row[3] + (row[4] == null ? "" : " " + row[4]);
+                Credits[when] = Tuple.Create(Convert.ToInt32(row[2]), player);
             }
             foreach (var item in Web.Arr(head, "goals"))
             {
@@ -267,6 +276,9 @@ namespace CrossCrease
                 long ms = (long)goal[0];
                 string defends = data.PeriodAt(ms).Item3, net = goal[3] as string;
                 string team = defends.Length == 0 || net == null ? "" : " · " + (net == defends ? away : home);
+                Tuple<int, string> credit;
+                if (data.Credits.TryGetValue(Tuple.Create((int)goal[1], (int)goal[2]), out credit))
+                    team = " - " + (credit.Item1 == 0 ? home : away) + " " + credit.Item2;
                 string text = Canvas.Period((int)goal[1]) + " " + Canvas.GameClock((int)goal[2]) + team;
                 int w = ButtonWidth(g, text);
                 if (x > 0 && x + w > width) { x = 0; y += Ui.S(40); }

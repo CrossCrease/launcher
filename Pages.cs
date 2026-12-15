@@ -556,7 +556,9 @@ namespace CrossCrease
             bool beside = Width - Ui.S(64) >= Ui.S(620);
             int statsH = rows > 0 ? Ui.S(30) + rows * Ui.S(26) : 0;
             int goalsH = goals > 0 ? Ui.S(30) + goals * Ui.S(24) : 0;
-            return Ui.S(8) + (beside ? Math.Max(statsH, goalsH) : statsH + (statsH > 0 && goalsH > 0 ? Ui.S(14) : 0) + goalsH) + Ui.S(16);
+            int players = Web.Arr(saved, "scoring").Count;
+            int scoringH = players == 0 ? 0 : Ui.S(40) + players * Ui.S(24);
+            return scoringH + Ui.S(8) + (beside ? Math.Max(statsH, goalsH) : statsH + (statsH > 0 && goalsH > 0 ? Ui.S(14) : 0) + goalsH) + Ui.S(16);
         }
 
         protected void BoxScore(Graphics g, Dictionary<string, object> saved, Rectangle area, string home, string away)
@@ -612,6 +614,37 @@ namespace CrossCrease
                         Text(g, Period(period) + " \u00B7 " + GameClock(ticks), small, new Rectangle(gx, gy, Ui.S(96), Ui.FontHeight(small)), Ui.Dim);
                         Text(g, side == "home" ? home : side == "away" ? away : "Team not known", cell, new Rectangle(gx + Ui.S(100), gy - Ui.S(1), gw - Ui.S(100), cell.Height), side == null ? Ui.Muted : Ui.Text);
                         gy += Ui.S(24);
+                    }
+                    statsBottom = Math.Max(statsBottom, gy);
+                }
+                var scoring = Web.Arr(saved, "scoring");
+                if (scoring.Count > 0)
+                {
+                    int sy = statsBottom + Ui.S(10);
+                    int col = Ui.S(50);
+                    int right = area.Right - 3 * col;
+                    Text(g, "PLAYER SCORING", label, new Rectangle(area.X, sy, right - area.X, label.Height), Ui.Muted);
+                    string[] labels = { "G", "A", "PTS" };
+                    for (int i = 0; i < 3; i++)
+                        Text(g, labels[i], label, new Rectangle(right + i * col, sy, col, label.Height), Ui.Muted, TextFormatFlags.Right);
+                    sy += Ui.S(30);
+                    foreach (var item in scoring)
+                    {
+                        var player = Web.Arr(item);
+                        if (player.Count != 6) continue;
+                        int goalsFor, assists;
+                        if (!int.TryParse(Convert.ToString(player[4]), out goalsFor) ||
+                            !int.TryParse(Convert.ToString(player[5]), out assists)) continue;
+                        string team = Convert.ToString(player[0]) == "0" ? home : away;
+                        string who = "#" + player[2] + " " + player[3];
+                        int split = (right - area.X) / 2;
+                        Text(g, who, cell, new Rectangle(area.X, sy, split, cell.Height), Ui.Text);
+                        Text(g, team, small, new Rectangle(area.X + split, sy, split, small.Height), Ui.Muted);
+                        int[] numbers = { goalsFor, assists, goalsFor + assists };
+                        for (int i = 0; i < 3; i++)
+                            Text(g, numbers[i].ToString(), cell, new Rectangle(right + i * col, sy, col, cell.Height),
+                                 i == 2 ? Ui.Theme : Ui.Text, TextFormatFlags.Right);
+                        sy += Ui.S(24);
                     }
                 }
             }
