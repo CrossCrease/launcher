@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Expand a player in Game stats for individual skater and goalie totals, including shots, plus/minus and saves.
+
 - Watch available goal videos from the replay controls in the launcher.
 
 - Game stats lists goals, assists and points for players who scored or assisted when the game reported them.

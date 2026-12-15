@@ -43,7 +43,7 @@ Needs Windows 10 or 11. The launcher updates itself.
 - **Look for a match:** post that you want to play Online Versus, or answer someone else's post.
 - **Tray:** keep the launcher running to get messages and match notices.
 - **Online, Players, Leaderboards:** live matches, replays of finished games, player stats and rankings from [crosscrease.com](https://crosscrease.com).
-  Open Game stats for player scoring. Under Watch replay choose the goal time to jump to
+  Open Game stats and choose a player for skater or goalie details. Under Watch replay choose the goal time to jump to
   the lead-up on the rink. Where a reviewed clip is available, Video opens that goal in
   a separate CrossCrease window. Video uses Windows media playback support for H.264.
 - **Reports:** send a crash or problem report. Nothing is sent without your confirmation, and you can read it first.
