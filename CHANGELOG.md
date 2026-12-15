@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.20.1 - Frame rate setting for NHL 20
+
+- Choose 60 or 120 fps in NHL 20 game settings with runtime 0.2.3 or newer. The default is 60 fps. Try 120 fps offline on a fast PC with a 120 Hz or faster display.
+
 ## 0.20.0 - Runtime prereleases, replays and friends list improvements
 
 - Try a newer runtime prerelease from Game settings > Downloads and switch back to stable for that game. Stable remains the default.
