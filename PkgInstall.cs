@@ -262,20 +262,19 @@ namespace CrossCrease
             return cancelInstallButton;
         }
 
-        protected override void OnFormClosing(FormClosingEventArgs e)
+        // Quitting while a game installs: asks first (false: the player keeps the launcher open). Called by
+        // OnFormClosing (Looking.cs) when the launcher really quits, not when it goes to the tray.
+        bool InstallAllowsClose(FormClosingEventArgs e)
         {
             var job = installing;
             if (job != null && job.CanCancel && e.CloseReason == CloseReason.UserClosing)
             {
                 if (MessageBox.Show(this, "A game is still being installed. Close CrossCrease and stop the installation?\n\nYou can start it again later.",
                         "Installation in progress", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
-                {
-                    e.Cancel = true;
-                    return;
-                }
+                    return false;
                 job.CancelRequested = true;
             }
-            base.OnFormClosing(e);
+            return true;
         }
     }
 

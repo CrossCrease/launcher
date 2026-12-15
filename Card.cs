@@ -28,6 +28,16 @@ namespace CrossCrease
             return null;
         }
 
+        // Everyone who played online, per game (game id -> players), as last loaded; empty until then.
+        public static List<KeyValuePair<string, List<Dictionary<string, object>>>> Games()
+        {
+            var list = new List<KeyValuePair<string, List<Dictionary<string, object>>>>();
+            var got = answer;
+            if (got != null)
+                foreach (var g in Web.Items(got, "games")) list.Add(new KeyValuePair<string, List<Dictionary<string, object>>>(Web.Str(g, "game"), Web.Items(g, "players")));
+            return list;
+        }
+
         // Fetches the list when it is older than a minute; done runs on the UI thread of owner.
         public static void Refresh(Control owner, Action done)
         {
@@ -200,7 +210,7 @@ namespace CrossCrease
                 {
                     y = section("IN GAMES", y);
                     var games = new List<string>(person.Links.Keys);
-                    games.Sort(string.CompareOrdinal);
+                    games.Sort(Games.Compare);
                     foreach (var game in games)
                     {
                         string name = person.Links[game];
@@ -226,7 +236,7 @@ namespace CrossCrease
                     }
                     y += Ui.S(6);
                 }
-                if (draw) TextRenderer.DrawText(g, "Click for stats and more", small, new Point(pad, y), Ui.Dim, flags);
+                if (draw) TextRenderer.DrawText(g, relation == "Friend" ? "Click to send a message, right-click for more" : "Click for stats and more", small, new Point(pad, y), Ui.Dim, flags);
                 y += small.Height + pad;
             }
             if (draw)
@@ -245,6 +255,7 @@ namespace CrossCrease
             {
                 var tier = Web.Obj(v, "tier");
                 if (tier != null && Web.Str(tier, "id") != "unranked") parts.Add(Web.Str(tier, "name") + " · " + Web.Int(v, "rating"));
+                else if (tier == null && Web.Int(v, "ratedGames") > 0 && Web.Has(v, "rating")) parts.Add("Rating " + Web.Int(v, "rating")); // a game without ranks
                 parts.Add(Web.Int(v, "wins") + "–" + Web.Int(v, "losses") + "–" + Web.Int(v, "overtimeLosses"));
                 parts.Add(Web.Int(v, "goalsFor") + " goals");
             }

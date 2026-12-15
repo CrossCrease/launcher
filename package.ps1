@@ -1,5 +1,5 @@
 # Builds the launcher and produces its release assets in artifacts\<version>\:
-#   crosscrease-launcher-<version>-windows-x64.zip   CrossCrease.exe, profiles, README, CHANGELOG
+#   crosscrease-launcher-<version>-windows-x64.zip   CrossCrease.exe, profiles, README, DEVELOPERS, CHANGELOG
 #   crosscrease-launcher-feed.json                   read by every launcher at startup to offer updates
 #   SHA256SUMS.txt
 # Upload all three unchanged as the assets of GitHub release v<version> in CrossCrease/launcher.

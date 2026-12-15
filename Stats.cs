@@ -16,7 +16,7 @@ namespace CrossCrease
     // CrossCreaseNet links) and on any player clicked elsewhere in the launcher.
     sealed class StatsPage : Control
     {
-        readonly PageBand band = new PageBand { Dock = DockStyle.Top, Title = "Stats", Label = "Synced with crosscrease.com" };
+        readonly PageBand band = new PageBand { Dock = DockStyle.Top, Title = "Players", Label = "Synced with crosscrease.com" };
         readonly PlayerList list = new PlayerList { Dock = DockStyle.Left };
         readonly ProfileView profile = new ProfileView { Dock = DockStyle.Fill };
         readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = 30000 };
@@ -61,7 +61,7 @@ namespace CrossCrease
             if (own == null || own.Count == 0) return;
             var order = new List<string>();
             if (game != null) order.Add(game);
-            foreach (var g in Web.Items(players, "games")) if (!order.Contains(Web.Str(g, "game"))) order.Add(Web.Str(g, "game"));
+            foreach (var g in Games.Sorted(Web.Items(players, "games"))) if (!order.Contains(Web.Str(g, "game"))) order.Add(Web.Str(g, "game"));
             foreach (var id in order)
             {
                 string name;
@@ -115,7 +115,7 @@ namespace CrossCrease
         // Fills the chips, the list and the profile from the newest answers.
         void Apply()
         {
-            var gamesFound = Web.Items(players, "games");
+            var gamesFound = Games.Sorted(Web.Items(players, "games"));
             band.Chips.Clear();
             foreach (var g in gamesFound) band.Chips.Add(new KeyValuePair<string, string>(Web.Str(g, "game"), Games.Name(Web.Str(g, "game"))));
             if (game == null || !gamesFound.Exists(g => Web.Str(g, "game") == game))
@@ -255,8 +255,8 @@ namespace CrossCrease
             int x = Ui.S(22), w = Width - Ui.S(38);
             if (Message.Length > 0) { Text(g, Message, Font, new Rectangle(x + Ui.S(10), y + Ui.S(6), w, Ui.S(40)), Ui.Muted, TextFormatFlags.WordBreak); return y + Ui.S(40); }
             if (shown.Count == 0) { Text(g, "Nobody is called that.", Font, new Rectangle(x + Ui.S(10), y + Ui.S(6), w, Ui.S(22)), Ui.Muted); return y + Ui.S(30); }
-            using (var name = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 9f))
+            var name = Ui.Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
+            var small = Ui.Font("Segoe UI", 9f);
                 foreach (var p in shown)
                 {
                     var r = new Rectangle(x, y, w, Ui.S(54));
@@ -281,16 +281,17 @@ namespace CrossCrease
                         using (var b = new SolidBrush(Ui.Green)) g.FillEllipse(b, dot);
                     }
                     int tx = avatar.Right + Ui.S(12);
-                    int top = r.Y + (r.Height - name.Height - small.Height) / 2;
+                    int top = r.Y + (r.Height - Ui.FontHeight(name) - Ui.FontHeight(small)) / 2;
                     string you = string.Equals(n, mine, StringComparison.OrdinalIgnoreCase) ? "  (you)" : "";
-                    Text(g, n + you, name, new Rectangle(tx, top, r.Right - tx - Ui.S(8), name.Height), Ui.Text);
+                    Text(g, n + you, name, new Rectangle(tx, top, r.Right - tx - Ui.S(8), Ui.FontHeight(name)), Ui.Text);
                     int games = Web.Int(p, "games");
                     var versus = Web.Obj(p, "versus");
                     var tier = Web.Obj(versus, "tier");
                     string line = online ? "Online" : "Last on " + Web.Ago(Web.Time(p, "lastSeen"));
-                    line += " · " + games + (games == 1 ? " game" : " games");
+                    if (games > 0) line += " · " + games + (games == 1 ? " game" : " games");
                     if (tier != null && Web.Str(tier, "id") != "unranked" && Web.Str(tier, "name").Length > 0) line += " · " + Web.Str(tier, "name");
-                    Text(g, line, small, new Rectangle(tx, top + name.Height, r.Right - tx - Ui.S(8), small.Height), online ? Ui.Mix(Ui.Green, Ui.Muted, 0.35f) : Ui.Dim);
+                    else if (tier == null && Web.Int(versus, "ratedGames") > 0 && Web.Has(versus, "rating")) line += " · rating " + Web.Int(versus, "rating"); // a game without ranks
+                    Text(g, line, small, new Rectangle(tx, top + Ui.FontHeight(name), r.Right - tx - Ui.S(8), Ui.FontHeight(small)), online ? Ui.Mix(Ui.Green, Ui.Muted, 0.35f) : Ui.Dim);
                     Hit(r, MakeClick(n));
                 }
             return y;
@@ -313,7 +314,9 @@ namespace CrossCrease
         int gamesTotal, gamesPage;
         bool gamesMore, gamesLoading, showAllGames;
         readonly HashSet<string> openGames = new HashSet<string>(); // games whose full stats are open
-        const int GamesShown = 10;
+        const int GamesShown = 5;
+        // Each stats section shows one row of tiles; "More stats" opens the rest.
+        readonly HashSet<string> openSections = new HashSet<string>();
 
         public void Show(string game, string name, Dictionary<string, object> listed, Dictionary<string, object> stats, string mine)
         {
@@ -322,7 +325,7 @@ namespace CrossCrease
             if (!same)
             {
                 scroll = 0; error = null; Dictionary<string, object> kept; page = name != null && cache.TryGetValue(game + ":" + name, out kept) ? kept : null;
-                matchList.Clear(); gamesTotal = 0; gamesPage = 0; gamesMore = false; showAllGames = false; openGames.Clear();
+                matchList.Clear(); gamesTotal = 0; gamesPage = 0; gamesMore = false; showAllGames = false; openGames.Clear(); openSections.Clear();
             }
             Invalidate();
             if (!same) Reload();
@@ -395,14 +398,14 @@ namespace CrossCrease
             int a = Ui.S(64);
             Ui.DrawAvatar(g, new Rectangle(x, y, a, a), name, name);
             bool online = Web.Bool(listed, "online");
+            var small = Ui.Font("Segoe UI", 9.5f);
             using (var big = Ui.HeavyFont(20f))
-            using (var small = new Font("Segoe UI", 9.5f))
             {
                 int tx = x + a + Ui.S(18);
                 string url = Web.Site + "/players/?player=" + Web.Escape(name) + "&server=" + Web.Escape(game);
                 // The button on the right; in a narrow window it moves under the name.
                 bool narrow = w < Ui.S(560);
-                int bw = SmallButton(g, narrow ? "crosscrease.com ↗" : "Open on crosscrease.com", x + w, y + Ui.S(14), delegate { try { Process.Start(url); } catch { } });
+                int bw = SmallButton(g, "crosscrease.com ↗", x + w, y + Ui.S(14), delegate { try { Process.Start(url); } catch { } });
                 int textW = w - a - Ui.S(18) - bw - Ui.S(16);
                 bool you = string.Equals(name, mine, StringComparison.OrdinalIgnoreCase);
                 int nameW = Math.Min(Measure(g, name, big) + 2, textW - (you ? Ui.S(50) : 0));
@@ -412,7 +415,7 @@ namespace CrossCrease
                 var joined = Web.Time(listed, "joined");
                 if (joined != null && !narrow) parts.Add("Joined " + joined.Value.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture));
                 parts.RemoveAll(s => s.Length == 0);
-                Text(g, string.Join(" \u00B7 ", parts), small, new Rectangle(tx, y + Ui.S(2) + big.Height + Ui.S(2), textW, small.Height), online ? Ui.Mix(Ui.Green, Ui.Text, 0.3f) : Ui.Muted);
+                Text(g, string.Join(" \u00B7 ", parts), small, new Rectangle(tx, y + Ui.S(2) + big.Height + Ui.S(2), textW, Ui.FontHeight(small)), online ? Ui.Mix(Ui.Green, Ui.Text, 0.3f) : Ui.Muted);
                 if (you) GameTagText(g, "You", tx + nameW + Ui.S(10), y + Ui.S(10));
             }
             y += a + Ui.S(28);
@@ -433,14 +436,20 @@ namespace CrossCrease
                 int detailed = Web.Int(versus, "detailedGames"), all = Web.Int(versus, "games");
                 Func<string, string, string, string> rec = (kw, kl, ko) => Web.Int(versus, kw) + "\u2013" + Web.Int(versus, kl) + "\u2013" + Web.Int(versus, ko);
                 Func<string, int, string> rate = (key, digits) => { var v = Web.Num(versus, key); return v.HasValue ? v.Value.ToString(digits == 2 ? "0.##" : "0.#", CultureInfo.InvariantCulture) : null; };
-                tiles.Add(new Tile("Rank", tier != null ? Web.Str(tier, "name") : "Unranked",
-                    ranked ? "rating " + Web.Int(versus, "rating") + " \u00B7 best " + Web.Int(versus, "peakRating") : Web.Int(versus, "ratedGames") + " of 5 Competitive games played", Ui.Mix(Ui.Theme, Color.White, 0.35f)));
-                tiles.Add(new Tile("Competitive", rec("ratedWins", "ratedLosses", "ratedOvertimeLosses"), "W\u2013L\u2013OTL"));
+                // A game whose server has a rating but no rank ladder (no tiers): the rating itself.
+                var ladder = Web.Obj(Web.Obj(Web.Items(stats, "servers").Find(sv => Web.Str(sv, "game") == game), "versus"), "ladder");
+                bool tiers = tier != null || ladder != null;
+                if (tiers)
+                    tiles.Add(new Tile("Rank", tier != null ? Web.Str(tier, "name") : "Unranked",
+                        ranked ? "rating " + Web.Int(versus, "rating") + " \u00B7 best " + Web.Int(versus, "peakRating") : Web.Int(versus, "ratedGames") + " of " + (ladder != null && Web.Int(ladder, "placementGames") > 0 ? Web.Int(ladder, "placementGames") : 5) + " Competitive games played", Ui.Mix(Ui.Theme, Color.White, 0.35f)));
+                else if (Web.Has(versus, "rating"))
+                    tiles.Add(new Tile("Rating", Web.Int(versus, "rating").ToString(), "best " + Web.Int(versus, "peakRating"), Ui.Mix(Ui.Theme, Color.White, 0.35f)));
                 tiles.Add(new Tile("All games", all.ToString(), rec("wins", "losses", "overtimeLosses") + (rate("winPercent", 1) != null ? " \u00B7 " + rate("winPercent", 1) + "% wins" : "")));
                 tiles.Add(new Tile("Goals", Web.Int(versus, "goalsFor") + "\u2013" + Web.Int(versus, "goalsAgainst"), "for \u2013 against" + (rate("goalsPerGame", 2) != null ? " \u00B7 " + rate("goalsPerGame", 2) + " a game" : "")));
-                tiles.Add(new Tile("Shutouts", Web.Int(versus, "shutouts").ToString(), null));
                 int streak = Web.Int(versus, "streak");
                 tiles.Add(new Tile("Streak", streak > 0 ? "W" + streak : streak < 0 ? "L" + -streak : "\u2013", "best " + Web.Int(versus, "bestWinStreak") + " wins in a row"));
+                tiles.Add(new Tile(tiers ? "Competitive" : "Rated games", rec("ratedWins", "ratedLosses", "ratedOvertimeLosses"), "W\u2013L\u2013OTL"));
+                tiles.Add(new Tile("Shutouts", Web.Int(versus, "shutouts").ToString(), null));
                 if (detailed > 0)
                 {
                     tiles.Add(new Tile("Shots", Web.Int(versus, "shots").ToString(), Web.Int(versus, "shotsAgainst") + " against" + (rate("shotPercent", 1) != null ? " \u00B7 " + rate("shotPercent", 1) + "% scored" : "")));
@@ -450,13 +459,13 @@ namespace CrossCrease
                 }
                 if (rate("faceoffPercent", 1) != null) tiles.Add(new Tile("Faceoffs", rate("faceoffPercent", 1) + "%", detailed > 0 ? Web.Int(versus, "faceoffsWon") + " won" : null));
                 if (rate("passPercent", 1) != null) tiles.Add(new Tile("Passing", rate("passPercent", 1) + "%", detailed > 0 ? Web.Int(versus, "passesCompleted") + " of " + Web.Int(versus, "passes") : null));
-                y = Tiles(g, x, y, w, tiles);
-                if (all > 0 && detailed < all)
-                    using (var small = new Font("Segoe UI", 9f))
+                y = Section(g, "versus", x, y, w, tiles);
+                if (openSections.Contains("versus") && all > 0 && detailed < all)
                     {
+                        var noteFont = Ui.Font("Segoe UI", 9f);
                         string note = detailed > 0 ? "Team stats cover " + detailed + " of " + all + " games: older games have none." : "Team stats (shots, hits, penalties) start with the next games.";
-                        Text(g, note, small, new Rectangle(x, y + Ui.S(10), w, small.Height), Ui.Dim);
-                        y += Ui.S(10) + small.Height;
+                        Text(g, note, noteFont, new Rectangle(x, y + Ui.S(10), w, Ui.FontHeight(noteFont)), Ui.Dim);
+                        y += Ui.S(10) + Ui.FontHeight(noteFont);
                     }
                 y += Ui.S(30);
             }
@@ -467,10 +476,9 @@ namespace CrossCrease
                 int gf = Web.Int(record, "goalsFor"), ga = Web.Int(record, "goalsAgainst"), forfeits = Web.Int(record, "forfeits");
                 var tiles = new List<Tile>
                 {
-                    new Tile("Games", games.ToString(), forfeits > 0 ? forfeits + (forfeits == 1 ? " forfeit" : " forfeits") : null),
-                    new Tile("Record", wins + "\u2013" + losses + "\u2013" + otl, "W\u2013L\u2013OTL" + (games > 0 ? " \u00B7 " + Math.Round(100.0 * wins / games) + "% wins" : "")),
-                    new Tile("Goals", gf + "\u2013" + ga, "for \u2013 against" + (games > 0 ? " \u00B7 " + (gf / (double)games).ToString("0.##", CultureInfo.InvariantCulture) + " a game" : "")),
-                    new Tile("Goal difference", (gf - ga > 0 ? "+" : "") + (gf - ga), null, gf - ga > 0 ? Ui.Green : gf - ga < 0 ? Color.FromArgb(235, 110, 110) : (Color?)null),
+                    new Tile("Games", games.ToString(), (games > 0 ? Math.Round(100.0 * wins / games) + "% wins" : "") + (forfeits > 0 ? (games > 0 ? " \u00B7 " : "") + forfeits + (forfeits == 1 ? " forfeit" : " forfeits") : "")),
+                    new Tile("Record", wins + "\u2013" + losses + "\u2013" + otl, "W\u2013L\u2013OTL"),
+                    new Tile("Goals", gf + "\u2013" + ga, "for \u2013 against \u00B7 " + (gf - ga > 0 ? "+" : "") + (gf - ga)),
                 };
                 y = Tiles(g, x, y, w, tiles) + Ui.S(30);
             }
@@ -514,7 +522,7 @@ namespace CrossCrease
                     if (Web.Int(row, "proAmCleared") > 0) add("Pro-Am", n("proAmCleared"), "games cleared");
                     add("Rank", Web.Has(row, "rank") ? "#" + Web.Int(row, "rank") : null, "by points");
                 }
-                y = Tiles(g, x, y, w, tiles) + Ui.S(30);
+                y = Section(g, block, x, y, w, tiles) + Ui.S(30);
             }
 
             // The newest games, each with its full stats on request; the website's player answer is
@@ -546,13 +554,13 @@ namespace CrossCrease
 
         void GameTagText(Graphics g, string text, int x, int y)
         {
-            using (var font = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            var font = Ui.Font("Segoe UI Semibold", 8f, FontStyle.Bold);
             {
                 var r = new Rectangle(x, y, Measure(g, text, font) + Ui.S(14), Ui.S(20));
                 using (var path = Ui.Rounded(r, Ui.F(5)))
                 using (var brush = new SolidBrush(Color.FromArgb(70, Ui.Theme)))
                     g.FillPath(brush, path);
-                TextRenderer.DrawText(g, text, font, r, Ui.Text, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                DrawText(g, text, font, r, Ui.Text, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
         }
 
@@ -562,28 +570,45 @@ namespace CrossCrease
             public Tile(string label, string value, string sub, Color? color = null) { Label = label; Value = value; Sub = sub; Color = color; }
         }
 
+        // A section's tiles: the first row, and the rest behind "More stats".
+        int Section(Graphics g, string key, int x, int y, int w, List<Tile> tiles)
+        {
+            int gap = Ui.S(10), TilesShown = Math.Max(1, (w + gap) / (Ui.S(170) + gap));
+            bool open = openSections.Contains(key);
+            y = Tiles(g, x, y, w, open || tiles.Count <= TilesShown + 1 ? tiles : tiles.GetRange(0, TilesShown));
+            if (tiles.Count <= TilesShown + 1) return y;
+            var font = Ui.Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
+            {
+                string label = open ? "Fewer stats" : "More stats (" + (tiles.Count - TilesShown) + ")";
+                var link = new Rectangle(x, y + Ui.S(8), Measure(g, label, font) + Ui.S(4), Ui.FontHeight(font) + Ui.S(4));
+                Text(g, label, font, link, Hot(link) ? Ui.Text : Ui.Mix(Ui.Theme, Color.White, 0.45f));
+                Hit(link, delegate { if (!openSections.Remove(key)) openSections.Add(key); Invalidate(); });
+                return link.Bottom;
+            }
+        }
+
         // A grid of stat tiles like the website's: the name, the value large, a detail under it.
         int Tiles(Graphics g, int x, int y, int w, List<Tile> tiles)
         {
             int gap = Ui.S(10), min = Ui.S(170);
             int columns = Math.Max(1, (w + gap) / (min + gap));
             int tw = (w - gap * (columns - 1)) / columns;
-            using (var value = new Font("Segoe UI", 16f, FontStyle.Bold))
-            using (var label = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
-            using (var sub = new Font("Segoe UI", 9f))
+            var value = Ui.Font("Segoe UI", 16f, FontStyle.Bold);
+            var label = Ui.Font("Segoe UI Semibold", 8.5f, FontStyle.Bold);
+            var sub = Ui.Font("Segoe UI", 9f);
             {
-                int h = Ui.S(16) + label.Height + Ui.S(2) + value.Height + sub.Height + Ui.S(12);
+                int h = Ui.S(16) + Ui.FontHeight(label) + Ui.S(2) + Ui.FontHeight(value) + Ui.FontHeight(sub) + Ui.S(12);
                 for (int i = 0; i < tiles.Count; i++)
                 {
                     var t = tiles[i];
                     var r = new Rectangle(x + (i % columns) * (tw + gap), y + (i / columns) * (h + gap), tw, h);
                     Card(g, r, false, 10);
                     int ty = r.Y + Ui.S(14), inner = r.Width - Ui.S(30);
-                    Text(g, t.Label.ToUpperInvariant(), label, new Rectangle(r.X + Ui.S(16), ty, inner, label.Height), Ui.Muted);
-                    ty += label.Height + Ui.S(2);
-                    Text(g, t.Value, value, new Rectangle(r.X + Ui.S(15), ty, inner, value.Height), t.Color ?? Ui.Text);
-                    ty += value.Height;
-                    if (!string.IsNullOrEmpty(t.Sub)) Text(g, t.Sub, sub, new Rectangle(r.X + Ui.S(16), ty, inner, sub.Height), Ui.Dim);
+                    Text(g, t.Label.ToUpperInvariant(), label, new Rectangle(r.X + Ui.S(16), ty, inner, Ui.FontHeight(label)), Ui.Muted);
+                    ty += Ui.FontHeight(label) + Ui.S(2);
+                    Text(g, t.Value, value, new Rectangle(r.X + Ui.S(15), ty, inner, Ui.FontHeight(value)), t.Color ?? Ui.Text);
+                    ty += Ui.FontHeight(value);
+                    if (!string.IsNullOrEmpty(t.Sub)) Text(g, t.Sub, sub, new Rectangle(r.X + Ui.S(16), ty, inner, Ui.FontHeight(sub)), Ui.Dim);
                 }
                 int rows = (tiles.Count + columns - 1) / columns;
                 return y + rows * (h + gap) - gap;
@@ -598,7 +623,8 @@ namespace CrossCrease
             bool open = hasStats && openGames.Contains(id);
             var head = r;
             if (open) r = new Rectangle(r.X, r.Y, r.Width, r.Height + BoxScoreHeight(g, saved));
-            Card(g, r, false, 8);
+            Card(g, r, hasStats && Hot(head), 8);
+            if (hasStats) Hit(head, delegate { if (!openGames.Remove(id)) openGames.Add(id); Invalidate(); });
             var sides = Web.Items(m, "sides");
             int me = sides.FindIndex(s => Web.Arr(s, "players").Exists(p => p is string && string.Equals((string)p, name, StringComparison.OrdinalIgnoreCase)));
             var mine = me >= 0 ? sides[me] : null;
@@ -612,40 +638,39 @@ namespace CrossCrease
             else if (hasScore && ms < ts) { mark = extra ? "OTL" : "L"; color = extra ? Ui.Amber : Color.FromArgb(235, 110, 110); }
             else if (outcome == "forfeit") { bool won = Web.Bool(mine, "winner"); mark = won ? "W" : "L"; color = won ? Ui.Green : Color.FromArgb(235, 110, 110); }
             else { mark = "–"; color = Ui.Grey; }
-            using (var bold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 9f))
-            using (var badgeFont = new Font("Segoe UI", 9f, FontStyle.Bold))
+            var bold = Ui.Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
+            var small = Ui.Font("Segoe UI", 9f);
+            var badgeFont = Ui.Font("Segoe UI", 9f, FontStyle.Bold);
             {
                 var badge = new Rectangle(r.X + Ui.S(14), head.Y + (head.Height - Ui.S(28)) / 2, Ui.S(44), Ui.S(28));
                 using (var path = Ui.Rounded(badge, Ui.F(6)))
                 using (var brush = new SolidBrush(Color.FromArgb(60, color)))
                     g.FillPath(brush, path);
-                TextRenderer.DrawText(g, mark, badgeFont, badge, Ui.Mix(color, Color.White, 0.3f), Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                DrawText(g, mark, badgeFont, badge, Ui.Mix(color, Color.White, 0.3f), Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 int tx = badge.Right + Ui.S(14);
                 string score = hasScore ? ms + " – " + ts : outcome == "forfeit" ? "Forfeit" : "No result";
-                string vs = "vs " + (Web.Str(them, "team").Length > 0 ? Web.Str(them, "team") : "?");
                 var opp = new List<string>();
                 foreach (var p in Web.Arr(them, "players")) if (p is string) opp.Add((string)p);
-                if (opp.Count > 0) vs += "  (" + string.Join(", ", opp) + ")";
+                string theirTeam = Web.Str(them, "team");
+                string vs = "vs " + (opp.Count > 0 ? string.Join(", ", opp) : theirTeam.Length > 0 ? theirTeam : "?");
                 int sw = Measure(g, score, bold);
-                Text(g, score, bold, new Rectangle(tx, r.Y + Ui.S(8), sw + 2, bold.Height), Ui.Text);
-                Text(g, vs, bold, new Rectangle(tx + sw + Ui.S(14), r.Y + Ui.S(8), r.Right - tx - sw - Ui.S(300), bold.Height), Ui.Muted);
+                Text(g, score, bold, new Rectangle(tx, r.Y + Ui.S(8), sw + 2, Ui.FontHeight(bold)), Ui.Text);
+                Text(g, vs, bold, new Rectangle(tx + sw + Ui.S(14), r.Y + Ui.S(8), r.Right - tx - sw - Ui.S(290), Ui.FontHeight(bold)), Ui.Text);
                 string team = Web.Str(mine, "team");
-                string tail = (team.Length > 0 ? "as " + team + " · " : "") + Web.Str(m, "mode") + (Web.Bool(m, "shootout") ? " · shootout" : Web.Bool(m, "overtime") ? " · overtime" : "");
+                string teams = team.Length > 0 && theirTeam.Length > 0 ? team + " v " + theirTeam + " · " : team.Length > 0 ? "as " + team + " · " : "";
+                string tail = teams + Web.Str(m, "mode") + (Web.Bool(m, "shootout") ? " · shootout" : Web.Bool(m, "overtime") ? " · overtime" : "");
                 if (outcome == "no result" && Web.Str(m, "note").Length > 0) tail += " · " + Web.Str(m, "note");
-                Text(g, tail, small, new Rectangle(tx, r.Y + Ui.S(8) + bold.Height, r.Right - tx - Ui.S(300), small.Height), Ui.Dim);
+                Text(g, tail, small, new Rectangle(tx, r.Y + Ui.S(8) + Ui.FontHeight(bold), r.Right - tx - Ui.S(290), Ui.FontHeight(small)), Ui.Dim);
                 string when = Web.Ago(Web.Time(m, "endedAt") ?? Web.Time(m, "startedAt"));
                 int right = r.Right - Ui.S(14);
                 if (hasStats)
                 {
-                    int bw = SmallButton(g, open ? "Hide stats" : "All stats", right, head.Y + (head.Height - Ui.S(32)) / 2, delegate
-                    {
-                        if (!openGames.Remove(id)) openGames.Add(id);
-                        Invalidate();
-                    }, false);
-                    right -= bw + Ui.S(12);
+                    // A Game stats button opens the saved team stats under the row (a click on the row does too).
+                    int bw = SmallButton(g, open ? "Hide stats" : "Game stats", right, head.Y + (head.Height - Ui.S(32)) / 2,
+                        delegate { if (!openGames.Remove(id)) openGames.Add(id); Invalidate(); });
+                    right -= bw + Ui.S(14);
                 }
-                Text(g, when, small, new Rectangle(right - Ui.S(120), head.Y + (head.Height - small.Height) / 2, Ui.S(120), small.Height), Ui.Muted, TextFormatFlags.Right);
+                Text(g, when, small, new Rectangle(right - Ui.S(120), head.Y + (head.Height - Ui.FontHeight(small)) / 2, Ui.S(120), Ui.FontHeight(small)), Ui.Muted, TextFormatFlags.Right);
             }
             if (open)
             {
@@ -655,108 +680,6 @@ namespace CrossCrease
                 BoxScore(g, saved, new Rectangle(r.X + Ui.S(18), head.Bottom, r.Width - Ui.S(36), r.Bottom - head.Bottom - Ui.S(14)), home, away);
             }
             return r.Bottom;
-        }
-
-        // ----- a finished game's saved stats (the website's "Game stats") ---------------------------
-
-        // The rows of the team stats: label and the two values as text, plus the raw pair for the share bar.
-        static List<Tuple<string, string, string, double[]>> StatRows(Dictionary<string, object> values)
-        {
-            var rows = new List<Tuple<string, string, string, double[]>>();
-            Func<string, double[]> pair = key => { var a = Web.Arr(values, key); return a.Count == 2 ? new[] { Convert.ToDouble(a[0], CultureInfo.InvariantCulture), Convert.ToDouble(a[1], CultureInfo.InvariantCulture) } : null; };
-            Action<string, string, bool> count = delegate(string label, string key, bool share)
-            {
-                var v = pair(key);
-                if (v != null) rows.Add(Tuple.Create(label, ((int)v[0]).ToString(), ((int)v[1]).ToString(), share ? v : null));
-            };
-            count("Shots", "shots", true);
-            count("Hits", "hits", true);
-            count("Blocked shots", "blocked", true);
-            var passes = pair("passes"); var done = pair("passesDone");
-            if (passes != null && done != null)
-                rows.Add(Tuple.Create("Passing", Pct(done[0], passes[0]), Pct(done[1], passes[1]), (double[])null));
-            count("Faceoffs won", "faceoffs", true);
-            var attack = pair("attack");
-            if (attack != null) rows.Add(Tuple.Create("Time on attack", Clock(attack[0]), Clock(attack[1]), attack));
-            var pim = pair("pim"); // seconds: a minor is 120
-            if (pim != null) rows.Add(Tuple.Create("Penalty minutes", Minutes(pim[0]), Minutes(pim[1]), (double[])null));
-            var ppg = pair("ppGoals"); var ppc = pair("ppChances");
-            if (ppg != null && ppc != null) rows.Add(Tuple.Create("Power plays", (int)ppg[0] + "/" + (int)ppc[0], (int)ppg[1] + "/" + (int)ppc[1], (double[])null));
-            return rows;
-        }
-
-        static string Pct(double done, double tried) { return tried > 0 ? (Math.Round(1000 * done / tried) / 10).ToString(CultureInfo.InvariantCulture) + "%" : "\u2013"; }
-        static string Clock(double seconds) { int s = (int)Math.Round(seconds); return s / 60 + ":" + (s % 60).ToString("00"); }
-        static string Minutes(double seconds) { return seconds % 60 == 0 ? ((int)(seconds / 60)).ToString() : Clock(seconds); }
-        static string Period(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); }
-        static string GameClock(int ticks) { int sec = ticks / 30; return sec < 60 ? sec + "." + (ticks / 3 % 10) : sec / 60 + ":" + (sec % 60).ToString("00"); }
-
-        int BoxScoreHeight(Graphics g, Dictionary<string, object> saved)
-        {
-            int rows = StatRows(Web.Obj(saved, "values") ?? new Dictionary<string, object>()).Count;
-            int goals = Web.Arr(saved, "goals").Count;
-            bool beside = Width - Ui.S(64) >= Ui.S(620);
-            int statsH = rows > 0 ? Ui.S(30) + rows * Ui.S(26) : 0;
-            int goalsH = goals > 0 ? Ui.S(30) + goals * Ui.S(24) : 0;
-            return Ui.S(8) + (beside ? Math.Max(statsH, goalsH) : statsH + (statsH > 0 && goalsH > 0 ? Ui.S(14) : 0) + goalsH) + Ui.S(16);
-        }
-
-        void BoxScore(Graphics g, Dictionary<string, object> saved, Rectangle area, string home, string away)
-        {
-            using (var line = new Pen(Color.FromArgb(18, 255, 255, 255))) g.DrawLine(line, area.X, area.Y, area.Right, area.Y);
-            var rows = StatRows(Web.Obj(saved, "values") ?? new Dictionary<string, object>());
-            var goals = Web.Arr(saved, "goals");
-            bool beside = area.Width >= Ui.S(620);
-            int statsW = beside && goals.Count > 0 ? area.Width * 58 / 100 : area.Width;
-            int y = area.Y + Ui.S(12);
-            using (var label = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold))
-            using (var cell = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold))
-            using (var small = new Font("Segoe UI", 9f))
-            {
-                int statsBottom = y;
-                if (rows.Count > 0)
-                {
-                    int vw = Ui.S(70);
-                    Text(g, home.ToUpperInvariant(), label, new Rectangle(area.X, y, statsW / 2 - Ui.S(8), label.Height), Ui.Muted);
-                    Text(g, away.ToUpperInvariant(), label, new Rectangle(area.X + statsW / 2 + Ui.S(8), y, statsW / 2 - Ui.S(8), label.Height), Ui.Muted, TextFormatFlags.Right);
-                    int ry = y + Ui.S(30);
-                    foreach (var row in rows)
-                    {
-                        Text(g, row.Item2, cell, new Rectangle(area.X, ry, vw, cell.Height), Ui.Text);
-                        Text(g, row.Item3, cell, new Rectangle(area.X + statsW - vw, ry, vw, cell.Height), Ui.Text, TextFormatFlags.Right);
-                        var mid = new Rectangle(area.X + vw, ry, statsW - vw * 2, small.Height);
-                        Text(g, row.Item1, small, mid, Ui.Muted, TextFormatFlags.HorizontalCenter);
-                        if (row.Item4 != null && row.Item4[0] + row.Item4[1] > 0)
-                        {
-                            // The home team's share, as the game's stats screen draws it.
-                            var bar = new Rectangle(mid.X + mid.Width / 6, ry + small.Height + Ui.S(3), mid.Width * 2 / 3, Ui.S(3));
-                            using (var back = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillRectangle(back, bar);
-                            int fill = (int)Math.Round(bar.Width * row.Item4[0] / (row.Item4[0] + row.Item4[1]));
-                            using (var front = new SolidBrush(Ui.Theme)) g.FillRectangle(front, bar.X, bar.Y, fill, bar.Height);
-                        }
-                        ry += Ui.S(26);
-                    }
-                    statsBottom = ry;
-                }
-                if (goals.Count > 0)
-                {
-                    int gx = beside && rows.Count > 0 ? area.X + statsW + Ui.S(32) : area.X;
-                    int gy = beside || rows.Count == 0 ? y : statsBottom + Ui.S(14);
-                    int gw = area.Right - gx;
-                    Text(g, "GOALS", label, new Rectangle(gx, gy, gw, label.Height), Ui.Muted);
-                    gy += Ui.S(30);
-                    foreach (var item in goals)
-                    {
-                        var goal = Web.Arr(item);
-                        if (goal.Count < 2) continue;
-                        int period = Convert.ToInt32(goal[0]), ticks = Convert.ToInt32(goal[1]);
-                        string side = goal.Count > 2 ? goal[2] as string : null;
-                        Text(g, Period(period) + " \u00B7 " + GameClock(ticks), small, new Rectangle(gx, gy, Ui.S(96), small.Height), Ui.Dim);
-                        Text(g, side == "home" ? home : side == "away" ? away : "Team not known", cell, new Rectangle(gx + Ui.S(100), gy - Ui.S(1), gw - Ui.S(100), cell.Height), side == null ? Ui.Muted : Ui.Text);
-                        gy += Ui.S(24);
-                    }
-                }
-            }
         }
     }
 }

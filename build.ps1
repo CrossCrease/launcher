@@ -23,4 +23,5 @@ if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'profiles') -Destination $Out -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $Out -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'CHANGELOG.md') -Destination $Out -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DEVELOPERS.md') -Destination $Out -Force
 Get-Item -LiteralPath $output | Select-Object FullName, Length, LastWriteTime

@@ -9,17 +9,159 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   in its own window (`CrossCreaseApp.exe`, WebView2) that starts PHP on this PC only and stops it on close;
   `desktop\package.ps1` builds a folder that runs on its own. Play hands the game to CrossCrease.exe. Not part of the
   release package.
+
+- Try a newer runtime prerelease from Game settings > Downloads and switch back to stable for that game. Stable remains the default.
+
+- Live games and replays share the white ice and faceoff markings from CrossCrease Matches.
+
+- **The window can no longer get so narrow that buttons disappear.** Its smallest width now follows what the game's
+  buttons (Play or Update and play, Look for a match, Game settings) and the top bar's tabs need, plus the friends list
+  when it is open; opening the friends list in a narrow window widens it as far as needed (never past the screen).
+- **Friends list order:** Looking for a match, Friend requests, Friends online, Online now (the
+  other players online), then Offline, in
+  alphabetical order with friends sorted in and the friends icon after their names. The separate Friends offline and All players groups are
+  gone. Not on CrossCreaseNet yet comes next, then Requests sent.
+- **Last seen in the whole friends list:** every offline player shows when they were last on and their last game
+  ("NHL 17 · last on 2 h ago"), as players who are not on CrossCreaseNet yet already did; also in requests, search
+  results, the chat's title and the profile card. Times come from the game servers' player lists; with an ID service
+  that sends `lastSeen`, time spent only in the launcher counts too.
+- **Watch replays of finished games.** Results on the Online page whose game has a saved rink get a Watch replay
+  button, as on crosscrease.com: the whole game from above with score, clock, goals and team stats as they were at
+  that moment, play and pause, speed 1x to 8x, a position bar to drag, and a button per goal that starts just
+  before it. The replay (about 150 KB a game) is downloaded when it is opened.
+
+## 0.19.0 — Chat, looking for a match and the tray
+
+- **Chat with players who are not friends.** Click anyone on CrossCreaseNet in the friends list (or choose Send a
+  message in their menu) to write to them; chats with players who are not friends appear under Messages near the top,
+  with unread counts and notices like friends' messages. New setting in the CrossCreaseNet window: "Players who are not
+  my friends can message me" (on by default; off, only friends and players you wrote to first can). A player who has
+  it off shows "only takes messages from friends" and the message box stays locked. Needs the ID service with
+  `chat_settings` (crosscrease-id, CHAT.md); with an older service chat stays friends only.
+- **What's new, per game:** a new page in Game settings lists what each release of the game's runtime changed, with
+  the installed version marked; open it from the link beside the version under the game's title or from the
+  right-click menu. NHL 17 and NHL 20 use the notes in their download feeds; NHL 27 reads Faceoff's GitHub releases.
+  New profile field `changelog_url`.
+- **Looking for a match** (Online Versus): Look for a match beside Play, in the friends list and in the tray menu; posts
+  of players who have the same game at the top of the friends list with a play button to ask them; accept or decline
+  answers in the list; a started match offers to start the game. Notices for new posts (from everyone, friends only or
+  off), answers and accepted matches. The launcher tells CrossCreaseNet which games it has installed and their versions.
+  Needs the CrossCrease ID service with `look` (crosscrease-id, LOOKING-FOR-MATCH.md).
+- **Keep running in the tray.** The first close asks: keep CrossCrease in the tray (messages and match notices keep
+  coming) or quit; changeable under When I close the window in the menu under your name. Tray menu: Open, Look for a
+  match, Do not disturb, Quit. Chat notifications now go through the same tray icon.
+- **Chat with friends in the launcher.** Click a friend in the friends list to open your conversation: send and read
+  messages from the launcher to a friend in the launcher or in any CrossCrease game (the games' F3 panel shows the same
+  messages), and the other way round. Unread counts on each friend and on the friends button, a notice in the window
+  for new messages, and a Windows notification with a flashing taskbar button while the launcher is minimised or behind
+  another window. Uses the ID service's existing `send` and `state` (no server change). Design:
+  `crosscrease-id/CHAT.md`, phase 1.
+- **Friends list order:** friends online first, then everyone else who is online, then friends who are offline, then
+  the other players (on CrossCreaseNet first, then those not on it yet). "Offline" is now called "Friends offline".
+- **Each game's own wallpaper in the spotlight.** The art on the right of the spotlight at the top of the library is
+  now the game's own wide wallpaper (the picture the PlayStation home screen shows, `sce_sys/pic1.png`), read from
+  your installed copy, instead of the cover a second time. New profile field `wallpaper_relative`; NHL 17, NHL 20
+  and NHL 27 (the game folder Faceoff keeps) have it. A game that is not found shows only its colour. The picture
+  covers at least 62 % of the spotlight's width, also when the spotlight is short (no results under the title).
+- **Fixed:** clicking a game in the library (for example one under Set up to play) no longer scrolls the page down;
+  the page stays where it is. The arrow keys still scroll to the selected game.
+- **Fixed:** making the window wider left a black block at the top of the library (the spotlight kept its picture
+  from the old width).
+
+## 0.18.3 — NHL 20 on the Online, Players and Leaderboards pages
+
+- **NHL 20 online, in the launcher:** the Online page shows the NHL 20 server, its games and the players looking
+  for a game, with **Watch live rink** for NHL 20 matches: the puck, both goalies and the skaters, the clock and
+  the team stats the game reports (shots, hits, blocked shots, faceoffs). The Players page has NHL 20 player
+  profiles, and Leaderboards shows NHL 20's totals and its Online Versus rating leaderboard and top lists.
+- **Online Versus rating without ranks:** NHL 20 rates Online Versus games but has no rank ladder. Its
+  leaderboard is a **Rating leaderboard** (no Rank column, sorted by rating), with a short note on how the rating
+  works; a player's profile shows a **Rating** tile (with their best) instead of a rank, and player lists and the
+  friends hover card show "rating 1016". For a game with a rank ladder the points a win is worth now come from that
+  game's own ladder.
+- Games are listed in name order, numbers compared as numbers (NHL 17, NHL 20, NHL 27), on the Online, Players and
+  Leaderboards pages, in the friends hover card and in a friend's menu, whatever order the website sends.
+- Much shorter README. Build, release, profile and feed format reference moved to `DEVELOPERS.md`, which the
+  package now includes.
+
+## 0.18.2 — NHL 20 resolution choice
+
+- **NHL 20: Render resolution** in Game settings: 720p for slower graphics cards, 900p (the game's own), 1080p
+  or 1440p. Needs NHL 20 runtime 0.1.1; with 0.1.0 the choice is shown disabled with a hint to update.
+  NHL 20 has no frame rate choice: at 120 fps its game clock runs too slow.
+
+## 0.18.1 — NHL 20 online play
+
+- **NHL 20 gets its own runtime and online play.** The NHL 20 profile now installs the CrossCrease NHL 20 runtime
+  from `CrossCrease/nhl20` (package `nhl20-runtime`, needs 0.1.0) instead of the NHL 17 runtime, and **Play** starts
+  the base game (1.00) on the CrossCrease NHL 20 server through `tools\crosscrease-nhl20.exe`, with Online ID,
+  Password and Server settings like NHL 17 and "Start with the game update" (off by default; online needs 1.00).
+  The package has its own id because the NHL 17 runtime (0.4.x) that NHL 20 used until now would count as newer
+  than NHL 20's 0.1.0; that old download is no longer used for NHL 20. Tested with a local feed: Download runtime
+  installed 0.1.0 next to an old 0.4.17, and Play signed in to a local NHL 20 server.
+
+## 0.18.0 — Friends, Players and Leaderboards
+
+The friends list moves into the launcher, beside new Online, Players and Leaderboards pages and a calmer library.
+
+- **Smoother everywhere:** animations (library scrolling, the lift of a cover, the colour change between games) now
+  run in step with the display, one step per screen refresh, instead of on a timer that ran out of step with it.
+  The Online, Players and Leaderboards pages scroll smoothly (wheel, Page Up/Down, arrows, Home/End): a page keeps
+  its picture and, while scrolling, draws only the strip that comes into view (1–2 ms a frame instead of 10–17 ms).
+  Switching games no longer redraws the whole spotlight: each game's blurred backdrop, art and cover are made once
+  (ahead of time, shortly after start) and reused, and hovering a scoreboard row only draws its highlight. Pages
+  share their fonts and keep parsed times, and player avatars are drawn once. The pages glide exactly like the library
+  (same spring, same distance per wheel notch), and the Online page's live dots and rinks wait while it glides, so
+  they no longer make a scroll frame redraw the whole page. Pages no longer flash dark for a frame while scrolling, and
+  switching tabs shows the new page in one piece instead of a dark frame first.
+- Switching between a game with an online server and one without no longer jumps: the spotlight's height
+  glides to the new game's, and the covers below move with it. The first row of covers always stays in view:
+  the "On the server" scoreboard shows only as many rows as fit, and when none fit, one line under the
+  description shows the players online and the latest game.
+- The friends list also shows the players of the CrossCrease game servers who have not joined CrossCreaseNet
+  yet ("Not on CrossCreaseNet yet"): online first, with their game and when they were last on. Their stats open
+  from the list; they can be added as friends once they join. Only accounts linked to a CrossCreaseNet ID count as
+  joined (the ID service lists them all), never a matching name.
+- **Full description in the spotlight:** the game's description is never cut short; the spotlight grows to fit it.
+  No more hover tooltips on the description or on the scoreboard rows.
+- **Library scrolls as one page:** the selected game's spotlight and its scoreboard scroll together with the covers,
+  with one scrollbar from the top.
+- **Game stats on the Online page:** every finished game with saved stats has a **Game stats** button under
+  Latest results that opens its team stats and goals, as on crosscrease.com; the Players page's games have the same
+  button instead of a small arrow.
+- **Rank leaderboard:** the rank bar on the Leaderboards page is now a regular table of every player who has played a
+  Competitive game, highest rating first (rank, rating, best, games, record, goals, streak; any column sorts);
+  players still in their placement games show "Unranked".
+- **Players page (was Stats), calmer:** the tabs sit in the middle of the top bar and Stats is now called
+  **Players**. Each stats section shows one row of tiles with the rest under **More stats**; the latest games show
+  the opponent's name with the two teams under it, five at first, and a click on the row opens its team stats (no
+  more **All stats** buttons). The player list no longer says "0 games".
+- **Library spotlight:** the selected game fills the top of the library: a large cover, system and season, the
+  website's word for how far it is ("Playable"), its state and version, a larger Play button and Game settings,
+  and the website's description, with the game's art soft on the right. Games with a CrossCrease server show a
+  short scoreboard under it, **On the server**: how many players are online, then one line a game, live games first
+  and then the latest results, with the players either side of the score (the teams they play as on hover), mode
+  and time; a click opens the Online page.
+- **Library shelves:** covers sit on two shelves, Ready to play and Set up to play. A filter (All, Ready to play,
+  Needs setup) appears once the library has more than six games.
+- **Friends online count:** when friends are online, the friends button shows a green dot and how many.
+- **Friends list open at every start:** closing it lasts until the launcher closes.
+- **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
+  Downloads, Cover & shortcut, Help). Each menu entry shows where things stand ("900p · 60 fps", "Up to date") with an
+  amber dot when something needs you, and the window opens on that page (game not found, download needed) or else on
+  Play. Options sit on one row each; their explanations open from a small ⓘ. A setting a game marks `advanced` (NHL 17's
+  server address) sits under **Advanced**. A settings button now appears on a cover when you point at it.
 - **Friends list** on the right of the window: your CrossCreaseNet friends with the game and place each one is in (or
   "In the launcher"), friend requests with accept and decline, **Online now** (everyone else in a game or the launcher)
   and **All players** (every registered player), each with one click to add. Add a friend by name; right-click to remove,
   cancel or block. **Friends** in the top bar shows or hides it and counts open requests. Friends see you as "In the
-  launcher" while it is open. Needs the ID service's `players` operation (crosscrease-id branch `launcher-friends`).
+  launcher" while it is open.
 - **Cleaner top bar**: **Library**, **Online** and **Stats** tabs next to the logo; your name (or **Join
   CrossCreaseNet**) and the friends icon on the right, with a badge for open friend requests. Import profile, Refresh
   and Profiles folder moved into the profile menu (**Reload games** is still F5).
 - **Online page**: game servers, games being played, players looking for a game and the latest results, live from
   crosscrease.com, with the **live rink** (skaters, puck, clock, goals, team stats) for games that send positions.
-- **Leaderboards page** per game: all-time totals, the Online Versus rank ladder with every ranked player on it,
+- **Leaderboards page** per game: all-time totals, the Online Versus rank leaderboard (ranked players by rating),
   leader cards, club hockey and Online Team Play leaders, most active and newest players, and full tables that sort by
   any column. Synced with crosscrease.com's Leaderboards page; a click on a player opens their stats.
 - **Profile cards** in the friends list: rest the pointer on a player to see the full status line, their name and
@@ -30,7 +172,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 - **Watch live rink** opens a game's rink on the Online page (with a red live dot); the rink no longer opens by itself.
 - **Stats page**: every player's stats per game, synced with crosscrease.com's Players page: Online Versus rank and
   record, goals, shutouts, streak and team stats, club hockey and Online Team Play leaderboards, latest games. **My
-  stats** in the profile menu, **View … stats** on any friend or player. Needs the ID service's `links` (same branch).
+  stats** in the profile menu, **View … stats** on any friend or player.
 
 ## 0.17.0 — CrossCreaseNet
 

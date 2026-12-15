@@ -32,15 +32,21 @@ namespace CrossCrease
         public const string Site = "https://crosscrease.com";
 
         // GETs one endpoint ("stats", "matches?page=0", ...). Null and a message when it fails.
-        public static Dictionary<string, object> Get(string path, out string error)
+        public static Dictionary<string, object> Get(string path, out string error) { return GetUrl(Base + path, out error); }
+
+        // GETs a JSON file at a full crosscrease.com address (for example the website's games list).
+        public static Dictionary<string, object> GetUrl(string url, out string error)
         {
             error = null;
             try
             {
                 try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { } // TLS 1.2
-                var request = (HttpWebRequest)WebRequest.Create(Base + path);
+                var request = (HttpWebRequest)WebRequest.Create(url);
                 request.UserAgent = PackageStore.UserAgent;
                 request.Timeout = request.ReadWriteTimeout = 15000;
+                // .NET allows 2 connections a host by default: pages that look up many players at once
+                // (and the polls of the other pages) would wait in line.
+                if (request.ServicePoint.ConnectionLimit < 12) request.ServicePoint.ConnectionLimit = 12;
                 request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
                 using (var response = (HttpWebResponse)request.GetResponse())
                 using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
@@ -56,6 +62,34 @@ namespace CrossCrease
             }
             catch { error = "crosscrease.com sent an answer the launcher cannot read."; }
             return null;
+        }
+
+        // Downloads one endpoint's bytes (a saved replay); null when it fails or is larger than the limit.
+        public static byte[] GetBytes(string path, int limit)
+        {
+            try
+            {
+                try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { } // TLS 1.2
+                var request = (HttpWebRequest)WebRequest.Create(Base + path);
+                request.UserAgent = PackageStore.UserAgent;
+                request.Timeout = request.ReadWriteTimeout = 30000;
+                request.AutomaticDecompression = DecompressionMethods.GZip;
+                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var source = response.GetResponseStream())
+                using (var target = new MemoryStream())
+                {
+                    var part = new byte[65536];
+                    int n;
+                    while ((n = source.Read(part, 0, part.Length)) > 0)
+                    {
+                        target.Write(part, 0, n);
+                        if (target.Length > limit) return null;
+                    }
+                    return target.ToArray();
+                }
+            }
+            catch (WebException) { return null; }
+            catch (IOException) { return null; }
         }
 
         public static string Escape(string value) { return Uri.EscapeDataString(value ?? ""); }
@@ -130,12 +164,23 @@ namespace CrossCrease
             return list;
         }
 
+        // Parsed times are kept: pages read the same times on every frame.
+        static readonly Dictionary<string, DateTime?> times = new Dictionary<string, DateTime?>();
         public static DateTime? Time(Dictionary<string, object> d, string key)
         {
-            DateTime t;
             string s = Str(d, key);
-            if (s.Length > 0 && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t)) return t;
-            return null;
+            if (s.Length == 0) return null;
+            DateTime? known;
+            lock (times)
+                if (times.TryGetValue(s, out known)) return known;
+            DateTime t;
+            known = DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t) ? t : (DateTime?)null;
+            lock (times)
+            {
+                if (times.Count > 20000) times.Clear();
+                times[s] = known;
+            }
+            return known;
         }
 
         // "just now", "4 min ago", "3 h ago", "2 days ago", "12 Nov".
@@ -176,6 +221,30 @@ namespace CrossCrease
         {
             Tuple<string, Color> g;
             return id != null && known.TryGetValue(id, out g) ? g.Item2 : Ui.Brand;
+        }
+
+        // Games in the order every list shows them: by name, numbers as numbers (NHL 17, NHL 20, NHL 27).
+        public static int Compare(string a, string b)
+        {
+            int c = MainForm.NaturalCompare(Name(a), Name(b));
+            return c != 0 ? c : MainForm.NaturalCompare(a, b);
+        }
+
+        public static List<string> Sorted(IEnumerable<string> ids)
+        {
+            var list = new List<string>(ids);
+            list.Sort(Compare);
+            return list;
+        }
+
+        // Items with a "game" key (the website's servers, matches, players), in that order; the
+        // website's order within one game is kept.
+        public static List<Dictionary<string, object>> Sorted(List<Dictionary<string, object>> items)
+        {
+            var indexed = new List<KeyValuePair<int, Dictionary<string, object>>>();
+            for (int i = 0; i < items.Count; i++) indexed.Add(new KeyValuePair<int, Dictionary<string, object>>(i, items[i]));
+            indexed.Sort((x, y) => { int c = Compare(Web.Str(x.Value, "game"), Web.Str(y.Value, "game")); return c != 0 ? c : x.Key.CompareTo(y.Key); });
+            return indexed.ConvertAll(p => p.Value);
         }
     }
 }

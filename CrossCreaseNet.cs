@@ -271,6 +271,11 @@ namespace CrossCrease
         // Signed in
         CrossCreaseId current;
         bool? hasPassword;
+        // Messages from players who are not friends (null until the ID service answered, or an older
+        // service without the setting).
+        bool? openChat;
+        Label messagesTitle;
+        CheckBox openChatBox;
         Label warning, codeText, codeHint, passwordTitle, passwordHint, accountMessage, oldLabel;
         FlatButton makeCode, savePassword, done, signOut;
         SettingTextBox oldBox, newBox, repeatBox;
@@ -389,6 +394,12 @@ namespace CrossCrease
             disconnectDiscord.Click += delegate { DisconnectDiscord(); };
             Controls.Add(disconnectDiscord);
 
+            messagesTitle = new Label { Text = "Messages", Font = Ui.HeavyFont(11f), AutoSize = true, Visible = false };
+            Controls.Add(messagesTitle);
+            openChatBox = new CheckBox { Text = "Players who are not my friends can message me", AutoSize = true, FlatStyle = FlatStyle.Flat, Visible = false };
+            openChatBox.CheckedChanged += delegate { SaveOpenChat(); };
+            Controls.Add(openChatBox);
+
             passwordTitle = new Label { Font = Ui.HeavyFont(11f), AutoSize = true };
             Controls.Add(passwordTitle);
             passwordHint = new Label { ForeColor = Ui.Muted, MaximumSize = new Size(width, 0), AutoSize = true };
@@ -435,6 +446,7 @@ namespace CrossCrease
                     object value;
                     hasPassword = !((Dictionary<string, object>)self).TryGetValue("hasPassword", out value) || !(value is bool) || (bool)value;
                     discordName = CrossCreaseId.Str((Dictionary<string, object>)self, "discord");
+                    if (((Dictionary<string, object>)self).TryGetValue("openChat", out value) && value is bool) openChat = (bool)value;
                 }
                 return null;
             }, delegate(string error)
@@ -482,6 +494,14 @@ namespace CrossCrease
                 }
             }
 
+            messagesTitle.Visible = openChatBox.Visible = openChat.HasValue;
+            if (openChat.HasValue)
+            {
+                messagesTitle.Location = new Point(pad, y); y += messagesTitle.PreferredHeight + Ui.S(6);
+                if (openChatBox.Checked != openChat.Value) { loadingOpenChat = true; openChatBox.Checked = openChat.Value; loadingOpenChat = false; }
+                openChatBox.Location = new Point(pad, y); y += openChatBox.PreferredSize.Height + Ui.S(18);
+            }
+
             bool known = hasPassword.HasValue, has = hasPassword == true;
             passwordTitle.Text = has ? "Change password" : "Add a password";
             passwordHint.Text = has ? "Changing it signs out your other PCs." : "Then you can also sign in with your name and password.";
@@ -511,6 +531,47 @@ namespace CrossCrease
         }
 
         MethodInvoker relayout;
+        bool loadingOpenChat;
+
+        // The "messages from players who are not friends" box: saved on the ID service at once (every
+        // PC and game panel follows it). Friends can always write.
+        void SaveOpenChat()
+        {
+            if (loadingOpenChat || !openChat.HasValue) return;
+            bool wanted = openChatBox.Checked;
+            if (wanted == openChat.Value) return;
+            openChatBox.Enabled = false;
+            var me = current;
+            var worker = new Thread(delegate()
+            {
+                Dictionary<string, object> answer = null;
+                int status = 0;
+                try { status = me.Call(new Dictionary<string, object> { { "op", "chat_settings" }, { "open", wanted } }, out answer); }
+                catch { }
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        openChatBox.Enabled = true;
+                        if (status == 200)
+                        {
+                            openChat = wanted;
+                            accountMessage.ForeColor = Ui.Muted;
+                            accountMessage.Text = wanted ? "Players who are not your friends can message you." : "Only your friends can message you now.";
+                        }
+                        else
+                        {
+                            accountMessage.ForeColor = Amber;
+                            accountMessage.Text = CrossCreaseId.Problem(status, answer);
+                            loadingOpenChat = true; openChatBox.Checked = openChat.Value; loadingOpenChat = false;
+                        }
+                        relayout();
+                    });
+                }
+                catch (InvalidOperationException) { } // dialog closed meanwhile
+            }) { IsBackground = true };
+            worker.Start();
+        }
 
         void ConnectDiscord()
         {
