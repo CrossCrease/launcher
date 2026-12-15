@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.20.0 - Runtime prereleases, replays and friends list improvements
+
 - Try a newer runtime prerelease from Game settings > Downloads and switch back to stable for that game. Stable remains the default.
 
 - Live games and replays share the white ice and faceoff markings from CrossCrease Matches.
