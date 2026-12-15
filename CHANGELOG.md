@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Watch available goal videos from the replay controls in the launcher.
+
 - Game stats lists goals, assists and points for players who scored or assisted when the game reported them.
 
 - Live games and replays share the white ice and faceoff markings from CrossCrease Matches.
