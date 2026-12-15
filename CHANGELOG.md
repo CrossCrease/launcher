@@ -15,6 +15,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   ("NHL 17 · last on 2 h ago"), as players who are not on CrossCreaseNet yet already did; also in requests, search
   results, the chat's title and the profile card. Times come from the game servers' player lists; with an ID service
   that sends `lastSeen`, time spent only in the launcher counts too.
+- **Watch replays of finished games.** Results on the Online page whose game has a saved rink get a Watch replay
+  button, as on crosscrease.com: the whole game from above with score, clock, goals and team stats as they were at
+  that moment, play and pause, speed 1x to 8x, a position bar to drag, and a button per goal that starts just
+  before it. The replay (about 150 KB a game) is downloaded when it is opened.
 
 ## 0.19.0 — Chat, looking for a match and the tray
 

@@ -64,6 +64,34 @@ namespace CrossCrease
             return null;
         }
 
+        // Downloads one endpoint's bytes (a saved replay); null when it fails or is larger than the limit.
+        public static byte[] GetBytes(string path, int limit)
+        {
+            try
+            {
+                try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { } // TLS 1.2
+                var request = (HttpWebRequest)WebRequest.Create(Base + path);
+                request.UserAgent = PackageStore.UserAgent;
+                request.Timeout = request.ReadWriteTimeout = 30000;
+                request.AutomaticDecompression = DecompressionMethods.GZip;
+                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var source = response.GetResponseStream())
+                using (var target = new MemoryStream())
+                {
+                    var part = new byte[65536];
+                    int n;
+                    while ((n = source.Read(part, 0, part.Length)) > 0)
+                    {
+                        target.Write(part, 0, n);
+                        if (target.Length > limit) return null;
+                    }
+                    return target.ToArray();
+                }
+            }
+            catch (WebException) { return null; }
+            catch (IOException) { return null; }
+        }
+
         public static string Escape(string value) { return Uri.EscapeDataString(value ?? ""); }
 
         // ----- reading answers -----

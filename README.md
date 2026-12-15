@@ -41,7 +41,7 @@ Needs Windows 10 or 11. The launcher updates itself.
   your friends can message you too, unless you turn that off in the CrossCreaseNet window.
 - **Look for a match:** post that you want to play Online Versus, or answer someone else's post.
 - **Tray:** keep the launcher running to get messages and match notices.
-- **Online, Players, Leaderboards:** live matches, player stats and rankings from [crosscrease.com](https://crosscrease.com).
+- **Online, Players, Leaderboards:** live matches, replays of finished games, player stats and rankings from [crosscrease.com](https://crosscrease.com).
 - **Reports:** send a crash or problem report. Nothing is sent without your confirmation, and you can read it first.
 - **Covers:** downloaded from Wikipedia to your PC, or choose your own (right-click a cover).
 

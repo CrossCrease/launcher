@@ -125,7 +125,7 @@ namespace CrossCrease
         // Draws the content from y (already scrolled) and returns the bottom of what it drew.
         protected abstract int PaintContent(Graphics g, int y);
 
-        protected void Hit(Rectangle r, Action click, Action<Point> menu = null)
+        public void Hit(Rectangle r, Action click, Action<Point> menu = null)
         {
             hits.Add(new HitArea { Rect = r, Click = click, Menu = menu });
         }
@@ -546,8 +546,8 @@ namespace CrossCrease
         static string Pct(double done, double tried) { return tried > 0 ? (Math.Round(1000 * done / tried) / 10).ToString(CultureInfo.InvariantCulture) + "%" : "\u2013"; }
         static string Clock(double seconds) { int s = (int)Math.Round(seconds); return s / 60 + ":" + (s % 60).ToString("00"); }
         static string Minutes(double seconds) { return seconds % 60 == 0 ? ((int)(seconds / 60)).ToString() : Clock(seconds); }
-        static string Period(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); }
-        static string GameClock(int ticks) { int sec = ticks / 30; return sec < 60 ? sec + "." + (ticks / 3 % 10) : sec / 60 + ":" + (sec % 60).ToString("00"); }
+        public static string Period(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); }
+        public static string GameClock(int ticks) { int sec = ticks / 30; return sec < 60 ? sec + "." + (ticks / 3 % 10) : sec / 60 + ":" + (sec % 60).ToString("00"); }
 
         protected int BoxScoreHeight(Graphics g, Dictionary<string, object> saved)
         {

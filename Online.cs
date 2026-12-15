@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -59,6 +60,8 @@ namespace CrossCrease
         public event EventHandler<StatsEventArgs> PlayerClicked;
         readonly Dictionary<string, Rink> rinks = new Dictionary<string, Rink>(); // "game:match" -> open rink
         bool liveBusy;
+        ReplayPlayer replay; // the open replay of a finished game (one at a time)
+        long lastFrame;
         // The red dot on "Watch live rink" pulses while the page is on screen.
         readonly System.Windows.Forms.Timer pulse = new System.Windows.Forms.Timer { Interval = 50 };
 
@@ -72,7 +75,16 @@ namespace CrossCrease
                 RecordingPulse = (float)((Environment.TickCount % 1600) / 1600.0);
                 foreach (var r in RecordingAreas) Invalidate(Rectangle.Inflate(r, 2, 2));
             };
-            frame.Tick += delegate { if (Scrolling) return; foreach (var rink in rinks.Values) if (!rink.Area.IsEmpty) Invalidate(rink.Area); };
+            frame.Tick += delegate
+            {
+                long now = Rink.LocalMs(), step = lastFrame > 0 ? Math.Max(0, Math.Min(1000, now - lastFrame)) : 0;
+                lastFrame = now;
+                bool moving = replay != null && replay.Running && !replay.Area.IsEmpty;
+                if (moving) replay.Advance(step);
+                if (Scrolling) return;
+                foreach (var rink in rinks.Values) if (!rink.Area.IsEmpty) Invalidate(rink.Area);
+                if (moving) { Invalidate(replay.Area); if (!replay.Running) RunTimers(); }
+            };
         }
 
         public bool Active
@@ -80,8 +92,9 @@ namespace CrossCrease
             set
             {
                 active = value;
-                if (value) { Load(); poll.Start(); pulse.Start(); if (rinks.Count > 0) { livePoll.Start(); frame.Start(); } }
-                else { poll.Stop(); livePoll.Stop(); frame.Stop(); pulse.Stop(); }
+                if (value) { Load(); poll.Start(); pulse.Start(); }
+                else { poll.Stop(); pulse.Stop(); }
+                RunTimers();
             }
         }
 
@@ -116,7 +129,7 @@ namespace CrossCrease
                     foreach (var g in Web.Items(matches, "games"))
                         foreach (var l in Web.Items(g, "live")) liveKeys.Add(Web.Str(g, "game") + ":" + Web.Str(l, "id"));
                     foreach (var key in new List<string>(rinks.Keys)) if (!liveKeys.Contains(key)) rinks.Remove(key);
-                    if (rinks.Count == 0) { livePoll.Stop(); frame.Stop(); }
+                    RunTimers();
                     Invalidate();
                 });
             }) { IsBackground = true };
@@ -140,9 +153,79 @@ namespace CrossCrease
                 if (rinks.Count >= 4) return; // the website answers for at most four at a time
                 rinks[key] = new Rink { Game = game, Match = match };
             }
-            if (rinks.Count > 0 && active) { livePoll.Start(); frame.Start(); PollRinks(); }
-            else { livePoll.Stop(); frame.Stop(); }
+            RunTimers();
+            if (rinks.Count > 0 && active) PollRinks();
             Invalidate();
+        }
+
+        // Live rinks are asked for and drawn, and a playing replay moves, only while the page is shown.
+        void RunTimers()
+        {
+            livePoll.Enabled = active && rinks.Count > 0;
+            bool run = active && (rinks.Count > 0 || replay != null && replay.Running);
+            if (run && !frame.Enabled) lastFrame = 0;
+            frame.Enabled = run;
+        }
+
+        // ----- replays ----------------------------------------------------------------------------
+
+        void ToggleReplay(string game, string match, Dictionary<string, object> finalStats)
+        {
+            string key = game + ":" + match;
+            bool close = replay != null && replay.Key == key;
+            replay = null;
+            if (!close)
+            {
+                var opened = replay = new ReplayPlayer(key);
+                new Thread(delegate()
+                {
+                    ReplayData data = null;
+                    try
+                    {
+                        var got = Web.GetBytes("replay?game=" + Web.Escape(game) + "&match=" + Web.Escape(match), 16 << 20);
+                        if (got != null) data = ReplayData.Read(got);
+                    }
+                    catch (InvalidDataException) { }
+                    Post(delegate
+                    {
+                        if (replay != opened) return;
+                        if (data != null && data.Puck.Count > 0) opened.Start(data, finalStats); else opened.Fail();
+                        RunTimers();
+                        Invalidate();
+                    });
+                }) { IsBackground = true }.Start();
+            }
+            RunTimers();
+            Invalidate();
+        }
+
+        // Dragging the replay's position bar.
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left || replay == null || replay.Area.IsEmpty || !replay.Track.Contains(e.Location)) return;
+            replay.Dragging = true;
+            replay.SeekTo(e.X);
+            Invalidate(replay.Area);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (replay == null || !replay.Dragging) { base.OnMouseMove(e); return; }
+            replay.SeekTo(e.X);
+            Invalidate(replay.Area);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (replay != null && replay.Dragging) { replay.Dragging = false; return; }
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (replay != null && !Capture) replay.Dragging = false;
         }
 
         void PollRinks()
@@ -192,6 +275,7 @@ namespace CrossCrease
             int pad = Ui.S(32), x = pad, w = Width - pad * 2;
             y += Ui.S(22);
             foreach (var rink in rinks.Values) rink.Area = Rectangle.Empty;
+            if (replay != null) replay.Area = Rectangle.Empty;
             if (stats == null && matches == null)
             {
                 Text(g, error ?? "Loading...", Font, new Rectangle(x, y, w, Ui.S(24)), error != null ? Ui.Amber : Ui.Muted);
@@ -328,13 +412,7 @@ namespace CrossCrease
             var away = sides.Count > 1 ? sides[1] : null;
             int head = Ui.S(70);
             int rinkHeight = 0, rinkWidth = 0;
-            if (rink != null)
-            {
-                rinkWidth = Math.Min(area.Width - Ui.S(36), Ui.S(720));
-                bool beside = area.Width - Ui.S(36) - rinkWidth >= Ui.S(230);
-                if (!beside) rinkWidth = area.Width - Ui.S(36);
-                rinkHeight = rinkWidth * 85 / 200 + Ui.S(40) + (beside ? 0 : Ui.S(150));
-            }
+            if (rink != null) rinkHeight = Rink.Size(area.Width - Ui.S(36), out rinkWidth);
             var r = new Rectangle(area.X, area.Y, area.Width, head + (rink != null ? rinkHeight + Ui.S(18) : 0));
             Card(g, r, false);
             var bold = Ui.Font("Segoe UI Semibold", 11f, FontStyle.Bold);
@@ -424,7 +502,8 @@ namespace CrossCrease
         }
 
         // A finished game: the teams and players either side of the score, mode and when; a Game stats
-        // button opens the stats the game saved (team stats and goals) under it, as on crosscrease.com.
+        // button opens the stats the game saved (team stats and goals) under it, and Watch replay the game's
+        // saved rink, as on crosscrease.com.
         int DrawResult(Graphics g, Dictionary<string, object> m, Rectangle r)
         {
             string game = Web.Str(m, "game");
@@ -433,11 +512,13 @@ namespace CrossCrease
             string key = game + ":" + Web.Str(m, "id");
             bool open = hasStats && openResults.Contains(key);
             var head = r;
-            if (open) r = new Rectangle(r.X, r.Y, r.Width, r.Height + BoxScoreHeight(g, saved));
-            Card(g, r, false, 8);
             var sides = Web.Items(m, "sides");
             var home = sides.Count > 0 ? sides[0] : null;
             var away = sides.Count > 1 ? sides[1] : null;
+            bool hasReplay = Web.Bool(m, "replay"), watching = hasReplay && replay != null && replay.Key == key;
+            int replayHeight = watching ? replay.Height(g, r.Width - Ui.S(36), SideName(home, "Home"), SideName(away, "Away")) : 0;
+            r = new Rectangle(r.X, r.Y, r.Width, r.Height + replayHeight + (open ? BoxScoreHeight(g, saved) : 0));
+            Card(g, r, false, 8);
             string outcome = Web.Str(m, "outcome");
             bool hasScore = Web.Has(home, "score") && Web.Has(away, "score");
             int hs = Web.Int(home, "score"), aws = Web.Int(away, "score");
@@ -450,7 +531,11 @@ namespace CrossCrease
                 int x = r.X + Ui.S(18), cy = head.Y + head.Height / 2;
                 int tagW = GameTag(g, game, x, cy - Ui.S(10));
                 int left = x + Math.Max(tagW, Ui.S(62)) + Ui.S(14);
-                int right = r.Right - Ui.S(294); // room for the Game stats button on every row, so the scores line up
+                // Room for both buttons on every row, so the scores line up; a narrow page has a short replay button.
+                bool narrow = r.Width < Ui.S(860);
+                string replayText = narrow ? (watching ? "Hide" : "Replay") : watching ? "Hide replay" : "Watch replay";
+                int replayRoom = Measure(g, narrow ? "Replay" : "Watch replay", Ui.Font("Segoe UI Semibold", 9.5f, FontStyle.Bold)) + Ui.S(28) + Ui.S(8);
+                int right = r.Right - Ui.S(294) - replayRoom;
                 int mid = left + (right - left) / 2;
                 string s = hasScore ? hs + " – " + aws : outcome == "forfeit" ? "Forfeit" : "No result";
                 int sw = Measure(g, s, score);
@@ -476,12 +561,21 @@ namespace CrossCrease
                 {
                     int bw = SmallButton(g, open ? "Hide stats" : "Game stats", infoRight, head.Y + (head.Height - Ui.S(32)) / 2,
                         delegate { if (!openResults.Remove(key)) openResults.Add(key); Invalidate(); });
-                    infoRight -= bw + Ui.S(14);
+                    infoRight -= bw + Ui.S(hasReplay ? 8 : 14);
+                }
+                if (hasReplay)
+                {
+                    string id = Web.Str(m, "id");
+                    var final = saved != null ? Web.Obj(saved, "values") : null;
+                    infoRight -= SmallButton(g, replayText, infoRight, head.Y + (head.Height - Ui.S(32)) / 2, delegate { ToggleReplay(game, id, final); }) + Ui.S(14);
                 }
                 Text(g, Web.Str(m, "mode"), small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12), infoRight - right - Ui.S(12), Ui.FontHeight(small)), Ui.Muted, TextFormatFlags.Right);
                 Text(g, (extra.Length > 0 ? extra + " · " : "") + when, small, new Rectangle(right + Ui.S(12), r.Y + Ui.S(12) + Ui.FontHeight(small) + Ui.S(2), infoRight - right - Ui.S(12), Ui.FontHeight(small)), Ui.Dim, TextFormatFlags.Right);
             }
-            if (open) BoxScore(g, saved, new Rectangle(r.X + Ui.S(18), head.Bottom, r.Width - Ui.S(36), r.Bottom - head.Bottom - Ui.S(14)), SideName(home, "Home"), SideName(away, "Away"));
+            if (watching)
+                replay.Draw(this, g, new Rectangle(r.X + Ui.S(18), head.Bottom, r.Width - Ui.S(36), replayHeight), SideName(home, "Home"), SideName(away, "Away"),
+                    delegate { RunTimers(); Invalidate(); });
+            if (open) BoxScore(g, saved, new Rectangle(r.X + Ui.S(18), head.Bottom + replayHeight, r.Width - Ui.S(36), r.Bottom - head.Bottom - replayHeight - Ui.S(14)), SideName(home, "Home"), SideName(away, "Away"));
             return r.Bottom;
         }
 
@@ -495,7 +589,7 @@ namespace CrossCrease
     // One open live rink: the frames the website sent, played back slightly behind real time like
     // the website's Matches page, and drawn from above (positions in decimetres, X across the rink,
     // Z along it; the rink drawn in feet, 200 x 85, as matches.js and share.py draw it).
-    sealed class Rink
+    sealed partial class Rink
     {
         public string Game, Match;
         public Rectangle Area;
@@ -581,9 +675,19 @@ namespace CrossCrease
         static readonly Color RedLine = Color.FromArgb(150, 214, 64, 69);
         static readonly Color BlueLine = Color.FromArgb(150, 61, 120, 230);
 
+        // The height a rink takes in a width, with the team stats beside it or, on a narrow page, under it.
+        public static int Size(int width, out int rinkWidth)
+        {
+            rinkWidth = Math.Min(width, Ui.S(720));
+            bool beside = width - rinkWidth >= Ui.S(230);
+            if (!beside) rinkWidth = width;
+            return rinkWidth * 85 / 200 + Ui.S(40) + (beside ? 0 : Ui.S(150));
+        }
+
         public void Draw(Graphics g, Rectangle area, int rinkWidth, string homeName, string awayName)
         {
-            long at = LocalMs() + offset - Delay;
+            long at = Playback ? PlayAt : LocalMs() + offset - Delay;
+            if (Playback) SetMoment(at);
             int rinkHeight = rinkWidth * 85 / 200;
             var rink = new Rectangle(area.X, area.Y + Ui.S(34), rinkWidth, rinkHeight);
             float s = rink.Width / 200f;
@@ -594,6 +698,7 @@ namespace CrossCrease
             long[] pk = PuckAt(at);
             if (pk != null && pk[3] >= 0) ticks = (int)pk[3];
             string time = PeriodName(period) + " \u00B7 " + (ticks / 30 / 60) + ":" + (ticks / 30 % 60).ToString("00");
+            if (Playback) time = replay == null ? "" : (Score != null ? Score[0] + " \u2013 " + Score[1] + "  \u00B7  " : "") + time;
             var bold = Ui.Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
             var small = Ui.Font("Segoe UI", 9f);
             {
@@ -685,7 +790,7 @@ namespace CrossCrease
             using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 28 * s))
                 g.DrawPath(boards, path);
             if (pk == null && sk == null)
-                    Canvas.Text(g, synced ? "Waiting for positions from the game..." : "Connecting...", Ui.Font("Segoe UI", 9f), rink, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    Canvas.Text(g, Playback ? Note : synced ? "Waiting for positions from the game..." : "Connecting...", Ui.Font("Segoe UI", 9f), rink, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
             DrawTeamStats(g, area, rinkWidth, rink.Bottom, homeName, awayName);
         }
@@ -696,10 +801,22 @@ namespace CrossCrease
 
         static string PeriodName(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); } // as matches.js
 
+        // The last frame at or before a time, -1 when there is none (a replay holds thousands of frames).
+        static int LastAt(int count, Func<int, long> time, long at)
+        {
+            int low = -1, high = count - 1;
+            while (low < high)
+            {
+                int middle = (low + high + 1) / 2;
+                if (time(middle) <= at) low = middle; else high = middle - 1;
+            }
+            return low;
+        }
+
         Tuple<int[], int[]> SkatersAt(long at)
         {
             if (skaters.Count == 0) return null;
-            int i = skaters.FindLastIndex(f => f.Item1 <= at);
+            int i = LastAt(skaters.Count, n => skaters[n].Item1, at);
             if (i < 0) return Tuple.Create(skaters[0].Item2, skaters[0].Item3);
             if (i == skaters.Count - 1) return Tuple.Create(skaters[i].Item2, skaters[i].Item3);
             var a = skaters[i]; var b = skaters[i + 1];
@@ -725,7 +842,7 @@ namespace CrossCrease
         long[] PuckAt(long at)
         {
             if (puck.Count == 0) return null;
-            int i = puck.FindLastIndex(f => f[0] <= at);
+            int i = LastAt(puck.Count, n => puck[n][0], at);
             if (i < 0) return puck[0];
             if (i == puck.Count - 1) return puck[i];
             var a = puck[i]; var b = puck[i + 1];
@@ -764,6 +881,7 @@ namespace CrossCrease
             var small = Ui.Font("Segoe UI", 9f);
             var bold = Ui.Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
             {
+                if (rows.Count == 0 && Playback) return;
                 if (rows.Count == 0) { Canvas.Text(g, "Team stats appear once the game reports them.", small, new Rectangle(box.X, box.Y, box.Width, Ui.FontHeight(small)), Ui.Dim); return; }
                 int columns = beside ? 1 : 2, colW = (box.Width - (columns - 1) * Ui.S(24)) / columns, rowH = Ui.S(24);
                 int perColumn = (rows.Count + columns - 1) / columns;
