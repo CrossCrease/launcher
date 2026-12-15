@@ -26,7 +26,9 @@ namespace CrossCrease
         // list): shown so the list is complete, but nobody can add them until they join.
         public bool NoId;
         public bool Self; // this player (their own "looking for a match" post)
+        // When they were last online, and the game whose server saw them last (empty: not known).
         public DateTime? LastSeen;
+        public string LastGame = "";
         // Chat: unread messages from them, and the newest message between the two.
         public int Unread;
         public long LastId;
@@ -323,6 +325,8 @@ namespace CrossCrease
             object where;
             if (item.TryGetValue("where", out where)) p.Where = WhereText(where as Dictionary<string, object>);
             foreach (var link in Items(item, "links")) p.Links[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
+            long seen = Long(item, "lastSeen");
+            if (seen > 0) p.LastSeen = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(seen);
             p.Unread = Int(item, "unread");
             object last;
             if (item.TryGetValue("last", out last) && last is Dictionary<string, object>)
@@ -380,7 +384,7 @@ namespace CrossCrease
         // "In the launcher", "NHL 17 as IceQueen · Be A Pro", "Offline".
         static string StatusText(FriendPerson p)
         {
-            if (!p.Online) return "Offline";
+            if (!p.Online) return p.LastSeen.HasValue ? LastOn(p) : "Offline";
             if (p.Status == "launcher") return "In the launcher";
             string activity = p.Where.Length > 0 ? p.Where
                 : p.Status == "match" ? "In a match"
@@ -391,6 +395,38 @@ namespace CrossCrease
             string text = GameLabel(p.Game);
             if (p.GameName.Length > 0 && !string.Equals(p.GameName, p.Name, StringComparison.Ordinal)) text += (text.Length == 0 ? "As " : " as ") + p.GameName;
             return text.Length == 0 ? activity : text + " · " + activity;
+        }
+
+        // An offline player: "NHL 17 · last on 2 h ago", or "Last on 2 h ago" without a game.
+        static string LastOn(FriendPerson p)
+        {
+            string game = p.NoId ? p.Game : p.LastGame, ago = p.LastSeen.HasValue ? "last on " + Web.Ago(p.LastSeen) : "";
+            if (game.Length > 0) return GameLabel(game) + (ago.Length > 0 ? " \u00B7 " + ago : "");
+            return ago.Length > 0 ? "L" + ago.Substring(1) : "";
+        }
+
+        // Completes the ID service's last-seen times with the game servers' (crosscrease.com's player list),
+        // through the accounts linked to each ID: the newer time counts, and the last game played is shown.
+        void FillLastSeen()
+        {
+            if (snap == null) return;
+            var times = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            foreach (var game in PlayerDirectory.Games())
+                foreach (var entry in game.Value)
+                {
+                    var t = Web.Time(entry, "lastSeen");
+                    if (t.HasValue) times[game.Key + "\n" + Web.Str(entry, "name")] = t.Value;
+                }
+            var groups = new List<List<FriendPerson>> { snap.Friends, snap.Chats, snap.Incoming, snap.Outgoing, snap.Everyone };
+            if (results != null) groups.Add(results);
+            foreach (var group in groups)
+                foreach (var p in group)
+                {
+                    DateTime last = DateTime.MinValue, t;
+                    foreach (var link in p.Links)
+                        if (times.TryGetValue(link.Key + "\n" + link.Value, out t) && t > last) { last = t; p.LastGame = link.Key; }
+                    if (last > DateTime.MinValue && (!p.LastSeen.HasValue || last > p.LastSeen.Value)) p.LastSeen = last;
+                }
         }
 
         static Color StatusColor(FriendPerson p)
@@ -555,6 +591,7 @@ namespace CrossCrease
         void Rebuild()
         {
             rows.Clear();
+            FillLastSeen();
             if (id == null)
             {
                 AddText("Join CrossCreaseNet to add friends, see who is online and what they are playing, in every CrossCrease game.");
@@ -883,15 +920,16 @@ namespace CrossCrease
             var p = row.Person;
             string looking = LookSubtitle(row);
             if (looking != null) return looking;
-            if (row.Section == "incoming") return "Wants to be your friend";
-            if (row.Section == "outgoing") return "Request sent";
+            string ago = !p.Online && p.LastSeen.HasValue ? " \u00B7 last on " + Web.Ago(p.LastSeen) : "";
+            if (row.Section == "incoming") return "Wants to be your friend" + ago;
+            if (row.Section == "outgoing") return "Request sent" + ago;
             if (row.Section == "friend") return StatusText(p);
             if (row.Section == "chat") return (p.LastMine ? "You: " : "") + p.LastText;
-            if (p.NoId) return p.Online ? StatusText(p) : GameLabel(p.Game) + (p.LastSeen.HasValue ? " \u00B7 last on " + Web.Ago(p.LastSeen) : "");
-            if (p.Relation == "received") return "Wants to be your friend";
-            if (p.Relation == "sent") return p.Online ? StatusText(p) + " \u00B7 request sent" : "Request sent";
-            if (p.Relation == "friend") return p.Online ? StatusText(p) : "Friend";
-            return p.Online ? StatusText(p) : "";
+            if (p.NoId) return p.Online ? StatusText(p) : LastOn(p);
+            if (p.Relation == "received") return "Wants to be your friend" + ago;
+            if (p.Relation == "sent") return p.Online ? StatusText(p) + " \u00B7 request sent" : "Request sent" + ago;
+            if (p.Relation == "friend") return p.Online || p.LastSeen.HasValue ? StatusText(p) : "Friend";
+            return p.Online ? StatusText(p) : LastOn(p);
         }
 
         // The round buttons of a person row: + (add), ✓/✕ (accept, decline), ✕ (cancel a sent request).
