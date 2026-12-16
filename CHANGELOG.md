@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Downloads automatically lists all published runtime prereleases that meet the game profile minimum in a version dropdown.
+
 - Choose among runtime prereleases, switch test versions or open a trusted local test feed from Downloads.
 
 - Reports for NHL 17 and NHL 20 use the most recent runtime log, including older installations, and keep the CPU and GPU header when trimming long logs.

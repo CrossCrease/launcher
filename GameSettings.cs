@@ -416,7 +416,13 @@ namespace CrossCrease
             string previewStatus;
 
             List<string> previewTags = new List<string>();
-            string previewStable;
+            string previewStable, selectedPreview;
+
+            protected override void OnShown(EventArgs e)
+            {
+                base.OnShown(e);
+                if (page == "downloads") Rebuild();
+            }
 
             void OpenPreview(GameProfile profile, PackageFeed stable, string runtime)
             {
@@ -433,6 +439,7 @@ namespace CrossCrease
             {
                 checkingPreview = true;
                 previewStatus = null;
+                if (tag == null && path == null) previewStable = stable.release;
                 Rebuild();
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
                 {
@@ -443,7 +450,7 @@ namespace CrossCrease
                     {
                         if (path != null) preview = owner.packages.LocalPreview(path, profile.id, runtime);
                         else if (tag != null) preview = owner.packages.FetchPreview(profile.package_feed, profile.id, tag);
-                        else tags = owner.packages.FetchPreviewTags(profile.package_feed, stable.release);
+                        else tags = owner.packages.FetchPreviewTags(profile.package_feed);
                     }
                     catch (Exception ex) { failure = FriendlyError(ex); }
                     owner.SafeInvoke(delegate
@@ -456,11 +463,12 @@ namespace CrossCrease
                         else if (failure != null) previewStatus = "Could not check prereleases. " + failure;
                         else if (tags != null)
                         {
-                            previewTags = tags;
-                            previewStable = stable.release;
-                            if (tags.Count == 0) previewStatus = "No prerelease newer than " + stable.release + " is available.";
+                            previewTags = tags.FindAll(delegate(string version) {
+                                return MeetsMinimum(profile, runtime, version.Substring(1));
+                            });
+                            if (!previewTags.Contains(selectedPreview)) selectedPreview = previewTags.FirstOrDefault();
                         }
-                        else if (PackageStore.CompareVersions(preview.release, stable.release) <= 0)
+                        else if (path != null && PackageStore.CompareVersions(preview.release, stable.release) <= 0)
                             previewStatus = "This test build has been superseded by stable " + stable.release + ".";
                         else if (owner.LauncherTooOld(preview))
                             previewStatus = "Update the launcher to " + preview.minimum_launcher + " or later to try this prerelease.";
@@ -471,7 +479,9 @@ namespace CrossCrease
                             previewStatus = "This prerelease is already installed.";
                         else if (owner.installing == null && Item != null)
                         {
-                            string message = (path == null ? "" : "Only install local builds from a source you trust.\n" + path + "\n\n") +
+                            string older = PackageStore.CompareVersions(preview.release, stable.release) < 0
+                                ? "This build predates stable " + stable.release + " and may lack recent fixes.\n\n" : "";
+                            string message = older + (path == null ? "" : "Only install local builds from a source you trust.\n" + path + "\n\n") +
                                 "Install " + profile.name + " runtime " + preview.release + " for testing?\n\n" +
                                 "Prereleases may crash or have online compatibility issues. You can return to stable here. Your saves and settings are kept.";
                             if (MessageBox.Show(this, message, "Try prerelease", MessageBoxButtons.YesNo,
@@ -574,13 +584,38 @@ namespace CrossCrease
                 Heading("Runtime prereleases", "Try a test build for this game only. Normal update checks still follow stable releases.");
                 bool ready = !busy && !owner.checkingFeeds && !checkingPreview && feed != null && !feed.prerelease &&
                     feed.game == profile.id && feed.Find(runtime) != null && !string.IsNullOrWhiteSpace(feed.release);
-                var preview = Button(checkingPreview ? "Checking..." : "List prereleases", ButtonKind.Secondary,
+                var versions = new ComboBox {
+                    DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                    Location = new Point(Pad, y + Ui.S(4)), Width = ContentWidth,
+                    BackColor = Color.FromArgb(38, 42, 50), ForeColor = Ui.Text,
+                    AccessibleName = "Runtime prerelease", MaxDropDownItems = 10, IntegralHeight = true
+                };
+                foreach (var tag in previewTags)
+                    versions.Items.Add(tag + (tag.Substring(1) == active ? " (installed)" : ""));
+                if (versions.Items.Count == 0)
+                    versions.Items.Add(checkingPreview ? "Checking prereleases…" :
+                        feed == null ? "Waiting for stable release information…" :
+                        previewStatus != null ? "Prereleases unavailable" : "No compatible prereleases");
+                versions.Enabled = ready && previewTags.Count > 0;
+                versions.SelectedIndex = Math.Max(0, previewTags.IndexOf(selectedPreview));
+                selectedPreview = previewTags.Count == 0 ? null : previewTags[versions.SelectedIndex];
+                content.Controls.Add(versions);
+                y = versions.Bottom + Ui.S(4);
+                var install = Button("Install selected", ButtonKind.Primary, item.Accent,
+                    delegate { CheckPreview(profile, feed, runtime, selectedPreview); });
+                install.Enabled = ready && selectedPreview != null && selectedPreview.Substring(1) != active;
+                versions.SelectedIndexChanged += delegate {
+                    if (versions.SelectedIndex < 0 || versions.SelectedIndex >= previewTags.Count) return;
+                    selectedPreview = previewTags[versions.SelectedIndex];
+                    install.Enabled = ready && selectedPreview.Substring(1) != active;
+                };
+                var preview = Button("Refresh list", ButtonKind.Secondary,
                     item.Accent, delegate { CheckPreview(profile, feed, runtime); });
                 preview.Enabled = ready;
                 var local = Button("Open local feed…", ButtonKind.Secondary, item.Accent,
                     delegate { OpenPreview(profile, feed, runtime); });
                 local.Enabled = ready;
-                var actions = new List<FlatButton> { preview, local };
+                var actions = new List<FlatButton> { install, preview, local };
                 if (active != null && active.Contains("-") && feed != null && feed.Find(runtime) != null && !feed.prerelease)
                 {
                     var restore = Button("Return to stable " + feed.Find(runtime).version, ButtonKind.Secondary, item.Accent,
@@ -589,19 +624,14 @@ namespace CrossCrease
                     actions.Add(restore);
                 }
                 PlaceButtons(actions.ToArray(), false);
-                if (feed != null && feed.release == previewStable && previewTags.Count > 0)
+                if (Visible && ready && previewStable != feed.release)
                 {
-                    var choices = new List<FlatButton>();
-                    foreach (var tag in previewTags)
-                    {
-                        string selected = tag;
-                        bool installed = active == selected.Substring(1);
-                        var choice = Button(selected + (installed ? " (installed)" : ""), ButtonKind.Secondary,
-                            item.Accent, delegate { CheckPreview(profile, feed, runtime, selected); });
-                        choice.Enabled = ready && !installed && MeetsMinimum(profile, runtime, selected.Substring(1));
-                        choices.Add(choice);
-                    }
-                    PlaceButtons(choices.ToArray(), false);
+                    previewStable = feed.release;
+                    BeginInvoke(new MethodInvoker(delegate {
+                        if (!IsDisposed && Visible && page == "downloads" && !checkingPreview)
+                            CheckPreview(profile, feed, runtime);
+                        else if (!checkingPreview) previewStable = null;
+                    }));
                 }
                 if (previewStatus != null) Value(previewStatus, Ui.Dim);
             }

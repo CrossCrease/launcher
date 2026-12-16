@@ -258,30 +258,39 @@ namespace CrossCrease
             return Regex.IsMatch(tag ?? "", @"^v\d+\.\d+\.\d+-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*\z");
         }
 
-        internal static List<string> PreviewTags(string json, string asset, string stable)
+        internal static List<string> PreviewTags(Func<int, string> readPage, string asset)
         {
-            var tags = new List<string>();
-            var releases = new JavaScriptSerializer { MaxJsonLength = 4194304 }.Deserialize<List<Release>>(json);
-            foreach (var release in releases)
+            var tags = new HashSet<string>(StringComparer.Ordinal);
+            var reader = new JavaScriptSerializer { MaxJsonLength = 4194304 };
+            for (int page = 1; ; ++page)
             {
-                string tag = release.tag_name;
-                if (release.draft || !release.prerelease || release.assets == null ||
-                    !PreviewTag(tag) ||
-                    !release.assets.Exists(delegate(Asset a) { return a.name == asset; })) continue;
-                if (CompareVersions(tag, stable) > 0 && !tags.Contains(tag)) tags.Add(tag);
+                var releases = reader.Deserialize<List<Release>>(readPage(page));
+                foreach (var release in releases)
+                {
+                    if (release == null || release.draft || !release.prerelease || release.assets == null ||
+                        !PreviewTag(release.tag_name) ||
+                        !release.assets.Exists(delegate(Asset a) { return a != null && a.name == asset; })) continue;
+                    tags.Add(release.tag_name);
+                }
+                if (releases.Count < PreviewPageSize) break;
             }
-            tags.Sort(delegate(string a, string b) { return CompareVersions(b, a); });
-            return tags;
+            var sorted = new List<string>(tags);
+            sorted.Sort(delegate(string a, string b) { return CompareVersions(b, a); });
+            return sorted;
         }
 
-        public List<string> FetchPreviewTags(string url, string stable)
+        const int PreviewPageSize = 30;
+
+        public List<string> FetchPreviewTags(string url)
         {
             var match = ReleaseFeed.Match(url);
             if (!match.Success) throw new PackageException("This feed does not support prereleases.");
-            string repo = "CrossCrease/" + match.Groups[1].Value, asset = match.Groups[2].Value;
-            Uri ignored;
-            var api = new Uri("https://api.github.com/repos/" + repo + "/releases?per_page=30");
-            return PreviewTags(Encoding.UTF8.GetString(Download(api, out ignored)), asset, stable);
+            string api = "https://api.github.com/repos/CrossCrease/" + match.Groups[1].Value +
+                "/releases?per_page=" + PreviewPageSize + "&page=";
+            return PreviewTags(delegate(int page) {
+                Uri ignored;
+                return Encoding.UTF8.GetString(Download(new Uri(api + page), out ignored));
+            }, match.Groups[2].Value);
         }
 
         public PackageFeed FetchPreview(string url, string game, string tag)

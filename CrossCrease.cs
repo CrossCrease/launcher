@@ -25,7 +25,7 @@ namespace CrossCrease
     {
         // Version source of truth for the launcher. Keep CHANGELOG.md in sync.
         public const string NumericVersion = "0.20.2";
-        public const string Version = NumericVersion + "-picker.1";
+        public const string Version = NumericVersion + "-picker.2";
         // Launcher release feed (same format as game package feeds) checked at startup.
         public const string UpdateFeed = "https://github.com/CrossCrease/launcher/releases/latest/download/crosscrease-launcher-feed.json";
         public const string ReleasesPage = "https://github.com/CrossCrease/launcher/releases/latest";
