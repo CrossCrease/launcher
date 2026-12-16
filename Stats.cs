@@ -520,7 +520,16 @@ namespace CrossCrease
                         add("Ice time", perGame / 60 + ":" + (perGame % 60).ToString("00"), "a game");
                     }
                     if (Web.Int(row, "proAmCleared") > 0) add("Pro-Am", n("proAmCleared"), "games cleared");
-                    add("Rank", Web.Has(row, "rank") ? "#" + Web.Int(row, "rank") : null, "by points");
+                    if (Web.Str(row, "currentClub").Length > 0) add("Current club", Web.Str(row, "currentClub"), null);
+                    if (Web.Has(row, "leaguePoints")) add("League", n("leaguePoints") + " LP", Web.Str(row, "tierName"));
+                    if (Web.Int(row, "goalieGames") > 0)
+                    {
+                        add("Goalie wins", n("goalieWins"), n("goalieGames") + " games");
+                        int shots = Web.Int(row, "saves") + Web.Int(row, "goalsAgainst");
+                        if (shots > 0) add("Save percentage", (100.0 * Web.Int(row, "saves") / shots).ToString("0.0") + "%", null);
+                        if (Web.Int(row, "goalieSeconds") > 0) add("GAA", (3600.0 * Web.Int(row, "goalsAgainst") / Web.Int(row, "goalieSeconds")).ToString("0.00"), "per 60 minutes");
+                    }
+                    add("Rank", Web.Has(row, "rank") ? "#" + Web.Int(row, "rank") : null, Web.Has(row, "leaguePoints") ? "by league points" : "by points");
                 }
                 y = Section(g, block, x, y, w, tiles) + Ui.S(30);
             }

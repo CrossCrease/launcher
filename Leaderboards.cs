@@ -138,7 +138,7 @@ namespace CrossCrease
                 if (club == null) continue;
                 bool has = Web.Items(club, "leaders").Count > 0 || Web.Items(club, "clubs").Count > 0;
                 foreach (var b in Web.Items(Web.Obj(club, "ranks"), "boards")) has |= Web.Items(b, "leaders").Count > 0;
-                if (!has) continue;
+                if (!has && Web.Str(club, "leagueRules").Length == 0) continue;
                 any = true;
                 y = Club(g, block, club, x, y, w);
             }
@@ -464,17 +464,45 @@ namespace CrossCrease
             string title = Web.Str(club, "title").Length > 0 ? Web.Str(club, "title") : block == "chel" ? "Club hockey" : "Online Team Play";
             var leaders = Web.Items(club, "leaders");
             var clubs = Web.Items(club, "clubs");
-            y = Heading(g, x, y, title, leaders.Count + (leaders.Count == 1 ? " player" : " players") + (clubs.Count > 0 ? " · " + clubs.Count + (clubs.Count == 1 ? " club" : " clubs") : ""));
+            string rules = Web.Str(club, "leagueRules");
+            bool league = rules.Length > 0;
+            int playerCount = league && Web.Has(club, "players") ? Web.Int(club, "players") : leaders.Count;
+            int clubCount = league && Web.Has(club, "clubsCreated") ? Web.Int(club, "clubsCreated") : clubs.Count;
+            y = Heading(g, x, y, title, playerCount + (playerCount == 1 ? " player" : " players") + (clubCount > 0 ? " · " + clubCount + (clubCount == 1 ? " club" : " clubs") : ""));
             var cards = new List<LeaderCard>();
             Action<string, string> stat = delegate(string field, string cardTitle)
             {
                 var rows = leaders.FindAll(r => Web.Int(r, field) > 0);
                 if (rows.Count == 0) return;
-                rows.Sort((a, b) => Web.Int(b, field).CompareTo(Web.Int(a, field)));
+                rows.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+                {
+                    int d = Web.Int(b, field).CompareTo(Web.Int(a, field));
+                    return d != 0 ? d : Web.Int(a, "rank").CompareTo(Web.Int(b, "rank"));
+                });
                 var card = new LeaderCard { Title = cardTitle };
                 foreach (var r in rows) card.Rows.Add(new LeaderRow { Name = Web.Str(r, "player"), Value = N(Web.Int(r, field)), Sub = Web.Int(r, "games") + " GP" });
                 cards.Add(card);
             };
+            if (league)
+            {
+                var lines = new List<string>();
+                foreach (var m in Web.Items(club, "modes")) lines.Add(Web.Str(m, "mode") + " " + Web.Int(m, "finished"));
+                string info = "CrossCrease League\n" + rules + "\nFinished games · " + string.Join("   ·   ", lines);
+                if (leaders.Count == 0) info += "\nPlayer standings open after the first reported game.";
+                if (clubs.Count == 0) info += "\nCreate a club in game to appear here.";
+                var flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+                int height = TextRenderer.MeasureText(g, info, Font, new Size(w, int.MaxValue), flags).Height;
+                TextRenderer.DrawText(g, info, Font, new Rectangle(x, y, w, height), Ui.Muted, flags);
+                y += height + Ui.S(18);
+                if (leaders.Count > 0)
+                {
+                    var ladder = new LeaderCard { Title = "Player standings" };
+                    foreach (var r in leaders) ladder.Rows.Add(new LeaderRow { Name = Web.Str(r, "player"),
+                        Value = N(Web.Int(r, "leaguePoints")) + " LP", Sub = Web.Str(r, "tierName") + (Web.Str(r, "currentClub").Length > 0 ? " · " + Web.Str(r, "currentClub") : "") });
+                    cards.Add(ladder);
+                }
+                stat("blockedShots", "Blocked shots"); stat("shutouts", "Shutouts");
+            }
             stat("points", "Points"); stat("goals", "Goals"); stat("assists", "Assists"); stat("wins", "Wins");
             stat("hits", "Hits"); stat("takeaways", "Takeaways"); stat("saves", "Saves"); stat("games", "Games played");
             foreach (var b in Web.Items(Web.Obj(club, "ranks"), "boards"))
@@ -492,7 +520,7 @@ namespace CrossCrease
                     card.Rows.Add(new LeaderRow
                     {
                         Name = Web.Str(c, "club"),
-                        Value = Web.Int(c, "games") > 0 ? Web.Int(c, "wins") + "-" + Web.Int(c, "losses") + "-" + Web.Int(c, "overtimeLosses") : Web.Int(c, "members") + (Web.Int(c, "members") == 1 ? " member" : " members"),
+                        Value = league ? N(Web.Int(c, "leaguePoints")) + " LP" : Web.Int(c, "games") > 0 ? Web.Int(c, "wins") + "-" + Web.Int(c, "losses") + "-" + Web.Int(c, "overtimeLosses") : Web.Int(c, "members") + (Web.Int(c, "members") == 1 ? " member" : " members"),
                         Sub = Web.Int(c, "games") > 0 ? Web.Int(c, "games") + " GP" : ""
                     });
                 cards.Add(card);
@@ -519,7 +547,28 @@ namespace CrossCrease
                 columns.RemoveAll(c => c.Key == "foPct" && !leaders.Exists(r => Web.Int(r, "faceoffsTaken") > 0));
                 columns.RemoveAll(c => c.Key == "toi" && !leaders.Exists(r => Web.Int(r, "timeOnIce") > 0));
                 columns.RemoveAll(c => c.Key == "svPct" && !leaders.Exists(r => Web.Int(r, "saves") > 0));
-                y = Table(g, Game + "-" + block, "Every player", leaders, columns, "points", x, y, w) + Ui.S(34);
+                columns.RemoveAll(c => c.Key == "shPct" && !leaders.Exists(r => Web.Has(r, "shots")));
+                if (league) columns.InsertRange(0, LeagueColumns());
+                y = Table(g, Game + "-" + block, league ? "Player standings" : "Every player", leaders, columns, league ? "leaguePoints" : "points", x, y, w) + Ui.S(34);
+                var goalies = leaders.FindAll(r => Web.Int(r, "goalieGames") > 0 && Web.Has(r, "goalieSeconds"));
+                if (goalies.Count > 0)
+                {
+                    var goalieStats = new List<Column> {
+                        Count("goalieGames", "GP"), Count("goalieWins", "W"), Count("saves", "SV"), Count("goalsAgainst", "GA"),
+                        new Column("sv", "SV%", r => SaveRate(r), r => SaveRate(r) < 0 ? "–" : N(SaveRate(r), "0.000")),
+                        new Column("gaa", "GAA", r => AverageAgainst(r), r => Web.Int(r, "goalieSeconds") == 0 ? "–" : N(AverageAgainst(r), "0.00")) { HighFirst = false },
+                        Count("shutouts", "SO") };
+                    y = Table(g, Game + "-" + block + "-goalies", "Goalies", goalies, goalieStats, "saves", x, y, w) + Ui.S(30);
+                }
+            }
+            if (clubs.Count > 0 && league)
+            {
+                var columns = LeagueColumns();
+                columns.AddRange(new[] { Count("games", "GP"), Count("wins", "W"), Count("losses", "L"), Count("overtimeLosses", "OTL"),
+                    Count("seasonPoints", "Pts"), Count("titles", "Titles"), Count("goalsFor", "GF"), Count("goalsAgainst", "GA"),
+                    new Column("diff", "+/-", r => Web.Int(r, "goalsFor") - Web.Int(r, "goalsAgainst"), r => Signed(Web.Int(r, "goalsFor") - Web.Int(r, "goalsAgainst"))),
+                    Count("members", "Size") });
+                y = Table(g, Game + "-" + block + "-clubs", "Club standings", clubs, columns, "leaguePoints", x, y, w, true) + Ui.S(30);
             }
             return y;
         }
@@ -650,6 +699,24 @@ namespace CrossCrease
 
         // ----- sortable tables -------------------------------------------------------------------
 
+        static double SaveRate(Dictionary<string, object> r)
+        {
+            double shots = Web.Int(r, "saves") + Web.Int(r, "goalsAgainst");
+            return shots > 0 ? Web.Int(r, "saves") / shots : -1;
+        }
+
+        static double AverageAgainst(Dictionary<string, object> r)
+        {
+            int seconds = Web.Int(r, "goalieSeconds");
+            return seconds > 0 ? Web.Int(r, "goalsAgainst") * 3600.0 / seconds : double.MaxValue;
+        }
+
+        static List<Column> LeagueColumns()
+        {
+            return new List<Column> { Count("leaguePoints", "LP"),
+                new Column("leagueTier", "Tier", r => Web.Int(r, "tier"), r => Web.Str(r, "tierName")) { Width = 1.4f } };
+        }
+
         sealed class Column
         {
             public string Key, Head, Field;
@@ -673,8 +740,9 @@ namespace CrossCrease
                 r => { var v = Web.Num(r, field); return v.HasValue ? N(v.Value, format) + suffix : "–"; }) { HighFirst = highFirst };
         }
 
-        int Table(Graphics g, string id, string title, List<Dictionary<string, object>> rows, List<Column> columns, string defaultKey, int x, int y, int w)
+        int Table(Graphics g, string id, string title, List<Dictionary<string, object>> rows, List<Column> columns, string defaultKey, int x, int y, int w, bool clubs = false)
         {
+            string labelKey = clubs ? "club" : "player";
             KeyValuePair<string, bool> sort;
             if (!sorts.TryGetValue(id, out sort)) sort = new KeyValuePair<string, bool>(defaultKey, true);
             var by = columns.Find(c => c.Key == sort.Key) ?? columns[0];
@@ -683,7 +751,8 @@ namespace CrossCrease
             {
                 int d = by.Value(a).CompareTo(by.Value(b));
                 if (sort.Value) d = -d;
-                return d != 0 ? d : string.Compare(Web.Str(a, "player"), Web.Str(b, "player"), StringComparison.OrdinalIgnoreCase);
+                if (d == 0 && defaultKey == "leaguePoints") d = Web.Int(a, "rank").CompareTo(Web.Int(b, "rank"));
+                return d != 0 ? d : string.Compare(Web.Str(a, labelKey), Web.Str(b, labelKey), StringComparison.OrdinalIgnoreCase);
             });
             var head = Ui.Font("Segoe UI Semibold", 8.5f, FontStyle.Bold);
             var cell = Ui.Font("Segoe UI", 9.5f);
@@ -708,7 +777,7 @@ namespace CrossCrease
                 // Header.
                 int cx = x + placeW + nameW;
                 Text(g, "#", head, new Rectangle(x + Ui.S(12), y, placeW, rowH), Ui.Dim, TextFormatFlags.VerticalCenter);
-                Text(g, "Player", head, new Rectangle(x + placeW, y, nameW, rowH), Ui.Muted, TextFormatFlags.VerticalCenter);
+                Text(g, clubs ? "Club" : "Player", head, new Rectangle(x + placeW, y, nameW, rowH), Ui.Muted, TextFormatFlags.VerticalCenter);
                 foreach (var c in shown)
                 {
                     int cw = (int)(colW * c.Width);
@@ -741,9 +810,9 @@ namespace CrossCrease
                             using (var path = Ui.Rounded(rr, Ui.F(6)))
                             using (var b = new SolidBrush(Color.FromArgb(16, 255, 255, 255))) g.FillPath(b, path);
                         Text(g, (i + 1).ToString(), cell, new Rectangle(x + Ui.S(12), y, placeW, rowH), i < 3 ? Ui.Mix(Medals[i], Color.White, 0.25f) : Ui.Dim, TextFormatFlags.VerticalCenter);
-                        string name = Web.Str(row, "player");
-                        int a = Ui.S(22);
-                        Ui.DrawAvatar(g, new Rectangle(x + placeW, y + (rowH - a) / 2, a, a), name, name);
+                        string name = Web.Str(row, labelKey);
+                        int a = clubs ? 0 : Ui.S(22);
+                        if (!clubs) Ui.DrawAvatar(g, new Rectangle(x + placeW, y + (rowH - a) / 2, a, a), name, name);
                         Text(g, name, bold, new Rectangle(x + placeW + a + Ui.S(8), y, nameW - a - Ui.S(14), rowH), Ui.Text, TextFormatFlags.VerticalCenter);
                         cx = x + placeW + nameW;
                         foreach (var c in shown)
@@ -752,7 +821,7 @@ namespace CrossCrease
                             Text(g, c.Show(row), c == by ? bold : cell, new Rectangle(cx, y, cw - Ui.S(10), rowH), c == by ? Ui.Text : Ui.Mix(Ui.Text, Ui.Muted, 0.4f), TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
                             cx += cw;
                         }
-                        Hit(rr, delegate { Open(name); });
+                        if (!clubs) Hit(rr, delegate { Open(name); });
                     }
                     y += rowH;
                 }

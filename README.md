@@ -2,6 +2,8 @@
 
 # CrossCrease Launcher
 
+The Leaderboards page reads optional league rules, player tiers, current club and club standings from the same public stats feed as crosscrease.com. Select a player to see their stats. Club rows have no player links. The feed supplies up to 100 entries per board. Goals against average uses reported goalie time and stays blank when time is unavailable.
+
 A Windows launcher for CrossCrease's NHL games. It downloads and updates what each game needs, finds your copy of the game and starts it.
 
 | Game | Support |
