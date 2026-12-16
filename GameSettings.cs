@@ -415,7 +415,21 @@ namespace CrossCrease
             bool checkingPreview;
             string previewStatus;
 
-            void CheckPreview(GameProfile profile, PackageFeed stable, string runtime)
+            List<string> previewTags = new List<string>();
+            string previewStable;
+
+            void OpenPreview(GameProfile profile, PackageFeed stable, string runtime)
+            {
+                using (var dialog = new OpenFileDialog {
+                    Title = "Choose a trusted CrossCrease prerelease feed",
+                    Filter = "CrossCrease feed (*-feed.json)|*-feed.json",
+                    InitialDirectory = AppDomain.CurrentDomain.BaseDirectory
+                })
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                        CheckPreview(profile, stable, runtime, null, dialog.FileName);
+            }
+
+            void CheckPreview(GameProfile profile, PackageFeed stable, string runtime, string tag = null, string path = null)
             {
                 checkingPreview = true;
                 previewStatus = null;
@@ -424,7 +438,13 @@ namespace CrossCrease
                 {
                     PackageFeed preview = null;
                     string failure = null;
-                    try { preview = owner.packages.FetchPreview(profile.package_feed, profile.id, stable.release); }
+                    List<string> tags = null;
+                    try
+                    {
+                        if (path != null) preview = owner.packages.LocalPreview(path, profile.id, runtime);
+                        else if (tag != null) preview = owner.packages.FetchPreview(profile.package_feed, profile.id, tag);
+                        else tags = owner.packages.FetchPreviewTags(profile.package_feed, stable.release);
+                    }
                     catch (Exception ex) { failure = FriendlyError(ex); }
                     owner.SafeInvoke(delegate
                     {
@@ -434,17 +454,25 @@ namespace CrossCrease
                         if (!owner.feeds.TryGetValue(profile.id, out current) || current.release != stable.release)
                             previewStatus = "The release list changed. Check again.";
                         else if (failure != null) previewStatus = "Could not check prereleases. " + failure;
-                        else if (preview == null) previewStatus = "No prerelease newer than " + stable.release + " is available.";
+                        else if (tags != null)
+                        {
+                            previewTags = tags;
+                            previewStable = stable.release;
+                            if (tags.Count == 0) previewStatus = "No prerelease newer than " + stable.release + " is available.";
+                        }
+                        else if (PackageStore.CompareVersions(preview.release, stable.release) <= 0)
+                            previewStatus = "This test build has been superseded by stable " + stable.release + ".";
                         else if (owner.LauncherTooOld(preview))
                             previewStatus = "Update the launcher to " + preview.minimum_launcher + " or later to try this prerelease.";
                         else if (preview.Find(runtime) == null || preview.Find(runtime).version != preview.release ||
                                  !MeetsMinimum(profile, runtime, preview.release))
                             previewStatus = "This prerelease has no compatible runtime.";
-                        else if (PackageStore.CompareVersions(preview.release, owner.packages.InstalledVersion(profile.id, runtime)) <= 0)
-                            previewStatus = "You already have this prerelease or a newer version.";
+                        else if (PackageStore.CompareVersions(preview.release, owner.packages.InstalledVersion(profile.id, runtime)) == 0)
+                            previewStatus = "This prerelease is already installed.";
                         else if (owner.installing == null && Item != null)
                         {
-                            string message = "Install " + profile.name + " runtime " + preview.release + " for testing?\n\n" +
+                            string message = (path == null ? "" : "Only install local builds from a source you trust.\n" + path + "\n\n") +
+                                "Install " + profile.name + " runtime " + preview.release + " for testing?\n\n" +
                                 "Prereleases may crash or have online compatibility issues. You can return to stable here. Your saves and settings are kept.";
                             if (MessageBox.Show(this, message, "Try prerelease", MessageBoxButtons.YesNo,
                                 MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
@@ -546,10 +574,13 @@ namespace CrossCrease
                 Heading("Runtime prereleases", "Try a test build for this game only. Normal update checks still follow stable releases.");
                 bool ready = !busy && !owner.checkingFeeds && !checkingPreview && feed != null && !feed.prerelease &&
                     feed.game == profile.id && feed.Find(runtime) != null && !string.IsNullOrWhiteSpace(feed.release);
-                var preview = Button(checkingPreview ? "Checking..." : "Check for prerelease", ButtonKind.Secondary,
+                var preview = Button(checkingPreview ? "Checking..." : "List prereleases", ButtonKind.Secondary,
                     item.Accent, delegate { CheckPreview(profile, feed, runtime); });
                 preview.Enabled = ready;
-                var actions = new List<FlatButton> { preview };
+                var local = Button("Open local feed…", ButtonKind.Secondary, item.Accent,
+                    delegate { OpenPreview(profile, feed, runtime); });
+                local.Enabled = ready;
+                var actions = new List<FlatButton> { preview, local };
                 if (active != null && active.Contains("-") && feed != null && feed.Find(runtime) != null && !feed.prerelease)
                 {
                     var restore = Button("Return to stable " + feed.Find(runtime).version, ButtonKind.Secondary, item.Accent,
@@ -558,6 +589,20 @@ namespace CrossCrease
                     actions.Add(restore);
                 }
                 PlaceButtons(actions.ToArray(), false);
+                if (feed != null && feed.release == previewStable && previewTags.Count > 0)
+                {
+                    var choices = new List<FlatButton>();
+                    foreach (var tag in previewTags)
+                    {
+                        string selected = tag;
+                        bool installed = active == selected.Substring(1);
+                        var choice = Button(selected + (installed ? " (installed)" : ""), ButtonKind.Secondary,
+                            item.Accent, delegate { CheckPreview(profile, feed, runtime, selected); });
+                        choice.Enabled = ready && !installed && MeetsMinimum(profile, runtime, selected.Substring(1));
+                        choices.Add(choice);
+                    }
+                    PlaceButtons(choices.ToArray(), false);
+                }
                 if (previewStatus != null) Value(previewStatus, Ui.Dim);
             }
 

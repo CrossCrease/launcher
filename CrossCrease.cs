@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Game-agnostic CrossCrease launcher")]
 [assembly: AssemblyCompany("CrossCrease")]
 [assembly: AssemblyProduct("CrossCrease")]
-[assembly: AssemblyVersion(CrossCrease.BuildInfo.Version + ".0")]
-[assembly: AssemblyFileVersion(CrossCrease.BuildInfo.Version + ".0")]
+[assembly: AssemblyVersion(CrossCrease.BuildInfo.NumericVersion + ".0")]
+[assembly: AssemblyFileVersion(CrossCrease.BuildInfo.NumericVersion + ".0")]
 [assembly: AssemblyInformationalVersion(CrossCrease.BuildInfo.Version)]
 
 namespace CrossCrease
@@ -24,7 +24,8 @@ namespace CrossCrease
     public static class BuildInfo
     {
         // Version source of truth for the launcher. Keep CHANGELOG.md in sync.
-        public const string Version = "0.20.1";
+        public const string NumericVersion = "0.20.2";
+        public const string Version = NumericVersion + "-picker.1";
         // Launcher release feed (same format as game package feeds) checked at startup.
         public const string UpdateFeed = "https://github.com/CrossCrease/launcher/releases/latest/download/crosscrease-launcher-feed.json";
         public const string ReleasesPage = "https://github.com/CrossCrease/launcher/releases/latest";

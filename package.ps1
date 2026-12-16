@@ -13,9 +13,8 @@ $dist = Join-Path $PSScriptRoot 'dist'
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
 & (Join-Path $PSScriptRoot 'build.ps1') -Out $dist | Out-Null
 
-$source = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CrossCrease.cs') -Raw
-if ($source -notmatch 'public const string Version = "([^"]+)"') { throw 'BuildInfo.Version not found.' }
-$version = $Matches[1]
+$version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $dist 'CrossCrease.exe')).ProductVersion
+if (!$version) { throw 'Missing launcher version.' }
 $out = Join-Path $PSScriptRoot "artifacts\$version"
 if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out -Force | Out-Null
