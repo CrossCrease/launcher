@@ -32,7 +32,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   alphabetical order with friends sorted in and the friends icon after their names. The separate Friends offline and All players groups are
   gone. Not on CrossCreaseNet yet comes next, then Requests sent.
 - **Last seen in the whole friends list:** every offline player shows when they were last on and their last game
-  ("NHL 17 Â· last on 2 h ago"), as players who are not on CrossCreaseNet yet already did; also in requests, search
+  ("NHL 17 · last on 2 h ago"), as players who are not on CrossCreaseNet yet already did; also in requests, search
   results, the chat's title and the profile card. Times come from the game servers' player lists; with an ID service
   that sends `lastSeen`, time spent only in the launcher counts too.
 - **Watch replays of finished games.** Results on the Online page whose game has a saved rink get a Watch replay
@@ -40,7 +40,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   that moment, play and pause, speed 1x to 8x, a position bar to drag, and a button per goal that starts just
   before it. The replay (about 150 KB a game) is downloaded when it is opened.
 
-## 0.19.0 â€” Chat, looking for a match and the tray
+## 0.19.0 — Chat, looking for a match and the tray
 
 - **Chat with players who are not friends.** Click anyone on CrossCreaseNet in the friends list (or choose Send a
   message in their menu) to write to them; chats with players who are not friends appear under Messages near the top,
@@ -78,7 +78,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 - **Fixed:** making the window wider left a black block at the top of the library (the spotlight kept its picture
   from the old width).
 
-## 0.18.3 â€” NHL 20 on the Online, Players and Leaderboards pages
+## 0.18.3 — NHL 20 on the Online, Players and Leaderboards pages
 
 - **NHL 20 online, in the launcher:** the Online page shows the NHL 20 server, its games and the players looking
   for a game, with **Watch live rink** for NHL 20 matches: the puck, both goalies and the skaters, the clock and
@@ -94,13 +94,13 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 - Much shorter README. Build, release, profile and feed format reference moved to `DEVELOPERS.md`, which the
   package now includes.
 
-## 0.18.2 â€” NHL 20 resolution choice
+## 0.18.2 — NHL 20 resolution choice
 
 - **NHL 20: Render resolution** in Game settings: 720p for slower graphics cards, 900p (the game's own), 1080p
   or 1440p. Needs NHL 20 runtime 0.1.1; with 0.1.0 the choice is shown disabled with a hint to update.
   NHL 20 has no frame rate choice: at 120 fps its game clock runs too slow.
 
-## 0.18.1 â€” NHL 20 online play
+## 0.18.1 — NHL 20 online play
 
 - **NHL 20 gets its own runtime and online play.** The NHL 20 profile now installs the CrossCrease NHL 20 runtime
   from `CrossCrease/nhl20` (package `nhl20-runtime`, needs 0.1.0) instead of the NHL 17 runtime, and **Play** starts
@@ -110,14 +110,14 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   than NHL 20's 0.1.0; that old download is no longer used for NHL 20. Tested with a local feed: Download runtime
   installed 0.1.0 next to an old 0.4.17, and Play signed in to a local NHL 20 server.
 
-## 0.18.0 â€” Friends, Players and Leaderboards
+## 0.18.0 — Friends, Players and Leaderboards
 
 The friends list moves into the launcher, beside new Online, Players and Leaderboards pages and a calmer library.
 
 - **Smoother everywhere:** animations (library scrolling, the lift of a cover, the colour change between games) now
   run in step with the display, one step per screen refresh, instead of on a timer that ran out of step with it.
   The Online, Players and Leaderboards pages scroll smoothly (wheel, Page Up/Down, arrows, Home/End): a page keeps
-  its picture and, while scrolling, draws only the strip that comes into view (1â€“2 ms a frame instead of 10â€“17 ms).
+  its picture and, while scrolling, draws only the strip that comes into view (1–2 ms a frame instead of 10–17 ms).
   Switching games no longer redraws the whole spotlight: each game's blurred backdrop, art and cover are made once
   (ahead of time, shortly after start) and reused, and hovering a scoreboard row only draws its highlight. Pages
   share their fonts and keep parsed times, and player avatars are drawn once. The pages glide exactly like the library
@@ -157,9 +157,9 @@ The friends list moves into the launcher, beside new Online, Players and Leaderb
 - **Friends online count:** when friends are online, the friends button shows a green dot and how many.
 - **Friends list open at every start:** closing it lasts until the launcher closes.
 - **Game settings, calmer:** the long single page is now short pages with a menu on the left (Play, Player, Game files,
-  Downloads, Cover & shortcut, Help). Each menu entry shows where things stand ("900p Â· 60 fps", "Up to date") with an
+  Downloads, Cover & shortcut, Help). Each menu entry shows where things stand ("900p · 60 fps", "Up to date") with an
   amber dot when something needs you, and the window opens on that page (game not found, download needed) or else on
-  Play. Options sit on one row each; their explanations open from a small â“˜. A setting a game marks `advanced` (NHL 17's
+  Play. Options sit on one row each; their explanations open from a small ⓘ. A setting a game marks `advanced` (NHL 17's
   server address) sits under **Advanced**. A settings button now appears on a cover when you point at it.
 - **Friends list** on the right of the window: your CrossCreaseNet friends with the game and place each one is in (or
   "In the launcher"), friend requests with accept and decline, **Online now** (everyone else in a game or the launcher)
@@ -182,9 +182,9 @@ The friends list moves into the launcher, beside new Online, Players and Leaderb
 - **Watch live rink** opens a game's rink on the Online page (with a red live dot); the rink no longer opens by itself.
 - **Stats page**: every player's stats per game, synced with crosscrease.com's Players page: Online Versus rank and
   record, goals, shutouts, streak and team stats, club hockey and Online Team Play leaderboards, latest games. **My
-  stats** in the profile menu, **View â€¦ stats** on any friend or player.
+  stats** in the profile menu, **View … stats** on any friend or player.
 
-## 0.17.0 â€” CrossCreaseNet
+## 0.17.0 — CrossCreaseNet
 
 The first full release since 0.14.0: it also brings everything from the 0.15.0 to 0.16.0 pre-releases below,
 including NHL 20 early support.
@@ -201,51 +201,51 @@ including NHL 20 early support.
   - Sign-in buttons carry the CrossCrease CC mark, the Discord buttons Discord's logo, drawn as vectors so they stay
     sharp at every display scale.
 
-## 0.16.0 â€” NHL 20 early support (pre-release)
+## 0.16.0 — NHL 20 early support (pre-release)
 
 - **NHL 20 replaces NHL 15 as the next game in the library, with early support:** its cover carries the CrossCrease logo, **Set up** installs NHL 20 from your own PS4 .pkg files, and **Play** starts it offline in the CrossCrease runtime. NHL 20 is new to CrossCrease and may not run properly yet.
 - NHL 15 is hidden again ("planned"), like the other games that are not supported yet. Its saved location stays, so it carries over when it returns.
 
-## 0.15.1 â€” NHL 15 Play fix (pre-release)
+## 0.15.1 — NHL 15 Play fix (pre-release)
 
 - NHL 15: **Play** now finds the emulator inside the CrossCrease runtime (`runtime\shadPS4.exe`). In 0.15.0 it looked in the wrong folder and could not start the game.
 
-## 0.15.0 â€” NHL 15 early support (pre-release)
+## 0.15.0 — NHL 15 early support (pre-release)
 
 - **NHL 15 is back in the library, with early support:** its cover carries the CrossCrease logo, **Set up** installs NHL 15 from your own PS4 .pkg files, and **Play** starts it offline in the CrossCrease runtime. NHL 15 is new to CrossCrease and may not run properly yet. Profiles: `package_install.title_pattern` accepts packages by their title.
-- The library shows only games you can play with CrossCrease (or set up for it). The greyed-out "Coming soon" covers for NHL 16 and 18â€“26 are hidden until those games are supported; their profiles stay in place, so saved locations and covers carry over when they return.
-- A more compact window: the launcher opens only as large as the library needs (with two games, about 1100Ã—565 instead of 1240Ã—820, so status lines such as an update still fit; it can still be resized), with tighter spacing in the top bar, selection bar and library.
+- The library shows only games you can play with CrossCrease (or set up for it). The greyed-out "Coming soon" covers for NHL 16 and 18–26 are hidden until those games are supported; their profiles stay in place, so saved locations and covers carry over when they return.
+- A more compact window: the launcher opens only as large as the library needs (with two games, about 1100×565 instead of 1240×820, so status lines such as an update still fit; it can still be resized), with tighter spacing in the top bar, selection bar and library.
 - In a narrow window the top bar hides **Profiles folder**, then **Import profile**, instead of drawing its buttons over the CrossCrease logo.
-- The NHL 17 cover shows the CrossCrease logo at its foot, like the CrossCrease Ã— Puck Peak logo on NHL 27. Profiles: new optional `cover_badge`.
+- The NHL 17 cover shows the CrossCrease logo at its foot, like the CrossCrease × Puck Peak logo on NHL 27. Profiles: new optional `cover_badge`.
 
-## 0.14.0 â€” NHL 27 through Faceoff
+## 0.14.0 — NHL 27 through Faceoff
 
 - **NHL 27 through Faceoff**, Puck Peak's NHL 27 launcher, whose Multiplayer tab plays online on the CrossCrease server. The NHL 27 cover finds an existing Faceoff, or **Set up** installs the latest official release unchanged from Puck Peak's GitHub releases (checked against its SHA-256) into a folder the player chooses. **Open Faceoff** starts Faceoff exactly as Puck Peak ships it; Faceoff then updates itself and keeps its own saves, settings and online ID. The selection bar shows the Faceoff version.
-- A prominent CrossCrease Ã— Puck Peak logo: stacked, in colour, at the foot of the NHL 27 cover (profile `credits.badge`), title-sized in the selection bar, and a new **Runtime and online** section in Game settings, show who makes what: Faceoff is Puck Peak's, the online service is CrossCrease's, built together.
+- A prominent CrossCrease × Puck Peak logo: stacked, in colour, at the foot of the NHL 27 cover (profile `credits.badge`), title-sized in the selection bar, and a new **Runtime and online** section in Game settings, show who makes what: Faceoff is Puck Peak's, the online service is CrossCrease's, built together.
 - Profiles: `app_install` (a partner's app downloaded once, then self-updating), `play_label`, `location_title` / `location_description`, `version_file`, `credits` (logo, summary, lines with links), `package_feed_format` (`"faceoff_release"` reads Faceoff's `faceoff-release.json`), `runtime_name` and the `{profile}` path token.
 - Game settings: the note that the base game is enough to play now appears only for games where the update is optional.
 - Release tooling: `publish_to_games.ps1` only uploads to CrossCrease repositories, never to a partner's.
 
-## 0.13.1 â€” Update and play button
+## 0.13.1 — Update and play button
 
 - **Update and play:** when an update is out, the main button now reads **Update and play (size)** instead of **Play**, the separate **Update** button is gone, and covers say **Update required**. 0.13.0 already required the update when Play was pressed, but the screen still looked as if the old version could be played. The right-click menu says **Update and play** too. Without a connection, or with a launcher too old for the release, the button stays **Play** as before.
 
-## 0.13.0 â€” Update required to play
+## 0.13.0 — Update required to play
 
 - **Update required to play:** when a game's files have a newer release, **Play** (and a desktop shortcut) now requires the update: the prompt offers **Update and play** or **Cancel**; **Play without updating** is gone. Crash reports from outdated runtimes kept repeating problems that newer releases already fix. When the update check cannot run (no connection, feed unavailable), or the launcher is too old to install the update, the game still starts as before.
 
-## 0.12.0 â€” Update before playing
+## 0.12.0 — Update before playing
 
 - **Update before playing:** when a game's files have a newer release, **Play** (and a desktop shortcut) first asks whether to update. The prompt shows what the newer releases fix and add (from the feed's new `changes` list; older feeds show a link to the release notes). **Update and play** installs the update and starts the game; **Play without updating** starts the installed version and is not asked again until the launcher restarts. A shortcut waits up to 6 seconds for the update check, then starts the game as before.
 - Release tooling: `publish_to_games.ps1` attaches the published launcher ZIP to the latest release of every game project in `profiles\` (also under the fixed name `crosscrease-launcher-windows-x64.zip`), so players can get the launcher from a game's release page.
 
-## 0.11.0 â€” 720p render resolution
+## 0.11.0 — 720p render resolution
 
 ### Added
 - NHL 17: **Render resolution** now offers **720p** (1280x720) for slower graphics cards: about a third fewer pixels to draw than the game's own 900p. It needs NHL 17 runtime 0.4.11 or newer; with an older runtime it is listed with a hint to update and cannot be picked.
 - Profiles: a choice's options can name their own `minimum_versions`, so an option can be added later without disabling the whole choice for players with an older package. If the saved option needs a newer package than the one installed, the default option is used.
 
-## 0.10.0 â€” Resolution and frame rate options
+## 0.10.0 — Resolution and frame rate options
 
 ### Added
 - Game options: profiles can offer choices between several values (`choices`), shown as drop-down lists under **Game options** in **Game settings** and in the right-click menu. NHL 17 offers **Render resolution** (900p original, 1080p, 1440p) and **Frame rate** (60 original, 120; offline games only, online matches stay near 60). Both need NHL 17 runtime 0.4.9 or newer; with an older runtime they are shown disabled and the game starts as before.
@@ -253,44 +253,44 @@ including NHL 20 early support.
 ### Fixed
 - Game settings keeps its scroll position when a setting changes; before, it could jump back to the top.
 
-## 0.9.1 â€” NHL 17 on Linux (Proton/Wine)
+## 0.9.1 — NHL 17 on Linux (Proton/Wine)
 
 ### Fixed
 - NHL 17 under Linux (Proton or Wine): **Play** and renaming an online ID ran Windows PowerShell, which Proton and Wine do not provide, so a window flashed and the game never started. The NHL 17 profile now runs the runtime's own `tools\crosscrease-nhl17.exe` and needs NHL 17 runtime 0.4.6 or newer; older runtimes show **Set up** and offer the download.
 
 ### Changed
 - NHL 17: a start that fails shows a message naming its `launch.log` (before, the hidden PowerShell window swallowed it). The README's troubleshooting lists where the launch and emulator logs are, also inside a Proton prefix.
-- Repository: the CrossCrease CC logo heads the README (`assets/crosscrease-cc-logo.png`), and `assets/social-preview.png` (1280 Ã— 640) is the repository's social preview image. Neither is part of the release package.
+- Repository: the CrossCrease CC logo heads the README (`assets/crosscrease-cc-logo.png`), and `assets/social-preview.png` (1280 × 640) is the repository's social preview image. Neither is part of the release package.
 
-## 0.9.0 â€” Crash and problem reports
+## 0.9.0 — Crash and problem reports
 
 ### Added
 - Crash reports: when a game crashed, CrossCrease offers to send a crash report the next time it opens, when you come back to it, or before the next **Play**. You can add what you were doing, leave out the game log, share your online ID or not, and see the whole report with **Show what will be sent**. Nothing is sent unless you choose **Send report**.
-- **Report a problemâ€¦** in the cover's right-click menu and in **Game settings** sends a short report with your description.
+- **Report a problem…** in the cover's right-click menu and in **Game settings** sends a short report with your description.
 - Reports go to the CrossCrease website (crosscrease.com), where only the CrossCrease team reads them; they are deleted after 90 days. Passwords, tokens, e-mail addresses, your Windows user name and (unless you share it) your online ID are removed before sending.
 - Profile field `crash_reports` (`crash_file`, `log_files`). NHL 17 uses it; it needs NHL 17 runtime 0.4.4 or newer for crashes the emulator catches itself.
 
-## 0.8.0 â€” NHL 17 starts the base game
+## 0.8.0 — NHL 17 starts the base game
 
 ### Changed
 - NHL 17: **Play** starts the base game (1.00) by default, even when an update is installed, so players meet each other online regardless of whether they have update 1.08. Everyone is switched once, including players who chose the update before; turn **Start with the game update** back on in **Game settings** to keep playing 1.08 (update players only meet other update players). CrossCrease keeps a copy of your saves before it starts the base game.
 
 ### Added
-- Game shortcuts with the game's cover as their icon, on the desktop and/or in the Start menu (`Start Menu\Programs\CrossCrease`). CrossCrease offers one when a game becomes ready to play: after installing it from .pkg files, after selecting its `eboot.bin` or folder, or when setup finishes downloading. **Create shortcutâ€¦** in the cover's right-click menu and in **Game settings** makes or updates one at any time. A shortcut runs `CrossCrease.exe --play <game id>`, which starts the game like **Play** and closes CrossCrease again; if the game cannot start yet, CrossCrease opens with that game selected. When the cover changes, the shortcuts CrossCrease made get the new icon.
+- Game shortcuts with the game's cover as their icon, on the desktop and/or in the Start menu (`Start Menu\Programs\CrossCrease`). CrossCrease offers one when a game becomes ready to play: after installing it from .pkg files, after selecting its `eboot.bin` or folder, or when setup finishes downloading. **Create shortcut…** in the cover's right-click menu and in **Game settings** makes or updates one at any time. A shortcut runs `CrossCrease.exe --play <game id>`, which starts the game like **Play** and closes CrossCrease again; if the game cannot start yet, CrossCrease opens with that game selected. When the cover changes, the shortcuts CrossCrease made get the new icon.
 - Profile toggle field `revision`: raising it resets every player's saved choice for that toggle to its `default` once.
 
-## 0.7.2 â€” CrossCrease logo
+## 0.7.2 — CrossCrease logo
 
 ### Changed
-- New launcher icon: the CrossCrease "CC" logo (`assets/crosscrease.ico`, 16â€“256 px), trimmed so the letters fill the icon from edge to edge. `CrossCrease.exe`, the main window, the taskbar and the launcher's dialogs all use it.
+- New launcher icon: the CrossCrease "CC" logo (`assets/crosscrease.ico`, 16–256 px), trimmed so the letters fill the icon from edge to edge. `CrossCrease.exe`, the main window, the taskbar and the launcher's dialogs all use it.
 - The top bar shows the white CrossCrease wordmark, the same one as on crosscrease.com, embedded in `CrossCrease.exe` (source: `assets/crosscrease-wordmark.png`). The colours still follow the selected cover.
 
-## 0.7.1 â€” NHL 17 base game online
+## 0.7.1 — NHL 17 base game online
 
 ### Changed
 - NHL 17: the base game (1.00, **Start with the game update** turned off) now plays online instead of offline. Base-game players are matched only with other base-game players. Before starting the base game, CrossCrease keeps a copy of your saves, because the base game cannot load a profile saved with the update. The profile requires NHL 17 runtime 0.4.0, which the launcher installs before the next **Play**.
 
-## 0.7.0 â€” Online passwords
+## 0.7.0 — Online passwords
 
 ### Added
 - NHL 17 asks for a **Password** together with your online ID. The CrossCrease server makes it your online ID's password the first time you sign in with it, so nobody else can play under your name or use your HUT team and stats. **Player settings** changes only what the launcher sends; the server keeps the first password. If you forget it, ask the server operator to reset it.
@@ -302,11 +302,11 @@ including NHL 20 early support.
 - NHL 17 needs runtime 0.3.0 or newer, which passes the password to the server.
 - Environment variables in a profile's `arguments_template` are expanded before setting values are inserted. A setting value containing `%` is no longer changed.
 
-## 0.6.0 â€” One Play button, install from .pkg
+## 0.6.0 — One Play button, install from .pkg
 
 ### Changed
 - NHL 17 has a single **Play** button. It connects to the CrossCrease server and asks once for your online ID (and server, which can stay `default`). **Play online** is gone. With **Start with the game update** turned off, the base game starts offline.
-- NHL 17 needs runtime 0.2.0 or newer, which includes the online connection files. Older runtimes show **Set up** with a runtime download; saves and settings are kept. A previously downloaded separate online package is no longer used and is removed with **Remove downloaded filesâ€¦**.
+- NHL 17 needs runtime 0.2.0 or newer, which includes the online connection files. Older runtimes show **Set up** with a runtime download; saves and settings are kept. A previously downloaded separate online package is no longer used and is removed with **Remove downloaded files…**.
 
 ### Added
 - **Install from .pkg files**: Set up asks how you have the game. Choose the game's PS4 `.pkg` (and the update's, if you have it), and CrossCrease checks it, shows the space needed and free, and unpacks it into `Documents\CrossCrease\<game>\` or a folder you choose, with progress and **Cancel**. Also in Game settings and the right-click menu, for example to add an update later. Works with PC/homebrew ("fake") packages; Store packages, add-ons and delta updates are explained and refused. The `.pkg` files are never changed.
@@ -317,13 +317,13 @@ including NHL 20 early support.
 ## 0.5.1
 
 ### Added
-- **Roll back to x.y.z** in Game settings â†’ CrossCrease downloads switches a package back to the version kept on disk. The newer version stays installed, so the update offered afterwards is applied instantly, without downloading again.
+- **Roll back to x.y.z** in Game settings → CrossCrease downloads switches a package back to the version kept on disk. The newer version stays installed, so the update offered afterwards is applied instantly, without downloading again.
 
 ### Fixed
 - The launcher repairs `installed.json` when it no longer matches the version folders (for example after a folder was deleted by hand). It falls back to the kept previous version or the newest remaining one, instead of asking to set the game up again.
 - Install-state changes from download threads and the window can no longer interleave.
 
-## 0.5.0 â€” Game-first setup
+## 0.5.0 — Game-first setup
 
 ### Added
 - **Set up** state for supported games that are not ready yet. It replaces "Download needed" and "Not found". The selection bar lists the two steps (your game files, then the CrossCrease runtime). **Set up NHL 17** asks for `eboot.bin` and then downloads the runtime straight away; a step that is already done is skipped.
@@ -337,13 +337,13 @@ including NHL 20 early support.
 ### Changed
 - NHL 24 now shows as "Coming soon". Its old profile expected a self-built NHL 24 setup that is not available to players, so it always showed "Not found". It returns as a supported game once an NHL 24 runtime is published. The profile id is unchanged, so saved locations, covers and settings carry over.
 
-## 0.4.0 â€” Downloads and updates
+## 0.4.0 — Downloads and updates
 
 ### Added
 - In-launcher downloads: games whose profile has a `package_feed` show **Download** with the size. Packages are verified with SHA-256, installed per user under `%LOCALAPPDATA%\CrossCrease\games\<id>\packages\`, and kept separate from saves and settings.
 - Launcher self-update: **Update launcher to x.y.z** downloads the release, verifies it, swaps it in (imported profiles are kept), and restarts.
 - Update checks at startup and on Refresh for every game feed and for the launcher itself. Covers show "Update available", the selection bar offers **Update**, and the top bar offers a newer launcher. The previous package version is kept for rollback.
-- Extra launch options (for example **Play online**) with their own packages, plus per-game settings asked for once in a small dialog (**Game settingsâ€¦** in the right-click menu).
+- Extra launch options (for example **Play online**) with their own packages, plus per-game settings asked for once in a small dialog (**Game settings…** in the right-click menu).
 - Right-click actions: Check for updates, Open data folder, Remove downloaded files (keeps saves).
 - New profile fields `package_feed`, `packages`, `launch_options`, `settings`, and path tokens `{data}`, `{package:<id>}`, `{setting:<id>}`.
 - `package.ps1` builds the launcher release ZIP, its feed and checksums.
@@ -361,7 +361,7 @@ including NHL 20 early support.
 - Profiles without the new fields behave as before.
 - NHL 17 saves from the developer workspace (`nhl17\runtime\user`) are not moved automatically. Copy its `home\` folder into `%LOCALAPPDATA%\CrossCrease\games\nhl17\user\` to keep them.
 
-## 0.3.0 â€” Fluid library
+## 0.3.0 — Fluid library
 
 ### Added
 - Planned profile for NHL 27 (PlayStation 5).
@@ -370,14 +370,14 @@ including NHL 20 early support.
 
 ### Changed
 - Hover, scroll and theme animations are time-based and run at a steady high frame rate. Springs keep their momentum when the pointer moves between covers, so animations never jump.
-- Library repaints only the cards that change. Card artwork is composited once and cached, and per-frame paint time drops from about 50 ms to about 1â€“2 ms.
+- Library repaints only the cards that change. Card artwork is composited once and cached, and per-frame paint time drops from about 50 ms to about 1–2 ms.
 - The theme colour now always comes from the full-colour cover, including for games that are not ready, and tints the window much more strongly.
 - Dominant-colour detection skips the detected PS4/PS5 platform banner and the rating strip, and weights saturated colours near the centre of the cover.
 
 ### Compatibility
 - Profiles, saved locations and custom covers are unchanged.
 
-## 0.2.0 â€” Library redesign
+## 0.2.0 — Library redesign
 
 ### Added
 - Library view: every profile appears as a poster cover in a responsive grid. Ready games are in colour, unavailable and planned games are in greyscale.
@@ -385,7 +385,7 @@ including NHL 20 early support.
 - Generated CrossCrease cover art per profile (name, platform badge, accent colour). No publisher artwork is included.
 - Custom cover images per profile, stored in `%LOCALAPPDATA%\CrossCrease\covers`, plus an optional `cover` profile field. Wide box-art scans are fitted to the card width instead of being cropped.
 - `"status": "planned"` profile field for roadmap titles that are not launchable yet.
-- Planned profiles for NHL 15, 16, 18â€“23, 25, and 26.
+- Planned profiles for NHL 15, 16, 18–23, 25, and 26.
 - Cover-driven theme: the launcher picks the dominant colour of each cover and smoothly tints the top bar, selection bar, library background, logo, Play button and selection ring to match the selected game (muted for games that are not ready).
 - Right-click menu, keyboard navigation (arrows, Enter, F5), double-click to play, and hover animation.
 - High-DPI awareness and a dark title bar on Windows 10/11.

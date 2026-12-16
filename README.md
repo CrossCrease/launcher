@@ -66,7 +66,7 @@ With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops
 | Cannot reach the download server | Check your connection and press **F5**. Installed games still start. |
 | Failed integrity check | Nothing was installed. Try again. |
 | Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with **Start with the game update** on. |
-| NHL 17 does not start | Right-click the cover and choose **Report a problemâ€¦**. Logs are in `%LOCALAPPDATA%\CrossCrease\games\nhl17`. |
+| NHL 17 does not start | Right-click the cover and choose **Report a problem…**. Logs are in `%LOCALAPPDATA%\CrossCrease\games\nhl17`. |
 
 ## Developers
 
