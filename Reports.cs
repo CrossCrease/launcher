@@ -18,6 +18,7 @@ namespace CrossCrease
     {
         public string crash_file { get; set; }
         public string[] log_files { get; set; }
+        public bool newest_log_only { get; set; }
     }
 
     // A crash or problem report as the CrossCrease website receives it (see the website's reports.py).
@@ -94,12 +95,24 @@ namespace CrossCrease
             var log = new StringBuilder();
             if (includeLog && profile.crash_reports != null && profile.crash_reports.log_files != null)
             {
-                int budget = MaxLogChars / Math.Max(1, profile.crash_reports.log_files.Length);
+                var files = new List<string>();
                 foreach (var value in profile.crash_reports.log_files)
                 {
                     string file = ResolvePath(profile, value);
                     if (string.IsNullOrEmpty(file) || !File.Exists(file)) continue;
-                    try { log.Append("=== " + Path.GetFileName(file) + " ===\n").Append(ReadTail(file, budget)).Append('\n'); } catch { }
+                    files.Add(file);
+                }
+                if (profile.crash_reports.newest_log_only && files.Count > 1)
+                {
+                    string newest = files[0];
+                    foreach (string file in files)
+                        if (File.GetLastWriteTimeUtc(file) > File.GetLastWriteTimeUtc(newest)) newest = file;
+                    files = new List<string> { newest };
+                }
+                int budget = MaxLogChars / Math.Max(1, files.Count);
+                foreach (string file in files)
+                {
+                    try { log.Append("=== " + Path.GetFileName(file) + " ===\n").Append(ReadRuntimeLog(file, budget)).Append('\n'); } catch { }
                 }
             }
             var secrets = new List<string>();
@@ -126,6 +139,21 @@ namespace CrossCrease
                 { "log", Scrub(log.ToString(), secrets, hiddenId) }
             };
             return report;
+        }
+
+        static string ReadRuntimeLog(string file, int budget)
+        {
+            string header = "";
+            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (stream.Length > budget && budget > 1024)
+                {
+                    byte[] prefix = new byte[1024];
+                    string start = Encoding.UTF8.GetString(prefix, 0, stream.Read(prefix, 0, prefix.Length));
+                    header = Regex.Match(start, @"\ACPU: [^\r\n]+\r?\nGPU: [^\r\n]+\r?\n").Value;
+                }
+            }
+            return header + ReadTail(file, budget - header.Length);
         }
 
         static string ReadTail(string file, int maxChars)

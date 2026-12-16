@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Reports for NHL 17 and NHL 20 use the most recent runtime log, including older installations, and keep the CPU and GPU header when trimming long logs.
+
 - NHL 17 game settings now offer experimental 120 fps late frame recovery, image filtering, low-latency frame delivery and a local timing log with runtime 0.4.20 or newer.
 
 ## 0.20.1 - Frame rate setting for NHL 20
