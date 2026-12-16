@@ -9,7 +9,15 @@ All notable changes to the CrossCrease launcher are documented here. The launche
   in its own window (`CrossCreaseApp.exe`, WebView2) that starts PHP on this PC only and stops it on close;
   `desktop\package.ps1` builds a folder that runs on its own. Play hands the game to CrossCrease.exe. Not part of the
   release package.
+
+- Reports for NHL 17 and NHL 20 use the most recent runtime log, including older installations, and keep the CPU and GPU header when trimming long logs.
+
 - NHL 17 game settings now offer experimental 120 fps late frame recovery, image filtering, low-latency frame delivery and a local timing log with runtime 0.4.20 or newer.
+
+## 0.20.2 - Runtime prerelease selector
+
+- In Game settings > Downloads, choose a runtime prerelease from the dropdown and select **Install selected**. You can switch between test builds, refresh the list or return to stable.
+- Open a local runtime feed from a trusted source to try an unpublished build. Normal update checks continue to follow stable releases.
 
 ## 0.20.1 - Frame rate setting for NHL 20
 
