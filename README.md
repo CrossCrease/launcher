@@ -43,6 +43,7 @@ Needs Windows 10 or 11. The launcher updates itself.
 - **Look for a match:** post that you want to play Online Versus, or answer someone else's post.
 - **Tray:** keep the launcher running to get messages and match notices.
 - **Online, Players, Leaderboards:** live matches, replays of finished games, player stats and rankings from [crosscrease.com](https://crosscrease.com).
+  New goal videos can play muted beside or below an open live rink. Close the clip, replay the latest goal or turn off auto-play without pausing the rink.
   Open Game stats and choose a player for skater or goalie details. Under Watch replay choose the goal time to jump to
   the lead-up on the rink. Where a reviewed clip is available, Video opens that goal in
   a separate CrossCrease window. Video uses Windows media playback support for H.264.
@@ -65,7 +66,7 @@ With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops
 | Cannot reach the download server | Check your connection and press **F5**. Installed games still start. |
 | Failed integrity check | Nothing was installed. Try again. |
 | Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with **Start with the game update** on. |
-| NHL 17 does not start | Right-click the cover and choose **Report a problem…**. Logs are in `%LOCALAPPDATA%\CrossCrease\games\nhl17`. |
+| NHL 17 does not start | Right-click the cover and choose **Report a problemâ€¦**. Logs are in `%LOCALAPPDATA%\CrossCrease\games\nhl17`. |
 
 ## Developers
 
