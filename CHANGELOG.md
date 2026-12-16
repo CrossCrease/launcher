@@ -10,6 +10,11 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 - NHL 17 game settings now offer experimental 120 fps late frame recovery, image filtering, low-latency frame delivery and a local timing log with runtime 0.4.20 or newer.
 
+## 0.20.2 - Runtime prerelease selector
+
+- In Game settings > Downloads, choose a runtime prerelease from the dropdown and select **Install selected**. You can switch between test builds, refresh the list or return to stable.
+- Open a local runtime feed from a trusted source to try an unpublished build. Normal update checks continue to follow stable releases.
+
 ## 0.20.1 - Frame rate setting for NHL 20
 
 - Choose 60 or 120 fps in NHL 20 game settings with runtime 0.2.3 or newer. The default is 60 fps. Try 120 fps offline on a fast PC with a 120 Hz or faster display.
