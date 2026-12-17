@@ -2,6 +2,8 @@
 
 # CrossCrease Launcher
 
+All-time Games played counts starts across modes. Finished games counts final reports. The Online Versus Games played board counts completed games per player and shows wins, regulation losses and overtime losses underneath.
+
 When the website supplies Online Versus records, choose All modes, Online Versus, EASHL or Online Team Play on Leaderboards. Versus uses the website order by wins, goal difference and goals scored. Click a player to see their mode stats. Click a header to sort, or use More columns below a narrow table to see the remaining stats.
 
 The Leaderboards page reads optional league rules, player tiers, current club and club standings from the same public stats feed as crosscrease.com. Select a player to see their stats. Club rows have no player links. The feed supplies up to 100 entries per board. Goals against average uses reported goalie time and stays blank when time is unavailable.

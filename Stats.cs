@@ -493,13 +493,21 @@ namespace CrossCrease
                 Func<string, string> count = field => Web.Int(vs, field).ToString("N0", CultureInfo.InvariantCulture);
                 var tiles = new List<Tile> {
                     new Tile("Rank", "#" + count("rank"), "by wins"),
-                    new Tile("Games", count("games"), "finished games"),
+                    new Tile("Games played", count("games"), "finished games"),
                     new Tile("Record", count("wins") + "-" + count("losses") + "-" + count("overtimeLosses"), "W-L-OTL"),
                     new Tile("Goals", count("goalsFor") + "-" + count("goalsAgainst"), "for and against")
                 };
                 Action<string, string> addStat = delegate(string field, string label) {
                     if (Web.Has(vs, field)) tiles.Add(new Tile(label, count(field), null));
                 };
+                int played = Web.Int(vs, "games");
+                if (played > 0)
+                {
+                    Func<string, double> perGame = field => Web.Int(vs, field) / (double)played;
+                    tiles.Add(new Tile("Win percentage", perGame("wins").ToString("P1", CultureInfo.InvariantCulture), null));
+                    tiles.Add(new Tile("Goals per game", perGame("goalsFor").ToString("0.00", CultureInfo.InvariantCulture), null));
+                    tiles.Add(new Tile("Against per game", perGame("goalsAgainst").ToString("0.00", CultureInfo.InvariantCulture), "goals allowed"));
+                }
                 addStat("shots", "Shots on goal");
                 addStat("hits", "Hits");
                 addStat("blocked", "Blocked shots");

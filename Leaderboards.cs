@@ -153,7 +153,7 @@ namespace CrossCrease
                 if (!has && Web.Str(club, "leagueRules").Length == 0)
                 {
                     if (archive == null) continue;
-                    y = Heading(g, x, y, Web.Str(club, "title"), "");
+                    y = Heading(g, x, y, Web.Str(club, "title"), TeamGames(club));
                     Text(g, "No public standings yet.", Font, new Rectangle(x, y, w, Ui.S(26)), Ui.Muted);
                     y += Ui.S(46);
                     continue;
@@ -217,6 +217,10 @@ namespace CrossCrease
             AddLeaders(cards, rows, "goalsFor", "Goals");
             AddLeaders(cards, rows, "shots", "Shots");
             AddLeaders(cards, rows, "hits", "Hits");
+            AddLeaders(cards, rows, "games", "Games played");
+            AddLeaders(cards, rows, "faceoffs", "Faceoffs won");
+            AddLeaders(cards, rows, "blocked", "Blocked shots");
+            AddLeaders(cards, rows, "passesDone", "Completed passes");
             if (cards.Count > 0) y = Cards(g, cards, x, y, w) + Ui.S(24);
             var columns = new List<Column> {
                 Count("games", "GP"), Count("wins", "W"), Count("losses", "L"), Count("overtimeLosses", "OTL"),
@@ -235,14 +239,23 @@ namespace CrossCrease
             var t = Web.Obj(server, "totals");
             int games = Web.Int(t, "gamesReported");
             var items = new List<KeyValuePair<string, string>>();
+            if (Web.Has(server, "gamesPlayed"))
+                items.Add(new KeyValuePair<string, string>(N(Web.Int(server, "gamesPlayed")), "games played"));
+            if (Web.Has(t, "gamesReported"))
+                items.Add(new KeyValuePair<string, string>(N(games), "finished games"));
             if (games > 0)
             {
-                items.Add(new KeyValuePair<string, string>(N(games), "finished games"));
-                if (Web.Has(t, "goals")) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "goals")), N(Web.Int(t, "goals") / (double)games, "0.0") + " goals a game"));
+                if (Web.Has(t, "goals"))
+                {
+                    items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "goals")), "goals"));
+                    items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "goals") / (double)games, "0.0"), "goals per game"));
+                }
                 if (Web.Int(t, "overtimeGames") > 0) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "overtimeGames")), "went to overtime"));
                 if (Web.Int(t, "shootouts") > 0) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "shootouts")), Web.Int(t, "shootouts") == 1 ? "shootout" : "shootouts"));
                 if (Web.Int(t, "shots") > 0) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "shots")), "shots"));
-                if (Web.Int(t, "saves") > 0 && Web.Int(t, "shots") > 0) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "saves") / (double)Web.Int(t, "shots"), ".000").TrimStart('0'), "save percentage"));
+                if (Web.Has(t, "saves")) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "saves")), "saves"));
+                if (Web.Has(t, "faceoffsWon")) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "faceoffsWon")), "faceoffs won"));
+                if (Web.Has(t, "saves") && Web.Int(t, "shots") > 0) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "saves") / (double)Web.Int(t, "shots"), "0.000"), "save percentage"));
                 if (Web.Int(t, "hits") > 0) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "hits")), "hits"));
                 if (Web.Int(t, "passes") > 0) items.Add(new KeyValuePair<string, string>(N(Web.Int(t, "passes")), "passes"));
             }
@@ -541,8 +554,16 @@ namespace CrossCrease
                 return d != 0 ? d : Web.Int(a, "rank").CompareTo(Web.Int(b, "rank"));
             });
             var card = new LeaderCard { Title = cardTitle };
-            foreach (var r in rows) card.Rows.Add(new LeaderRow { Name = Web.Str(r, "player"), Value = N(Web.Int(r, field)), Sub = Web.Int(r, "games") + " GP" });
+            foreach (var r in rows) card.Rows.Add(new LeaderRow { Name = Web.Str(r, "player"), Value = N(Web.Int(r, field)), Sub = field == "games" ? Web.Int(r, "wins") + "-" + Web.Int(r, "losses") + "-" + Web.Int(r, "overtimeLosses")
+                                    : Web.Int(r, "games") + " GP" });
             cards.Add(card);
+        }
+
+        static string TeamGames(Dictionary<string, object> club)
+        {
+            if (!Web.Has(club, "gamesPlayed") || !Web.Has(club, "gamesFinished")) return "";
+            int played = Web.Int(club, "gamesPlayed");
+            return N(played) + (played == 1 ? " game played" : " games played") + " \u00b7 " + N(Web.Int(club, "gamesFinished")) + " finished";
         }
 
         int Club(Graphics g, string block, Dictionary<string, object> club, int x, int y, int w)
@@ -555,6 +576,12 @@ namespace CrossCrease
             int playerCount = league && Web.Has(club, "players") ? Web.Int(club, "players") : leaders.Count;
             int clubCount = league && Web.Has(club, "clubsCreated") ? Web.Int(club, "clubsCreated") : clubs.Count;
             y = Heading(g, x, y, title, playerCount + (playerCount == 1 ? " player" : " players") + (clubCount > 0 ? " · " + clubCount + (clubCount == 1 ? " club" : " clubs") : ""));
+            string totals = TeamGames(club);
+            if (totals.Length > 0)
+            {
+                Text(g, totals, Font, new Rectangle(x, y, w, Ui.FontHeight(Font)), Ui.Muted);
+                y += Ui.FontHeight(Font) + Ui.S(12);
+            }
             var cards = new List<LeaderCard>();
             Action<string, string> stat = (field, titleText) => AddLeaders(cards, leaders, field, titleText);
             if (league)

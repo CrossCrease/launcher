@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Show games played separately from finished games, plus saves, faceoffs and goals per game. Add Online Versus leaders for games played, faceoffs won, blocked shots and completed passes, and per-game stats on player profiles.
+
 - Show Online Versus records from crosscrease.com alongside league and team boards. Filter by mode, sort by player and page through columns on smaller screens.
 
 - Added CrossCrease League standings, sortable club and goalie tables, current clubs and league progress on player profiles.
