@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Show Online Versus records from crosscrease.com alongside league and team boards. Filter by mode, sort by player and page through columns on smaller screens.
+
 - Added CrossCrease League standings, sortable club and goalie tables, current clubs and league progress on player profiles.
 
 - Reports for NHL 17 and NHL 20 use the most recent runtime log, including older installations, and keep the CPU and GPU header when trimming long logs.

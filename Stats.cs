@@ -485,6 +485,29 @@ namespace CrossCrease
 
             // Club hockey: World of CHEL / EASHL, and Online Team Play, from the server's leaderboards.
             var server = Web.Items(stats, "servers").Find(s => Web.Str(s, "game") == game);
+            var vs = Web.Items(Web.Obj(server, "versusRecords"), "rows").Find(r =>
+                string.Equals(Web.Str(r, "player"), name, StringComparison.OrdinalIgnoreCase));
+            if (vs != null && versus == null)
+            {
+                y = Heading(g, x, y, "Online Versus", "");
+                Func<string, string> count = field => Web.Int(vs, field).ToString("N0", CultureInfo.InvariantCulture);
+                var tiles = new List<Tile> {
+                    new Tile("Rank", "#" + count("rank"), "by wins"),
+                    new Tile("Games", count("games"), "finished games"),
+                    new Tile("Record", count("wins") + "-" + count("losses") + "-" + count("overtimeLosses"), "W-L-OTL"),
+                    new Tile("Goals", count("goalsFor") + "-" + count("goalsAgainst"), "for and against")
+                };
+                Action<string, string> addStat = delegate(string field, string label) {
+                    if (Web.Has(vs, field)) tiles.Add(new Tile(label, count(field), null));
+                };
+                addStat("shots", "Shots on goal");
+                addStat("hits", "Hits");
+                addStat("blocked", "Blocked shots");
+                addStat("faceoffs", "Faceoffs won");
+                addStat("passesDone", "Completed passes");
+                y = Section(g, "versusRecords", x, y, w, tiles) + Ui.S(30);
+            }
+
             foreach (var block in new[] { "chel", "otp" })
             {
                 var section = Web.Obj(server, block);
@@ -524,7 +547,7 @@ namespace CrossCrease
                     if (Web.Has(row, "leaguePoints")) add("League", n("leaguePoints") + " LP", Web.Str(row, "tierName"));
                     if (Web.Int(row, "goalieGames") > 0)
                     {
-                        add("Goalie wins", n("goalieWins"), n("goalieGames") + " games");
+                        add("Goalie wins", n("goalieWins"), n("goalieGames") + (Web.Int(row, "goalieGames") == 1 ? " game" : " games"));
                         int shots = Web.Int(row, "saves") + Web.Int(row, "goalsAgainst");
                         if (shots > 0) add("Save percentage", (100.0 * Web.Int(row, "saves") / shots).ToString("0.0") + "%", null);
                         if (Web.Int(row, "goalieSeconds") > 0) add("GAA", (3600.0 * Web.Int(row, "goalsAgainst") / Web.Int(row, "goalieSeconds")).ToString("0.00"), "per 60 minutes");

@@ -60,6 +60,8 @@ namespace CrossCrease
         // Per game: every player's Online Versus block (with "player" added) once they have rating
         // points. The server's leaderboard lists only players past their placement games.
         readonly Dictionary<string, List<Dictionary<string, object>>> rated = new Dictionary<string, List<Dictionary<string, object>>>();
+        readonly Dictionary<string, string> modes = new Dictionary<string, string>();
+        readonly Dictionary<string, int> columnStarts = new Dictionary<string, int>();
         const int TableRows = 25;
 
         public LeaderboardView() { poll.Tick += delegate { Load(); }; }
@@ -91,9 +93,11 @@ namespace CrossCrease
                             // Start on the game with the most to show: Online Versus first.
                             Game = seen.Count > 0 ? seen[0] : null;
                             foreach (var server in Games.Sorted(Web.Items(stats, "servers")))
-                                if (Web.Obj(server, "versus") != null) { Game = Web.Str(server, "game"); break; }
+                                if (Web.Obj(server, "versus") != null || Web.Obj(server, "versusRecords") != null) { Game = Web.Str(server, "game"); break; }
                         }
-                        if (Game != null && players != null) LoadRecords(Game); // the players with rating points, before the page is drawn
+                        var current = Web.Items(stats, "servers").Find(sv => Web.Str(sv, "game") == Game);
+                        if (current != null && players != null && Web.Obj(current, "versusRecords") == null)
+                            LoadRecords(Game);
                         {
                             GameIds.Clear();
                             GameIds.AddRange(seen);
@@ -130,19 +134,34 @@ namespace CrossCrease
             y = AllTime(g, server, x, y, w);
 
             var versus = Web.Obj(server, "versus");
-            if (versus != null) { any = true; y = Versus(g, versus, x, y, w); }
+            var archive = versus == null ? Web.Obj(server, "versusRecords") : null;
+            string mode = "";
+            if (archive != null)
+            {
+                y = ModeBar(g, server, x, y, w, out mode);
+                if (mode == "" || mode == "versus") y = ArchivedVersus(g, archive, x, y, w);
+                any = true;
+            }
+            else if (versus != null) { any = true; y = Versus(g, versus, x, y, w); }
             else y = Records(g, x, y, w, ref any);
             foreach (var block in new[] { "chel", "otp" })
             {
                 var club = Web.Obj(server, block);
-                if (club == null) continue;
+                if (club == null || (mode != "" && mode != block)) continue;
                 bool has = Web.Items(club, "leaders").Count > 0 || Web.Items(club, "clubs").Count > 0;
                 foreach (var b in Web.Items(Web.Obj(club, "ranks"), "boards")) has |= Web.Items(b, "leaders").Count > 0;
-                if (!has && Web.Str(club, "leagueRules").Length == 0) continue;
+                if (!has && Web.Str(club, "leagueRules").Length == 0)
+                {
+                    if (archive == null) continue;
+                    y = Heading(g, x, y, Web.Str(club, "title"), "");
+                    Text(g, "No public standings yet.", Font, new Rectangle(x, y, w, Ui.S(26)), Ui.Muted);
+                    y += Ui.S(46);
+                    continue;
+                }
                 any = true;
                 y = Club(g, block, club, x, y, w);
             }
-            y = Activity(g, x, y, w, ref any);
+            if (mode == "") y = Activity(g, x, y, w, ref any);
             if (!any) { Text(g, "No leaderboards yet for " + Games.Name(Game) + ".", Font, new Rectangle(x, y, w, Ui.S(24)), Ui.Muted); y += Ui.S(30); }
 
             var small = Ui.Font("Segoe UI", 9f);
@@ -157,7 +176,60 @@ namespace CrossCrease
             return y;
         }
 
-        // What every finished online game added up to: a strip of big numbers.
+        int ModeBar(Graphics g, Dictionary<string, object> server, int x, int y, int w, out string mode)
+        {
+            if (!modes.TryGetValue(Game, out mode) || (mode != "versus" && Web.Obj(server, mode) == null)) mode = "";
+            int left = x;
+            var font = Ui.Font("Segoe UI Semibold", 10f, FontStyle.Bold);
+            foreach (string key in new[] { "", "versus", "chel", "otp" })
+            {
+                string label = key == "" ? "All modes" : key == "versus" ? "Online Versus" : Web.Str(Web.Obj(server, key), "title");
+                if (label.Length == 0) continue;
+                int width = Math.Min(w, Measure(g, label, font) + Ui.S(32));
+                if (left > x && left + width > x + w) { left = x; y += Ui.S(42); }
+                var rect = new Rectangle(left, y, width, Ui.S(34));
+                bool chosen = key == mode;
+                using (var path = Ui.Rounded(rect, Ui.F(8)))
+                using (var brush = new SolidBrush(chosen ? Ui.Theme : Color.FromArgb(Hot(rect) ? 48 : 22, Color.White)))
+                    g.FillPath(brush, path);
+                Text(g, label, font, rect, chosen && Ui.Luma(Ui.Theme) > 0.55f ? Ui.Background : Ui.Text,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                string target = key;
+                Hit(rect, delegate { modes[Game] = target; ScrollToTop(); });
+                left += width + Ui.S(8);
+            }
+            return y + Ui.S(56);
+        }
+
+        int ArchivedVersus(Graphics g, Dictionary<string, object> data, int x, int y, int w)
+        {
+            var rows = Web.Items(data, "rows");
+            int finals = Web.Int(data, "games"), count = Web.Int(data, "players");
+            y = Heading(g, x, y, "Online Versus", N(finals) + (finals == 1 ? " final" : " finals") +
+                " · " + N(count) + (count == 1 ? " player" : " players"));
+            if (rows.Count == 0)
+            {
+                Text(g, "No public Online Versus records yet.", Font, new Rectangle(x, y, w, Ui.S(26)), Ui.Muted);
+                return y + Ui.S(46);
+            }
+            var cards = new List<LeaderCard>();
+            AddLeaders(cards, rows, "wins", "Wins");
+            AddLeaders(cards, rows, "goalsFor", "Goals");
+            AddLeaders(cards, rows, "shots", "Shots");
+            AddLeaders(cards, rows, "hits", "Hits");
+            if (cards.Count > 0) y = Cards(g, cards, x, y, w) + Ui.S(24);
+            var columns = new List<Column> {
+                Count("games", "GP"), Count("wins", "W"), Count("losses", "L"), Count("overtimeLosses", "OTL"),
+                Count("goalsFor", "GF"), Count("goalsAgainst", "GA"),
+                new Column("diff", "+/-", r => Web.Int(r, "goalsFor") - Web.Int(r, "goalsAgainst"),
+                    r => Signed(Web.Int(r, "goalsFor") - Web.Int(r, "goalsAgainst"))),
+                Count("shots", "SOG"), Count("hits", "Hits"), Count("blocked", "BS"), Count("faceoffs", "FOW"),
+                Count("passesDone", "Passes")
+            };
+            columns.RemoveAll(c => c.Field != null && !rows.Exists(r => Web.Has(r, c.Field)));
+            return Table(g, Game + "-records-vs", "Online Versus standings", rows, columns, "wins", x, y, w) + Ui.S(34);
+        }
+
         int AllTime(Graphics g, Dictionary<string, object> server, int x, int y, int w)
         {
             var t = Web.Obj(server, "totals");
@@ -459,6 +531,20 @@ namespace CrossCrease
 
         // ----- club hockey -------------------------------------------------------------------------
 
+        static void AddLeaders(List<LeaderCard> cards, List<Dictionary<string, object>> leaders, string field, string cardTitle)
+        {
+            var rows = leaders.FindAll(r => Web.Int(r, field) > 0);
+            if (rows.Count == 0) return;
+            rows.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                int d = Web.Int(b, field).CompareTo(Web.Int(a, field));
+                return d != 0 ? d : Web.Int(a, "rank").CompareTo(Web.Int(b, "rank"));
+            });
+            var card = new LeaderCard { Title = cardTitle };
+            foreach (var r in rows) card.Rows.Add(new LeaderRow { Name = Web.Str(r, "player"), Value = N(Web.Int(r, field)), Sub = Web.Int(r, "games") + " GP" });
+            cards.Add(card);
+        }
+
         int Club(Graphics g, string block, Dictionary<string, object> club, int x, int y, int w)
         {
             string title = Web.Str(club, "title").Length > 0 ? Web.Str(club, "title") : block == "chel" ? "Club hockey" : "Online Team Play";
@@ -470,19 +556,7 @@ namespace CrossCrease
             int clubCount = league && Web.Has(club, "clubsCreated") ? Web.Int(club, "clubsCreated") : clubs.Count;
             y = Heading(g, x, y, title, playerCount + (playerCount == 1 ? " player" : " players") + (clubCount > 0 ? " · " + clubCount + (clubCount == 1 ? " club" : " clubs") : ""));
             var cards = new List<LeaderCard>();
-            Action<string, string> stat = delegate(string field, string cardTitle)
-            {
-                var rows = leaders.FindAll(r => Web.Int(r, field) > 0);
-                if (rows.Count == 0) return;
-                rows.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
-                {
-                    int d = Web.Int(b, field).CompareTo(Web.Int(a, field));
-                    return d != 0 ? d : Web.Int(a, "rank").CompareTo(Web.Int(b, "rank"));
-                });
-                var card = new LeaderCard { Title = cardTitle };
-                foreach (var r in rows) card.Rows.Add(new LeaderRow { Name = Web.Str(r, "player"), Value = N(Web.Int(r, field)), Sub = Web.Int(r, "games") + " GP" });
-                cards.Add(card);
-            };
+            Action<string, string> stat = (field, titleText) => AddLeaders(cards, leaders, field, titleText);
             if (league)
             {
                 var lines = new List<string>();
@@ -745,13 +819,15 @@ namespace CrossCrease
             string labelKey = clubs ? "club" : "player";
             KeyValuePair<string, bool> sort;
             if (!sorts.TryGetValue(id, out sort)) sort = new KeyValuePair<string, bool>(defaultKey, true);
+            bool byName = sort.Key == labelKey;
             var by = columns.Find(c => c.Key == sort.Key) ?? columns[0];
             var sorted = new List<Dictionary<string, object>>(rows);
             sorted.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
-                int d = by.Value(a).CompareTo(by.Value(b));
+                int d = byName ? string.Compare(Web.Str(a, labelKey), Web.Str(b, labelKey), StringComparison.OrdinalIgnoreCase)
+                               : by.Value(a).CompareTo(by.Value(b));
                 if (sort.Value) d = -d;
-                if (d == 0 && defaultKey == "leaguePoints") d = Web.Int(a, "rank").CompareTo(Web.Int(b, "rank"));
+                if (d == 0 && (defaultKey == "leaguePoints" || id == Game + "-records-vs")) d = Web.Int(a, "rank").CompareTo(Web.Int(b, "rank"));
                 return d != 0 ? d : string.Compare(Web.Str(a, labelKey), Web.Str(b, labelKey), StringComparison.OrdinalIgnoreCase);
             });
             var head = Ui.Font("Segoe UI Semibold", 8.5f, FontStyle.Bold);
@@ -763,13 +839,25 @@ namespace CrossCrease
                 Text(g, "Click a column to sort", head, new Rectangle(x, y + Ui.S(3), w, Ui.FontHeight(head)), Ui.Dim, TextFormatFlags.Right);
                 y += Ui.FontHeight(heading) + Ui.S(10);
                 int placeW = Ui.S(34), nameW = Ui.S(170), colW = Ui.S(58);
-                // Columns that do not fit are left out from the right; the website has them all.
+                // Keep the player column fixed while paging through the remaining stats.
+                int start;
+                if (!columnStarts.TryGetValue(id, out start) || start >= columns.Count) start = 0;
                 int room = w - placeW - nameW - Ui.S(12);
                 var shown = new List<Column>();
                 float units = 0;
-                foreach (var c in columns) { if ((units + c.Width) * colW > room) break; shown.Add(c); units += c.Width; }
-                if (shown.Count == 0) { shown.Add(columns[0]); units = columns[0].Width; }
-                if (!shown.Contains(by)) { units += by.Width - shown[shown.Count - 1].Width; shown[shown.Count - 1] = by; }
+                if (start > 0)
+                {
+                    float total = 0;
+                    foreach (var col in columns) total += col.Width;
+                    if (total * colW <= room) start = 0;
+                }
+                for (int i = start; i < columns.Count; i++)
+                {
+                    var c = columns[i];
+                    if (shown.Count > 0 && (units + c.Width) * colW > room) break;
+                    shown.Add(c);
+                    units += c.Width;
+                }
                 colW = (int)Math.Min(Ui.S(84), room / Math.Max(1f, units));
                 int rowH = Ui.S(34);
                 var box = new Rectangle(x, y, w, rowH * (1 + Math.Min(sorted.Count, expanded.Contains(id) ? sorted.Count : TableRows)) + Ui.S(6));
@@ -777,12 +865,19 @@ namespace CrossCrease
                 // Header.
                 int cx = x + placeW + nameW;
                 Text(g, "#", head, new Rectangle(x + Ui.S(12), y, placeW, rowH), Ui.Dim, TextFormatFlags.VerticalCenter);
-                Text(g, clubs ? "Club" : "Player", head, new Rectangle(x + placeW, y, nameW, rowH), Ui.Muted, TextFormatFlags.VerticalCenter);
+                var nameHeader = new Rectangle(x + placeW, y, nameW, rowH);
+                string nameLabel = clubs ? "Club" : "Player";
+                Text(g, nameLabel + (byName ? (sort.Value ? " \u25be" : " \u25b4") : ""), head, nameHeader,
+                    byName || Hot(nameHeader) ? Ui.Text : Ui.Muted, TextFormatFlags.VerticalCenter);
+                Hit(nameHeader, delegate {
+                    sorts[id] = new KeyValuePair<string, bool>(labelKey, byName && !sort.Value);
+                    Invalidate();
+                });
                 foreach (var c in shown)
                 {
                     int cw = (int)(colW * c.Width);
                     var hr = new Rectangle(cx, y, cw, rowH);
-                    bool active = c == by;
+                    bool active = !byName && c == by;
                     if (active)
                         using (var b = new SolidBrush(Color.FromArgb(30, Ui.Theme))) g.FillRectangle(b, new Rectangle(cx, y + Ui.S(4), cw, box.Bottom - y - Ui.S(8)));
                     string label = c.Head + (active ? (sort.Value ? " ▾" : " ▴") : "");
@@ -834,8 +929,15 @@ namespace CrossCrease
                     y += Ui.S(32);
                 }
                 if (columns.Count > shown.Count)
-                    Text(g, (columns.Count - shown.Count) + " more columns on a wider window", head, new Rectangle(x, y + Ui.S(8), w / 2, Ui.FontHeight(head)), Ui.Dim);
-                if (columns.Count > shown.Count) y += Ui.S(8) + Ui.FontHeight(head);
+                {
+                    y += Ui.S(8);
+                    int end = start + shown.Count;
+                    Text(g, "Columns " + (start + 1) + "-" + end + " of " + columns.Count + "    Sorted by " + (byName ? nameLabel : by.Head),
+                        head, new Rectangle(x, y, w - Ui.S(146), Ui.S(32)), Ui.Muted, TextFormatFlags.VerticalCenter);
+                    SmallButton(g, end == columns.Count ? "First columns" : "More columns", x + w, y,
+                        delegate { columnStarts[id] = end == columns.Count ? 0 : end; Invalidate(); });
+                    y += Ui.S(32);
+                }
             }
             return y;
         }
