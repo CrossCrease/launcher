@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Choose **Update only** to install a runtime update without starting the game. **Update and play** still starts it after a successful install.
+
+- Reports filter personal filesystem paths from attached logs, including logs from older runtimes.
+
 - Play newly available goal clips beside or below the live rink, with muted auto-play, early close and replay controls.
 
 - Expand a player in Game stats for individual skater and goalie totals, including shots, plus/minus and saves.

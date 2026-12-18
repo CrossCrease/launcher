@@ -28,6 +28,8 @@ Needs Windows 10 or 11. The launcher updates itself.
 2. The CrossCrease runtime downloads.
 3. Press **Play**. The first time, choose an online ID and password, and leave the server at `default`.
 
+When a runtime update is available, select **Update…**. Choose **Update only** to install it without starting the game or **Update and play** to start after installation.
+
 **Play** starts the base game (1.00). To use an installed update, turn on **Start with the game update** in **Game settings**; NHL 20 cannot play online with it.
 
 **NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
