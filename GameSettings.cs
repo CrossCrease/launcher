@@ -486,7 +486,7 @@ namespace CrossCrease
                                 "Prereleases may crash or have online compatibility issues. You can return to stable here. Your saves and settings are kept.";
                             if (MessageBox.Show(this, message, "Try prerelease", MessageBoxButtons.YesNo,
                                 MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
-                                owner.InstallPackages(Item, new[] { runtime }, null, preview);
+                                owner.InstallPackages(Item, new[] { runtime }, preview);
                         }
                         if (!IsDisposed) Rebuild();
                     });
@@ -619,7 +619,7 @@ namespace CrossCrease
                 if (active != null && active.Contains("-") && feed != null && feed.Find(runtime) != null && !feed.prerelease)
                 {
                     var restore = Button("Return to stable " + feed.Find(runtime).version, ButtonKind.Secondary, item.Accent,
-                        delegate { owner.InstallPackages(Item, new[] { runtime }, null, feed); });
+                        delegate { owner.InstallPackages(Item, new[] { runtime }, feed); });
                     restore.Enabled = ready && MeetsMinimum(profile, runtime, feed.Find(runtime).version);
                     actions.Add(restore);
                 }

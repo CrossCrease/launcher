@@ -4,7 +4,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- Choose **Update only** to install a runtime update without starting the game. **Update and play** still starts it after a successful install.
+- Runtime updates leave the game closed, even when requested through a desktop shortcut. Select **Play** when ready.
 
 - Reports filter personal filesystem paths from attached logs, including logs from older runtimes.
 
