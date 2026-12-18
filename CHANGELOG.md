@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Play newly delivered live goal videos even when rendering took longer than a minute.
+
 - Runtime updates leave the game closed, even when requested through a desktop shortcut. Select **Play** when ready.
 
 - Reports filter personal filesystem paths from attached logs, including logs from older runtimes.

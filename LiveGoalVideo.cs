@@ -40,7 +40,7 @@ namespace CrossCrease
             foreach (var clip in Clips)
             {
                 long age = now + offset - clip.Item1;
-                if (!enabled || age > 60000) shown.Add(clip.Item3);
+                if (!enabled) shown.Add(clip.Item3);
                 else if (age >= Delay && shown.Add(clip.Item3)) return clip.Item3;
             }
             return null;
