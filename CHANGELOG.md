@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Choose **Update only** to install a runtime update without starting the game. **Update and play** still starts it after a successful install.
+
 - Reports filter personal filesystem paths from attached logs, including logs from older runtimes.
 
 - Reports for NHL 17 and NHL 20 use the most recent runtime log, including older installations, and keep the CPU and GPU header when trimming long logs.
