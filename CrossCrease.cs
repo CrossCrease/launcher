@@ -2670,8 +2670,6 @@ namespace CrossCrease
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))
                     {
-                        // Play installs the update first (see UpdatePrompt.cs), so the main button says so and
-                        // there is no separate Update button that would suggest playing without it.
                         long updateSize = 0;
                         foreach (var package in item.Updates) updateSize += package.size;
                         primary.Text = WithSize("Update…", updateSize);
@@ -3115,7 +3113,7 @@ namespace CrossCrease
             var profile = item.Profile;
             // A crash from the last session is offered before its log is replaced by the new one.
             OfferCrashReports(item);
-            if (!OfferUpdateBeforePlay(item, option)) return false;
+            if (!OfferUpdateBeforePlay(item)) return false;
             if (option != null ? !PrepareLaunchOption(item, option) : !EnsureSettings(item, profile.play_settings, null)) return false;
             string executable = option != null && !string.IsNullOrWhiteSpace(option.executable)
                 ? ResolvePath(profile, option.executable) : ProfileExecutable(profile);
