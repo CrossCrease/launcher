@@ -358,8 +358,7 @@ namespace CrossCrease
 
         // ----- Installing ----------------------------------------------------------------------
 
-        // then: runs after a successful install (for example "Update and play").
-        void InstallPackages(LibraryItem item, IList<string> ids, MethodInvoker then = null, PackageFeed selectedFeed = null)
+        void InstallPackages(LibraryItem item, IList<string> ids, PackageFeed selectedFeed = null)
         {
             if (installing != null || item == null || ids == null || ids.Count == 0) return;
             PackageFeed feed = selectedFeed;
@@ -417,7 +416,6 @@ namespace CrossCrease
                     if (failure != null)
                         MessageBox.Show(DialogOwner, failure, "Could not install " + gameName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     else if (!wasReady) OfferShortcut(profileId); // set up just finished
-                    else if (then != null) then();
                 });
             });
         }
