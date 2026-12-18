@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Choose **Update only** to install a runtime update without starting the game. **Update and play** still starts it after a successful install.
+
+- Reports filter personal filesystem paths from attached logs, including logs from older runtimes.
+
 - **Laravel edition (branch `laravel-launcher`, `laravel/`)**: a lightweight desktop app on the UNIT3D stack (Laravel 12,
   Livewire 3, Alpine, Sass, Vite) with the library, game settings, online games, stats, leaderboards and friends. It opens
   in its own window (`CrossCreaseApp.exe`, WebView2) that starts PHP on this PC only and stops it on close;

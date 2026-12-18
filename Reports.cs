@@ -178,7 +178,16 @@ namespace CrossCrease
         static readonly Regex SecretPattern = new Regex(
             "\\b(password|passwd|pwd|passphrase|token|ticket|secret|authorization|cookie|session[_-]?key|api[_-]?key|auth[_-]?code)(\"?\\s*[:=]\\s*\"?)([^\\s\"',;&}]+)",
             RegexOptions.IgnoreCase);
-        static readonly Regex WindowsUserPattern = new Regex("\\b([A-Z]:[\\\\/]+(?:Users|Documents and Settings)[\\\\/]+)([^\\\\/\\r\\n\"'<>|]+)", RegexOptions.IgnoreCase);
+        static readonly Regex HostPath = new Regex(
+            @"(https?://)|(?:[\\/](?:home|users)[\\/]|[a-z]:[\\/]|[\\/]{2}|(?:^|(?<=[\s""'=([{<,:;]))[\\/](?!app0/|dev/|sce_sys/|system/|\s|$))[^\r\n]*",
+            RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+        static string RedactPaths(string text)
+        {
+            return HostPath.Replace(text, match => match.Groups[1].Success
+                ? match.Value : "<path>");
+        }
+
         static readonly Regex EmailPattern = new Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}");
 
         // Removes passwords, tokens, e-mail addresses, the Windows user name and (unless the player
@@ -186,9 +195,10 @@ namespace CrossCrease
         static string Scrub(string text, List<string> secrets, string hiddenOnlineId)
         {
             if (string.IsNullOrEmpty(text)) return "";
+            text = RedactPaths(text);
             foreach (var secret in secrets) if (secret.Length >= 4) text = text.Replace(secret, "<removed>");
             text = SecretPattern.Replace(text, m => m.Groups[1].Value + m.Groups[2].Value + "<removed>");
-            text = WindowsUserPattern.Replace(text, m => m.Groups[1].Value + "<user>");
+
             string user = Environment.UserName;
             if (!string.IsNullOrEmpty(user) && user.Length >= 3)
                 text = Regex.Replace(text, "\\b" + Regex.Escape(user) + "\\b", "<user>", RegexOptions.IgnoreCase);
