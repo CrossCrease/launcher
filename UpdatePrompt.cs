@@ -12,10 +12,6 @@ namespace CrossCrease
     // run (offline, feed unavailable) there are no known updates and the game starts as before.
     public sealed partial class MainForm
     {
-        // Returns true when the launch should go on now. Returns false when the player cancelled, or
-        // started an install. Only Update and play schedules a launch after success.
-        // A launcher too old for the feed cannot install the update; its top bar asks for a launcher
-        // update, and the game still starts so the player is not locked out.
         // True when Play must install the newer release first. The cover, the main button and the
         // right-click menu use this too, so they say "Update" instead of offering a plain Play.
         bool UpdateRequired(LibraryItem item)
@@ -25,7 +21,7 @@ namespace CrossCrease
             return feeds.TryGetValue(item.Profile.id, out feed) && !LauncherTooOld(feed);
         }
 
-        bool OfferUpdateBeforePlay(LibraryItem item, LaunchOption option)
+        bool OfferUpdateBeforePlay(LibraryItem item)
         {
             if (!UpdateRequired(item)) return true;
             PackageFeed feed = feeds[item.Profile.id];
@@ -59,37 +55,18 @@ namespace CrossCrease
             string summary = string.Join(", ", versions.ToArray()) + (sizeText.Length > 0 ? " (" + sizeText + ")" : "") +
                 ". Saves and settings are kept.";
 
-            UpdateChoice choice;
             using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, changes, notesUrl, item.Accent))
             {
-                dialog.ShowDialog(DialogOwner);
-                choice = dialog.Choice;
+                if (dialog.ShowDialog(DialogOwner) == DialogResult.OK)
+                    InstallPackages(item, ids);
             }
-            if (choice == UpdateChoice.UpdateOnly) InstallPackages(item, ids);
-            if (choice != UpdateChoice.UpdateAndPlay) return false;
-
-            string profileId = item.Profile.id, optionId = option != null ? option.id : null;
-            InstallPackages(item, ids, delegate
-            {
-                var fresh = ItemById(profileId);
-                if (fresh == null || fresh.State != GameState.Ready) return;
-                LaunchOption freshOption = null;
-                if (optionId != null && fresh.Profile.launch_options != null)
-                    foreach (var candidate in fresh.Profile.launch_options)
-                        if (string.Equals(candidate.id, optionId, StringComparison.OrdinalIgnoreCase)) freshOption = candidate;
-                if (optionId != null && freshOption == null) return;
-                LaunchGame(fresh, freshOption);
-            });
+            // This launch request ends here, including when it came from a shortcut.
             return false;
         }
     }
 
-    enum UpdateChoice { Cancel, UpdateOnly, UpdateAndPlay }
-
     sealed class UpdateBeforePlayDialog : Form
     {
-        public UpdateChoice Choice = UpdateChoice.Cancel;
-
         public UpdateBeforePlayDialog(string gameName, string summary, IList<string> changes, string notesUrl, Color accent)
         {
             Text = "Update " + gameName;
@@ -131,25 +108,19 @@ namespace CrossCrease
             }
             y += Ui.S(14);
 
-            var update = new FlatButton { Kind = ButtonKind.Primary, Accent = accent, Text = "Update and play" };
-            int gap = Ui.S(10), half = (width - gap) / 2;
-            update.SetBounds(pad, y, half, h);
-            update.Click += delegate { Choice = UpdateChoice.UpdateAndPlay; DialogResult = DialogResult.OK; };
+            var update = new FlatButton { Kind = ButtonKind.Primary, Accent = accent, Text = "Update only" };
+            update.SetBounds(pad, y, width, h);
+            update.Click += delegate { DialogResult = DialogResult.OK; };
             Controls.Add(update);
-
-            var only = new FlatButton { Kind = ButtonKind.Secondary, Accent = accent, Text = "Update only" };
-            only.SetBounds(pad + half + gap, y, width - half - gap, h);
-            only.Click += delegate { Choice = UpdateChoice.UpdateOnly; DialogResult = DialogResult.OK; };
-            Controls.Add(only);
             y += h + Ui.S(10);
 
-            y = AddText(pad, y, width, "You need the latest version to play. Choose Update only to install it without starting the game.", Ui.Muted, 0);
+            y = AddText(pad, y, width, "The game will stay closed after the update. Select Play when you’re ready.", Ui.Muted, 0);
             y += Ui.S(10);
 
             var cancel = new FlatButton { Kind = ButtonKind.Ghost, Text = "Cancel" };
             int cancelWidth = cancel.PreferredWidth();
             cancel.SetBounds(pad + width - cancelWidth, y, cancelWidth, Ui.S(36));
-            cancel.Click += delegate { Choice = UpdateChoice.Cancel; DialogResult = DialogResult.Cancel; };
+            cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             Controls.Add(cancel);
             ClientSize = new Size(width + pad * 2, y + Ui.S(36) + pad);
             AcceptButton = null;
@@ -164,7 +135,7 @@ namespace CrossCrease
 
         protected override bool ProcessDialogKey(Keys keyData)
         {
-            if (keyData == Keys.Escape) { Choice = UpdateChoice.Cancel; DialogResult = DialogResult.Cancel; return true; }
+            if (keyData == Keys.Escape) { DialogResult = DialogResult.Cancel; return true; }
             return base.ProcessDialogKey(keyData);
         }
     }
