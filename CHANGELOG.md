@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Choose **Update only** to install a runtime update without starting the game. **Update and play** still starts it after a successful install.
+
+- Reports filter personal filesystem paths from attached logs, including logs from older runtimes.
+
 - Show games played separately from finished games, plus saves, faceoffs and goals per game. Add Online Versus leaders for games played, faceoffs won, blocked shots and completed passes, and per-game stats on player profiles.
 
 - Show Online Versus records from crosscrease.com alongside league and team boards. Filter by mode, sort by player and page through columns on smaller screens.
