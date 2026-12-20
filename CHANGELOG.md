@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Documented why the official NHL 17 US 01.08 update fails the launcher’s package check even after both pieces are joined.
+
 - NHL 17 and NHL 20 can run at the same time. Starting the same runtime twice is still blocked.
 
 - Runtime updates leave the game closed, even when requested through a desktop shortcut. Select **Play** when ready.
