@@ -1,5 +1,22 @@
 # CrossCrease launcher development log
 
+## 2026-12-20 · NHL 17 US 01.08 Delta PKG
+
+Tested the separate A0108-V0100-DP.pkg linked by the
+[US listing](https://orbispatches.com/CUSA04326?v=01.08) on the PlayStation
+host. HTTP download size matched Content-Length (9,070,928 bytes). No
+independent digest was verified. Local SHA-256 for reproducibility
+`a61c06c0281c3bf1001826c3cc469f6e26fda0bc28f00bad90def623e32283e8`.
+
+The public header content ID matched the base game's param.sfo
+(CUSA04326 01.00). With builds 7d999d1 and 2bce30c, Ps4Package.Inspect
+and MainForm.PackageProblem with the NHL 17 profile returned
+"This package does not contain game files CrossCrease can install."
+ReadHeader rejects the package before the delta flag is assigned.
+The launcher never evaluates the required starting version. Whether
+this file alone supports 01.00 to 01.08 remains unknown. No game files
+were written and no downloaded code ran.
+
 ## 2026-12-20 · NHL 17 US update package check
 
 Built launcher revisions 7d999d1 and 4016428 with build.ps1 and called
