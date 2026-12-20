@@ -16,9 +16,6 @@ namespace CrossCrease
         public string Title = "";
         public string Category = "";
         public string AppVersion = "";
-        public bool IsUpdate;
-        public bool IsDeltaUpdate;
-        public bool IsAddOn;
         public long PackageSize;
         public long InstallSize;
         public int FileCount;
@@ -56,19 +53,12 @@ namespace CrossCrease
                     info.PackageSize = reader.FileLength;
                     info.ContentId = reader.ContentId;
                     if (reader.ContentId.Length >= 16) info.TitleId = reader.ContentId.Substring(7, 9);
-                    var sfo = reader.ParamSfo();
-                    if (sfo != null)
-                    {
-                        string value;
-                        if (sfo.TryGetValue("TITLE_ID", out value) && value.Length > 0) info.TitleId = value;
-                        if (sfo.TryGetValue("TITLE", out value)) info.Title = value;
-                        if (sfo.TryGetValue("CATEGORY", out value)) info.Category = value;
-                        if (sfo.TryGetValue("APP_VER", out value)) info.AppVersion = value;
-                    }
-                    string category = info.Category.ToLowerInvariant();
-                    info.IsUpdate = category == "gp" || (reader.ContentFlags & 0x40000000) != 0;
-                    info.IsDeltaUpdate = info.IsUpdate && (reader.ContentFlags & 0x01000000) != 0;
-                    info.IsAddOn = category == "ac" || category.StartsWith("a");
+                    var sfo = reader.BaseGameSfo();
+                    string value;
+                    if (sfo.TryGetValue("TITLE_ID", out value) && value.Length > 0) info.TitleId = value;
+                    if (sfo.TryGetValue("TITLE", out value)) info.Title = value;
+                    if (sfo.TryGetValue("CATEGORY", out value)) info.Category = value;
+                    if (sfo.TryGetValue("APP_VER", out value)) info.AppVersion = value;
                     reader.ReadKeys();
                     reader.OpenImage();
                     var files = reader.ListFiles();
@@ -88,6 +78,7 @@ namespace CrossCrease
             using (var reader = new Reader(path))
             {
                 reader.ReadHeader();
+                reader.BaseGameSfo();
                 reader.ReadKeys();
                 reader.OpenImage();
                 var files = reader.ListFiles();
@@ -136,7 +127,6 @@ namespace CrossCrease
             readonly List<PkgEntry> entries = new List<PkgEntry>();
             public long FileLength;
             public string ContentId = "";
-            public uint ContentFlags;
             long pfsImageOffset, pfsImageSize;
             byte[] dk3;
             ICryptoTransform dataDecryptor, tweakEncryptor;
@@ -185,7 +175,11 @@ namespace CrossCrease
                 if (Be32(header, 0) != PkgMagic) throw new Ps4PackageException("This file is not a PS4 game package (.pkg).");
                 uint entryCount = Be32(header, 0x10), tableOffset = Be32(header, 0x18);
                 ContentId = Encoding.ASCII.GetString(header, 0x40, 0x24).TrimEnd('\0');
-                ContentFlags = Be32(header, 0x78);
+                uint contentFlags = Be32(header, 0x78);
+                uint contentType = Be32(header, 0x74);
+                const uint patchFlag = 0x40000000;
+                if (contentType == 0x1E || contentType == 0x04 || (contentFlags & patchFlag) != 0)
+                    throw new Ps4PackageException("Local update packages cannot be installed. Choose the base game fPKG.");
                 pfsImageOffset = Be64(header, 0x410);
                 pfsImageSize = Be64(header, 0x418);
                 long declared = Be64(header, 0x430);
@@ -213,7 +207,17 @@ namespace CrossCrease
                 return null;
             }
 
-            public Dictionary<string, string> ParamSfo()
+            public Dictionary<string, string> BaseGameSfo()
+            {
+                var sfo = ParamSfo();
+                string category;
+                if (sfo == null || !sfo.TryGetValue("CATEGORY", out category) ||
+                    !string.Equals(category, "gd", StringComparison.OrdinalIgnoreCase))
+                    throw new Ps4PackageException("Choose a base game fPKG. Local updates and add-ons cannot be installed.");
+                return sfo;
+            }
+
+            Dictionary<string, string> ParamSfo()
             {
                 var entry = Entry(0x1000);
                 if (entry == null || entry.Size == 0 || entry.Size > 1024 * 1024 || (entry.Flags1 & 0x80000000) != 0) return null;
@@ -236,7 +240,7 @@ namespace CrossCrease
                 var imageKey = AesCbcDecrypt(ivKey, ReadAt(image.Offset, 256));
                 byte[] ekpfs;
                 try { ekpfs = RsaDecrypt(Ps4PublicKeys.Fake, imageKey, 32); }
-                catch (CryptographicException) { throw new Ps4PackageException("This package uses protection CrossCrease can't unpack."); }
+                catch (CryptographicException) { throw new Ps4PackageException("CrossCrease can't unpack this protected package. Choose a base game fPKG."); }
 
                 var seed = ReadAt(pfsImageOffset + 0x370, 16);
                 var message = new byte[20];

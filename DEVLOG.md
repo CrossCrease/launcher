@@ -1,5 +1,21 @@
 # CrossCrease launcher development log
 
+## 2026-12-20 · Reserve package updates for CrossCrease
+
+On game-updates from b252385, removed the local update and combined
+install paths. Require base-game CATEGORY gd during inspection and again
+on the file opened for extraction. Both saved US NHL 17 deltas were
+rejected by both entry points before any destination was created.
+The installed base SFO reports gd and the installed update reports gp.
+Synthetic headers with gp, patch flags or DLC were rejected. A synthetic
+gd header reached the existing package validity checks. No complete
+base fPKG was available for an end-to-end install. Built with build.ps1
+and reviewed a 2x offscreen rendering of the setup controls.
+
+Existing unpacked game and update folder discovery is unchanged. GoFile
+delivery and catalog verification are pending. Keep this on the feature
+branch until CrossCrease downloads are available and tested.
+
 ## 2026-12-20 · NHL 17 US delta history and installed versions
 
 The [US 01.07 listing](https://orbispatches.com/CUSA04326?v=01.07) linked

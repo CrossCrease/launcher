@@ -24,7 +24,7 @@ Needs Windows 10 or 11. The launcher updates itself.
 
 **NHL 17 and NHL 20:** select the cover, then **Set up**.
 
-1. Add your game: **Install from .pkg files** (select the update's `.pkg` too, if you have it) or select an unpacked `eboot.bin`. Only PC/homebrew packages (fPKG) work, not PlayStation Store packages; DLC and delta updates are not supported.
+1. Choose **Install from .pkg files** and select your base game fPKG, or select an unpacked `eboot.bin`. CrossCrease does not install local game updates, retail packages or DLC.
 2. The CrossCrease runtime downloads.
 3. Press **Play**. The first time, choose an online ID and password, and leave the server at `default`.
 
@@ -59,7 +59,7 @@ With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops
 | Problem | Fix |
 | --- | --- |
 | Cover still says **Set up** | Select it; the bar above the library names the missing step. |
-| Package is encrypted for a console | It is a Store package. Use one made from your own game for PC/homebrew. |
+| Local package rejected | Choose a PC/homebrew base game fPKG. The launcher accepts game updates only from CrossCrease. Game update downloads are not available yet. |
 | Not enough space | Free up space (about the size of the `.pkg` files) or choose another drive. |
 | Cannot reach the download server | Check your connection and press **F5**. Installed games still start. |
 | Failed integrity check | Nothing was installed. Try again. |

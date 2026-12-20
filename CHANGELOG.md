@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Local .pkg installation now accepts only the base game. Existing update folders remain available. CrossCrease game update downloads are still in development.
+
 - Documented the available NHL 17 US delta sequence from 01.06 to 01.08 and the missing route from the base game.
 
 - Confirmed from NHL 17 US package metadata that the 01.08 delta targets 01.07, excluding a direct upgrade from 01.00.

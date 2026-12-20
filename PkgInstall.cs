@@ -17,7 +17,7 @@ namespace CrossCrease
         // Accepted package titles as a regular expression (case-insensitive), for example "^NHL\W*15$",
         // for games whose title IDs are not all known. Checked together with title_ids.
         public string title_pattern { get; set; }
-        // Default parent folder. The game goes into <folder>\<title id> and its update into <folder>\<title id>-UPDATE.
+        // Default parent folder. The game goes into <folder>\<title id>.
         public string folder { get; set; }
     }
 
@@ -25,13 +25,6 @@ namespace CrossCrease
     public sealed partial class MainForm
     {
         FlatButton cancelInstallButton;
-
-        sealed class PkgStep
-        {
-            public Ps4PackageInfo Info;
-            public string Target;
-            public string Label;
-        }
 
         bool CanInstallFromPackage(GameProfile profile)
         {
@@ -64,84 +57,42 @@ namespace CrossCrease
         {
             if (item == null || installing != null || !CanInstallFromPackage(item.Profile)) return false;
             var profile = item.Profile;
-            string[] paths;
+            string path;
             using (var dialog = new OpenFileDialog {
-                Title = "Choose your " + profile.name + " .pkg files (the game, and its update if you have it)",
+                Title = "Choose your " + profile.name + " base game fPKG",
                 Filter = "PS4 game packages (*.pkg)|*.pkg|All files (*.*)|*.*",
-                Multiselect = true, CheckFileExists = true, RestoreDirectory = true
+                Multiselect = false, CheckFileExists = true, RestoreDirectory = true
             })
             {
                 if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
-                paths = dialog.FileNames;
+                path = dialog.FileName;
             }
 
-            var infos = new List<Ps4PackageInfo>();
+            Ps4PackageInfo game;
             Cursor previous = Cursor.Current;
             Cursor.Current = Cursors.WaitCursor;
-            try { foreach (var path in paths) infos.Add(Ps4Package.Inspect(path)); }
+            try { game = Ps4Package.Inspect(path); }
             finally { Cursor.Current = previous; }
 
-            Ps4PackageInfo game = null, update = null;
-            foreach (var info in infos)
+            string problem = PackageProblem(profile, game);
+            if (problem != null)
             {
-                string problem = PackageProblem(profile, info);
-                if (problem == null)
-                {
-                    if (info.IsUpdate) { if (update != null) problem = "You chose more than one update. Choose only the newest one."; else update = info; }
-                    else { if (game != null) problem = "You chose more than one game package. Choose one game and, if you have it, one update."; else game = info; }
-                }
-                if (problem != null) { PackageMessage(profile, Path.GetFileName(info.Path), problem); return false; }
-            }
-            if (game != null && update != null && !string.Equals(game.TitleId, update.TitleId, StringComparison.OrdinalIgnoreCase))
-            {
-                PackageMessage(profile, null, "The update (" + update.TitleId + ") is for a different version of the game than the game package (" + game.TitleId + "). Choose an update made for the same version.");
+                PackageMessage(profile, Path.GetFileName(path), problem);
                 return false;
             }
 
-            var steps = new List<PkgStep>();
             string gameRoot;
-            if (game != null)
+            using (var confirm = new PackageInstallDialog(profile.name, game, DefaultInstallFolder(profile), item.Accent))
             {
-                string folder = DefaultInstallFolder(profile);
-                using (var confirm = new PackageInstallDialog(profile.name, game, update, folder, item.Accent))
-                {
-                    if (confirm.ShowDialog(DialogOwner) != DialogResult.OK) return false;
-                    folder = confirm.Folder;
-                }
-                gameRoot = Path.Combine(folder, game.TitleId);
-                steps.Add(new PkgStep { Info = game, Target = gameRoot, Label = "game" });
-                if (update != null) steps.Add(new PkgStep { Info = update, Target = gameRoot + "-UPDATE", Label = "update" });
+                if (confirm.ShowDialog(DialogOwner) != DialogResult.OK) return false;
+                gameRoot = Path.Combine(confirm.Folder, game.TitleId);
             }
-            else
-            {
-                if (!item.GameFound)
-                {
-                    PackageMessage(profile, Path.GetFileName(update.Path), "This is an update, and " + profile.name + " itself isn't set up yet. " +
-                        "Choose the game's .pkg as well. You can select both files at once by holding Ctrl.");
-                    return false;
-                }
-                gameRoot = item.Root.TrimEnd(Path.DirectorySeparatorChar);
-                var installed = ReadParamSfo(Path.Combine(gameRoot, "sce_sys", "param.sfo"));
-                string installedId;
-                if (installed != null && installed.TryGetValue("TITLE_ID", out installedId) &&
-                    !string.Equals(installedId, update.TitleId, StringComparison.OrdinalIgnoreCase))
-                {
-                    PackageMessage(profile, Path.GetFileName(update.Path), "This update is for " + update.TitleId + ", but your game is " + installedId + ". Choose an update made for your version of the game.");
-                    return false;
-                }
-                using (var confirm = new PackageInstallDialog(profile.name, null, update, Path.GetDirectoryName(gameRoot), item.Accent))
-                    if (confirm.ShowDialog(DialogOwner) != DialogResult.OK) return false;
-                steps.Add(new PkgStep { Info = update, Target = gameRoot + "-UPDATE", Label = "update" });
-            }
-
-            var existing = new List<string>();
-            foreach (var step in steps)
-                if (Directory.Exists(step.Target) && Directory.GetFileSystemEntries(step.Target).Length > 0) existing.Add(step.Target);
-            if (existing.Count > 0 && MessageBox.Show(DialogOwner, profile.name + " is already installed here:\n" + string.Join("\n", existing.ToArray()) +
+            if (Directory.Exists(gameRoot) && Directory.GetFileSystemEntries(gameRoot).Length > 0 &&
+                MessageBox.Show(DialogOwner, profile.name + " is already installed here:\n" + gameRoot +
                     "\n\nReplace it? Your saves and settings are kept, because CrossCrease stores them separately.",
                     "Replace " + profile.name + "?", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return false;
-            RunPackageInstall(item, steps, game != null ? gameRoot : null);
+            RunPackageInstall(item, game, gameRoot);
             return true;
         }
 
@@ -160,8 +111,6 @@ namespace CrossCrease
             if (idWrong || titleWrong)
                 return "This package is " + (string.IsNullOrWhiteSpace(info.Title) ? "another game" : info.Title) +
                     (string.IsNullOrWhiteSpace(info.TitleId) ? "" : " (" + info.TitleId + ")") + ", not " + profile.name + ".";
-            if (info.IsAddOn) return "This package is add-on content (DLC). CrossCrease can install the game and its update.";
-            if (info.IsDeltaUpdate) return "This is a partial (delta) update that only works on a console. Use the full update package instead.";
             return null;
         }
 
@@ -171,13 +120,11 @@ namespace CrossCrease
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        void RunPackageInstall(LibraryItem item, List<PkgStep> steps, string gameRoot)
+        void RunPackageInstall(LibraryItem item, Ps4PackageInfo game, string gameRoot)
         {
             var job = new InstallJob { ProfileId = item.Profile.id, CanCancel = true, Phase = "Installing…" };
             installing = job;
             string profileId = item.Profile.id, gameName = item.Profile.name;
-            long grandTotal = 0, pkgBytes = 0;
-            foreach (var step in steps) { grandTotal += Math.Max(1, step.Info.InstallSize); pkgBytes += step.Info.PackageSize; }
             UpdateHero();
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -186,29 +133,22 @@ namespace CrossCrease
                 string partial = null;
                 try
                 {
-                    long before = 0;
                     var lastPaint = DateTime.MinValue;
-                    foreach (var step in steps)
+                    partial = gameRoot + ".partial";
+                    if (Directory.Exists(partial)) Directory.Delete(partial, true);
+                    Ps4Package.Extract(game.Path, partial, delegate(long done, long total)
                     {
-                        partial = step.Target + ".partial";
-                        if (Directory.Exists(partial)) Directory.Delete(partial, true);
-                        var captured = step;
-                        long offset = before;
-                        Ps4Package.Extract(step.Info.Path, partial, delegate(long done, long total)
-                        {
-                            if ((DateTime.UtcNow - lastPaint).TotalMilliseconds < 100 && done < total) return;
-                            lastPaint = DateTime.UtcNow;
-                            job.Fraction = Math.Min(1f, (offset + done) / (float)grandTotal);
-                            job.Phase = job.CancelRequested ? "Cancelling…" : "Installing " + (int)Math.Round(job.Fraction * 100) + "%";
-                            job.Detail = "Unpacking the " + captured.Label + " · " + PackageStore.FormatSize(done) + " of " + PackageStore.FormatSize(total) +
-                                " · you can keep using your PC";
-                            SafeInvoke(ShowProgress);
-                        }, delegate { return job.CancelRequested; });
-                        if (Directory.Exists(step.Target)) Directory.Delete(step.Target, true);
-                        Directory.Move(partial, step.Target);
-                        partial = null;
-                        before += Math.Max(1, step.Info.InstallSize);
-                    }
+                        if ((DateTime.UtcNow - lastPaint).TotalMilliseconds < 100 && done < total) return;
+                        lastPaint = DateTime.UtcNow;
+                        job.Fraction = Math.Min(1f, done / (float)Math.Max(1L, total));
+                        job.Phase = job.CancelRequested ? "Cancelling…" : "Installing " + (int)Math.Round(job.Fraction * 100) + "%";
+                        job.Detail = "Unpacking the game · " + PackageStore.FormatSize(done) + " of " + PackageStore.FormatSize(total) +
+                            " · you can keep using your PC";
+                        SafeInvoke(ShowProgress);
+                    }, delegate { return job.CancelRequested; });
+                    if (Directory.Exists(gameRoot)) Directory.Delete(gameRoot, true);
+                    Directory.Move(partial, gameRoot);
+                    partial = null;
                 }
                 catch (OperationCanceledException) { cancelled = true; }
                 catch (Ps4PackageException ex) { failure = ex.Message; }
@@ -220,7 +160,7 @@ namespace CrossCrease
                 SafeInvoke(delegate
                 {
                     installing = null;
-                    if (failure == null && !cancelled && gameRoot != null) profileLocations[profileId] = gameRoot;
+                    if (failure == null && !cancelled) profileLocations[profileId] = gameRoot;
                     if (failure == null && !cancelled) SaveLocations();
                     LoadProfiles(profileId);
                     if (cancelled) return;
@@ -231,9 +171,9 @@ namespace CrossCrease
                     }
                     var done = ItemById(profileId);
                     bool needsRuntime = done != null && done.MissingPackages.Count > 0;
-                    MessageBox.Show(DialogOwner, gameName + " is installed in\n" + (gameRoot ?? steps[0].Target) + "\n\n" +
+                    MessageBox.Show(DialogOwner, gameName + " is installed in\n" + gameRoot + "\n\n" +
                         "Your .pkg files were not changed. You no longer need them to play, so you can delete them to free up " +
-                        PackageStore.FormatSize(pkgBytes) + "." + (needsRuntime ? "\n\nNext, CrossCrease downloads the files it needs to run the game." : ""),
+                        PackageStore.FormatSize(game.PackageSize) + "." + (needsRuntime ? "\n\nNext, CrossCrease downloads the files it needs to run the game." : ""),
                         gameName + " installed", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     if (needsRuntime) DownloadButtonClicked(done);
                     else OfferShortcut(profileId);
@@ -286,7 +226,7 @@ namespace CrossCrease
         public GameSourceDialog(string gameName, string requiredFile, Color accent)
             : this("Set up " + gameName, "How do you have " + gameName + "?",
                 "Install from .pkg files",
-                "You have the game as .pkg files, for example \"UP0006-CUSA04326…pkg\". CrossCrease unpacks them into a game folder for you. Choose the game and its update together if you have both.",
+                "Choose your base game fPKG. CrossCrease unpacks it into a game folder. Local update packages cannot be installed.",
                 string.IsNullOrWhiteSpace(requiredFile) ? "Select the game folder…" : "Select " + Path.GetFileName(requiredFile) + "…",
                 "The game is already unpacked into a folder" + (string.IsNullOrWhiteSpace(requiredFile) ? "" : " that contains " + Path.GetFileName(requiredFile)) + ".",
                 accent)
@@ -351,17 +291,14 @@ namespace CrossCrease
     sealed class PackageInstallDialog : Form
     {
         public string Folder;
-        readonly bool folderFixed;
         readonly long needed;
         readonly Label folderLabel, spaceLabel;
         readonly FlatButton install;
 
-        public PackageInstallDialog(string gameName, Ps4PackageInfo game, Ps4PackageInfo update, string folder, Color accent)
+        public PackageInstallDialog(string gameName, Ps4PackageInfo game, string folder, Color accent)
         {
             Folder = folder;
-            folderFixed = game == null;
-            if (game != null) needed += game.InstallSize;
-            if (update != null) needed += update.InstallSize;
+            needed = game.InstallSize;
             Text = "Install " + gameName;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
@@ -373,10 +310,9 @@ namespace CrossCrease
             ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 10f);
             int pad = Ui.S(24), width = Ui.S(480), y = pad;
-            Controls.Add(new Label { Text = game != null ? "Install " + gameName : "Install the " + gameName + " update", Font = Ui.HeavyFont(14f), AutoSize = true, Location = new Point(pad - Ui.S(2), y) });
+            Controls.Add(new Label { Text = "Install " + gameName, Font = Ui.HeavyFont(14f), AutoSize = true, Location = new Point(pad - Ui.S(2), y) });
             y += Ui.S(44);
-            if (game != null) y = Line(pad, y, width, "Game", Describe(game));
-            if (update != null) y = Line(pad, y, width, "Update", Describe(update));
+            y = Line(pad, y, width, "Game", Describe(game));
             y += Ui.S(6);
 
             Controls.Add(new Label { Text = "Install to", Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold), AutoSize = true, Location = new Point(pad, y) });
@@ -384,14 +320,11 @@ namespace CrossCrease
             folderLabel = new Label { ForeColor = Ui.Text, Location = new Point(pad, y), MaximumSize = new Size(width, 0), AutoSize = true };
             Controls.Add(folderLabel);
             y += Ui.S(26);
-            if (!folderFixed)
-            {
-                var change = new FlatButton { Kind = ButtonKind.Secondary, Text = "Choose another folder…" };
-                change.SetBounds(pad, y, change.PreferredWidth(), Ui.S(34));
-                change.Click += delegate { ChangeFolder(); };
-                Controls.Add(change);
-                y += Ui.S(46);
-            }
+            var change = new FlatButton { Kind = ButtonKind.Secondary, Text = "Choose another folder…" };
+            change.SetBounds(pad, y, change.PreferredWidth(), Ui.S(34));
+            change.Click += delegate { ChangeFolder(); };
+            Controls.Add(change);
+            y += Ui.S(46);
             spaceLabel = new Label { Location = new Point(pad, y), MaximumSize = new Size(width, 0), AutoSize = true };
             Controls.Add(spaceLabel);
             y += Ui.S(30);

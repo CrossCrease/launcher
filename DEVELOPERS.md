@@ -2,6 +2,16 @@
 
 Build, release and file formats. Players only need the [README](README.md).
 
+## Planned game update downloads
+
+GoFile is the planned host for authorized full update fPKGs. The local picker accepts
+base games only. Game update downloads are not yet enabled. Keep GoFile credentials
+on the server. Match the title and content IDs and verify the download size,
+SHA-256 and expected APP_VER before installation. Only trust packages listed in the CrossCrease catalog. A GoFile URL
+alone does not prove that CrossCrease approved an update. Exclude retail and delta packages. An installed
+update that the player disabled should remain available without downloading
+it again.
+
 ## Build and release
 
 ```powershell
