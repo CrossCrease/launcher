@@ -1,5 +1,16 @@
 # CrossCrease launcher development log
 
+## 2026-12-20 · NHL 17 US delta targets 01.07
+
+Rechecked the SHA-256 recorded below. Built [Orbis](https://github.com/Antti/orbis/tree/aab56fe)
+at aab56fe with the locked CLI dependencies. Both `orbis info <delta.pkg> --sfo`
+and `--json` reported TARGET_APP_VER 01.07, APP_VER 01.08 and VERSION 01.00
+for the CUSA04326 delta. CrossCrease ReadParamSfo on the installed base
+and separate update showed APP_VER 01.00 and 01.08 respectively, both with
+VERSION 01.00. Treat this delta as 01.07 to 01.08 only. The 01.00 base
+does not match. This resolves the earlier metadata question below.
+No installation attempted. Application on 01.07 and EU metadata remain untested.
+
 ## 2026-12-20 · NHL 17 US 01.08 Delta PKG
 
 Tested the separate A0108-V0100-DP.pkg linked by the

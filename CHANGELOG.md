@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Confirmed from NHL 17 US package metadata that the 01.08 delta targets 01.07, excluding a direct upgrade from 01.00.
+
 - Recorded the separate NHL 17 US 01.08 Delta PKG test and the launcher's rejection before base version checks.
 
 - Documented why the official NHL 17 US 01.08 update fails the launcher’s package check even after both pieces are joined.
