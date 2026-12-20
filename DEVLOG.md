@@ -1,5 +1,28 @@
 # CrossCrease launcher development log
 
+## 2026-12-20 · NHL 17 US delta history and installed versions
+
+The [US 01.07 listing](https://orbispatches.com/CUSA04326?v=01.07) linked
+a 7,760,768-byte Delta PKG over HTTP. Local SHA-256 for reproducibility
+`61ee66cd95b4088d29de3f149ee3d82407a6c99594a02264c6a1cec31886ab4d`
+(no independent digest verified). Orbis aab56fe info --sfo and --json
+showed TARGET_APP_VER 01.06 and APP_VER 01.07. Both US deltas matched
+the installed CUSA04326 content ID. Requesting 01.06 returned only the
+01.07 and 01.08 listings. No earlier US dependency was established.
+
+A read-only route check using those two metadata records for starting
+versions 01.00 through 01.08 reached 01.08 from 01.06 via 01.07, or from
+01.07 directly. No path from 01.00 through 01.05 was available. These
+are metadata matches only. No delta installation or EU testing took place.
+
+ReadParamSfo and GameUpdateVersion returned base 01.00 and installed
+update 01.08 on the test machine. Track the selected launch version
+separately. Turning an update off should not trigger a repeat download.
+For future updates validate title and content IDs and installed files,
+require a complete supported route to the recommended version before
+downloading, and recheck APP_VER after each step. If a link is missing,
+offer a compatible full update when available or leave the game untouched.
+
 ## 2026-12-20 · NHL 17 US delta targets 01.07
 
 Rechecked the SHA-256 recorded below. Built [Orbis](https://github.com/Antti/orbis/tree/aab56fe)
