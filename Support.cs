@@ -11,7 +11,7 @@ namespace CrossCrease
     sealed class SupportCard : Control
     {
         const string Heading = "Support CrossCrease";
-        const string Body = "Playing is free. Donations help pay for the servers.";
+        const string Body = "Playing is free. Donations help with development and server costs.";
         const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
 
         readonly Font title = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold), text = new Font("Segoe UI", 9f);
