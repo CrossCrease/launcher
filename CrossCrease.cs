@@ -2668,7 +2668,7 @@ namespace CrossCrease
                     // Just the version: the folder is under Game settings, Game files.
                     hero.Detail = GameVersionText(item) ?? "";
                     var notes = ReleaseNotesFor(item);
-                    if (notes.Count > 0) hero.News = "What's new in " + notes[0].version;
+                    if (notes.Count > 0) hero.News = (item.Profile.app_install == null ? "Runtime notes " : "What's new in ") + notes[0].version;
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))
@@ -2743,7 +2743,7 @@ namespace CrossCrease
                 AddPackageMenuItems(item);
                 AddToggleMenuItems(item);
                 AddChoiceMenuItems(item);
-                if (HasReleaseNotes(item.Profile)) AddMenuItem("What's new…", delegate { ShowGameSettings(item, "news"); });
+                if (HasReleaseNotes(item.Profile)) AddMenuItem(item.Profile.app_install == null ? "Runtime notes…" : "What's new…", delegate { ShowGameSettings(item, "news"); });
                 AddMenuItem(ExistingShortcuts(item.Profile).Count > 0 ? "Update shortcut…" : "Create shortcut…", delegate { ShowShortcutDialog(item, false); });
                 AddMenuItem("Report a problem…", delegate { ShowReportDialog(item, null, null); });
                 menu.Items.Add(new ToolStripSeparator());

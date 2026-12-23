@@ -18,7 +18,7 @@ at display scaling above 100% before shipping. The launcher builds the
 ORBISPatches link from the regional title ID and version. No website
 request is needed to display the notes. Game settings uses the same catalog
 to show the history through the installed version, including earlier
-patches. It matches the game, title ID and content ID independently of
+patches. **Official patch notes** opens the latest entry and tracks expanded versions while the settings window is open. It matches the game, title ID and content ID independently of
 download availability. A missing or mismatched installation has no page.
 
 ### Windows operator access
@@ -149,7 +149,7 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
 }
 ```
 
-`changes` (optional) lists what the last releases changed, newest first, as `version`, a short player-facing `summary` and optionally `date` (`yyyy-MM-dd`). **What's new** (Game settings, and the link beside the version in the library) lists them all; the update prompt shows the ones newer than the installed version. A runtime whose feed is not a CrossCrease feed (Faceoff) gets this list from its GitHub releases instead. Package `url`s may be relative to the feed's final address (after redirects). Package ids and versions may contain only letters, digits, `.`, `_` and `-`. Packages are ZIP files and are extracted as-is into their version folder.
+`changes` (optional) lists what the last releases changed, newest first, as `version`, a short player-facing `summary` and optionally `date` (`yyyy-MM-dd`). **Runtime notes** (**What’s new** for partner apps) lists them all; the update prompt shows the ones newer than the installed version. A runtime whose feed is not a CrossCrease feed (Faceoff) gets this list from its GitHub releases instead. Package `url`s may be relative to the feed's final address (after redirects). Package ids and versions may contain only letters, digits, `.`, `_` and `-`. Packages are ZIP files and are extracted as-is into their version folder.
 
 ## Profile format
 
@@ -190,7 +190,7 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
 - `search_roots` are tried automatically, then the user's saved **Locate game** choice. A saved choice that no longer matches the profile is ignored, so changing a profile's layout falls back to discovery.
 - `package_feed` (optional) is the feed URL. `packages` lists the package ids that must be installed before **Play** is offered.
 - `package_feed_format` (optional) says what `package_feed` points at. Omit it for a CrossCrease feed. `"faceoff_release"` reads a Faceoff `faceoff-release.json` (`tag`, `faceoff_version`, `files` with SHA-256 checksums): it becomes one package with the id `faceoff`, the release ZIP next to that file, installed unchanged. Its size comes from the server, and the release page is the GitHub release of that tag. A launcher that does not know a format says so instead of guessing.
-- `changelog_url` (optional, https only) is the game's page in the public changelog, linked from **What's new** as
+- `changelog_url` (optional, https only) is the game's page in the public changelog, linked from the runtime release notes as
   **Server and launcher changes**.
 - `runtime_name` (optional) is what the setup steps call the download. Default: "CrossCrease runtime".
 - `app_install` (optional) is for a game that runs through a partner's own launcher (NHL 27: Faceoff by Puck Peak). `executable_relative` / `required_file_relative` then name the partner's program (`Faceoff.exe`) and the located folder is the app's folder. **Set up** asks whether the player has the app: **Install <name>** downloads the release named by `feed` (read like `package_feed`, with `feed_format`, for example `"faceoff_release"`), checks its SHA-256 and unpacks it unchanged into a `<name>` folder where the player chooses (`folder` is the suggestion; `free_space_mb` warns when the drive has less free space), then saves that location. **I have <name>: select …** locates an existing install. CrossCrease does not update the app afterwards: it updates itself. `{ "name": "Faceoff", "feed": "https://…/faceoff-release.json", "feed_format": "faceoff_release", "folder": "%USERPROFILE%\\Documents\\CrossCrease\\Faceoff", "description": "…", "free_space_mb": 2048 }`.

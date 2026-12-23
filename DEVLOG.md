@@ -1,5 +1,15 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Expandable official patch notes
+
+From 4e23b25, separated the Official patch notes and Runtime notes labels.
+Game settings opens the newest installed entry by default. Verified with
+isolated NHL 17 and NHL 20 fixtures at 150% layout scale that all version
+headers fit the tested windows, individual rows can open together or close
+independently, and focus returns to the selected row. Switching to runtime
+notes and back preserved the selection. Normal and private builds passed
+the version checks. No change to package delivery or runtime behavior.
+
 ## 2026-12-23 · Installed game patch notes
 
 From f2c0d94, separated the installed-version lookup from download

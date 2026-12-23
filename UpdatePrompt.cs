@@ -97,9 +97,9 @@ namespace CrossCrease
             RichTextBox notes = null;
             if (history != null && history.Count > 0)
             {
-                y = AddText(pad, y + Ui.S(6), width, "PS4 patch notes", Ui.Text, 0);
+                y = AddText(pad, y + Ui.S(6), width, "Official PS4 game patch notes", Ui.Text, 0);
                 notes = new RichTextBox {
-                    AccessibleName = "PS4 patch notes", ReadOnly = true, DetectUrls = false,
+                    AccessibleName = "Official PS4 game patch notes", ReadOnly = true, DetectUrls = false,
                     BackColor = BackColor, ForeColor = Ui.Muted, BorderStyle = BorderStyle.None,
                     ScrollBars = RichTextBoxScrollBars.Vertical, WordWrap = true, Font = Font,
                     Location = new Point(pad, y), Width = width

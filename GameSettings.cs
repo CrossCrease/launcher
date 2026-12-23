@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace CrossCrease
 {
     // One place for everything a player may want to change for a game. Split into short pages with a
-    // menu on the left (Play, Player, Game files, Downloads, Game patch notes, What's new, Cover & shortcut, Help) so it never opens
+    // menu on the left (Play, Player, Game files, Downloads, Official patch notes, Runtime notes, Cover & shortcut, Help) so it never opens
     // as one long list; each menu entry shows where things stand, and it opens on the page that needs
     // attention (game not found, download waiting) or else on Play.
     public sealed partial class MainForm
@@ -46,7 +46,8 @@ namespace CrossCrease
             readonly Timer watcher = new Timer { Interval = 250 };
             readonly Dictionary<string, TextBox> settingBoxes = new Dictionary<string, TextBox>(StringComparer.OrdinalIgnoreCase);
             readonly Dictionary<string, string> typed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            readonly HashSet<string> expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // explanations opened with ⓘ
+            readonly HashSet<string> expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string latestPatch;
             readonly ToolTip tips = new ToolTip { AutoPopDelay = 20000, InitialDelay = 300 };
             string signature, settingsMessage;
             bool settingsMessageIsError;
@@ -187,11 +188,11 @@ namespace CrossCrease
                     pages.Add(new SettingsMenu.Entry("downloads", "Downloads", detail) { Attention = missing.Count > 0 || item.NeedsGameUpdate || available });
                 }
                 if (patches.Count > 0)
-                    pages.Add(new SettingsMenu.Entry("patches", "Game patch notes", "Through " + patches[0].Key));
+                    pages.Add(new SettingsMenu.Entry("patches", "Official patch notes", "Through " + patches[0].Key));
                 if (owner.HasReleaseNotes(profile))
                 {
                     var notes = owner.ReleaseNotesFor(item);
-                    pages.Add(new SettingsMenu.Entry("news", "What's new", notes.Count > 0 ? "Latest: " + notes[0].version : "Release notes"));
+                    pages.Add(new SettingsMenu.Entry("news", profile.app_install == null ? "Runtime notes" : "What's new", notes.Count > 0 ? "Latest: " + notes[0].version : "Release notes"));
                 }
                 pages.Add(new SettingsMenu.Entry("library", "Cover & shortcut", owner.UserCoverPath(profile) != null ? "Your own cover" : "Cover, desktop shortcut"));
                 pages.Add(new SettingsMenu.Entry("help", "Help", profile.credits != null ? "Report a problem, credits" : "Report a problem"));
@@ -654,11 +655,44 @@ namespace CrossCrease
 
             void AddPatchNotes(LibraryItem item, List<KeyValuePair<string, string[]>> patches)
             {
-                Heading("Game patch notes", owner.GameVersionText(item));
+                Heading("Official PS4 game patch notes", owner.GameVersionText(item));
+                if (latestPatch != patches[0].Key)
+                {
+                    latestPatch = patches[0].Key;
+                    expanded.Add("patch:" + latestPatch);
+                }
                 foreach (var entry in patches)
                 {
-                    Heading("Version " + entry.Key, null);
-                    Value(string.Join(Environment.NewLine, entry.Value), Ui.Muted);
+                    string key = "patch:" + entry.Key;
+                    bool open = expanded.Contains(key);
+                    string title = "Version " + entry.Key;
+                    var row = new System.Windows.Forms.Button {
+                        Name = key, Text = (open ? "−    " : "+    ") + title,
+                        AccessibleName = title + (open ? ", expanded" : ", collapsed"),
+                        TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat,
+                        ForeColor = Ui.Text, BackColor = open ? Color.FromArgb(43, 50, 62) : Color.FromArgb(32, 37, 46),
+                        Padding = new Padding(Ui.S(10), 0, 0, 0), Cursor = Cursors.Hand,
+                        Bounds = new Rectangle(Pad, y, ContentWidth, Ui.S(32))
+                    };
+                    row.FlatAppearance.BorderSize = 0;
+                    row.FlatAppearance.MouseOverBackColor = Color.FromArgb(53, 61, 75);
+                    row.Click += delegate
+                    {
+                        if (!expanded.Remove(key)) expanded.Add(key);
+                        Rebuild();
+                        var current = content.Controls[key];
+                        if (current == null) return;
+                        current.Focus();
+                        if (!open && current.Top > content.ClientSize.Height / 2)
+                            content.AutoScrollPosition = new Point(0, current.Top - content.AutoScrollPosition.Y - Ui.S(8));
+                    };
+                    content.Controls.Add(row);
+                    y += row.Height + Ui.S(4);
+                    if (open)
+                    {
+                        Value(string.Join(Environment.NewLine, entry.Value), Ui.Muted);
+                        y += Ui.S(6);
+                    }
                 }
             }
 
@@ -668,7 +702,7 @@ namespace CrossCrease
                 var profile = item.Profile;
                 var app = profile.app_install;
                 string runtime = app != null ? app.name : string.IsNullOrWhiteSpace(profile.runtime_name) ? profile.name + " runtime" : profile.runtime_name;
-                Heading("What's new", "What each release of " + (app != null ? runtime : "the " + runtime) + " changed.");
+                Heading(app == null ? "CrossCrease runtime notes" : "What's new", "What each release of " + (app != null ? runtime : "the " + runtime) + " changed.");
                 var notes = owner.ReleaseNotesFor(item);
                 string releases = ReleaseNotes.ReleasesPage(MainForm.RuntimeFeed(profile));
                 string installed = owner.InstalledRuntimeVersion(item);

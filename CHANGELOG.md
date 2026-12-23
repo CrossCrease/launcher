@@ -4,7 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- Reread installed game updates under Game settings → Game patch notes. The settings menu adapts to shorter windows so every page stays accessible.
+- Expand individual versions under Official patch notes in Game settings. The newest installed entry opens automatically. CrossCrease changes are listed separately under Runtime notes.
+
+- Reread installed game updates under Game settings → Official patch notes. The settings menu adapts to shorter windows so every page stays accessible.
 
 - Game updates now show a scrollable history of all available PS4 patch notes since your installed version, newest first.
 
