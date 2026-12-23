@@ -4,7 +4,7 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- Added an in-launcher game update preview for NHL 17 US 01.08 with download progress, cancellation and package verification. Live delivery is pending.
+- Added an in-launcher game update preview for NHL 17 US 01.08 with download progress, cancellation and package verification. The live GoFile transfer passed an isolated installation test. Public delivery is pending.
 
 - Local .pkg installation now accepts only the base game. Existing update folders remain available. CrossCrease game update downloads are still in development.
 

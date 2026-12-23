@@ -1,11 +1,26 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Live GoFile download verified for NHL 17 US
+
+Tested the build.ps1 launcher assembly at d8dd1bc with the owner's temporary
+Premium direct file link. The test supplied only the unpublished CrossCrease
+descriptor in memory. GameUpdate.Install fetched the actual GoFile response
+over HTTPS without browser cookies or an account token. All 5,115,346,944
+bytes passed the embedded catalog SHA-256 check for CUSA04326 01.08.
+
+The isolated base used the US 01.00 SFO and an empty eboot marker. All
+41 extracted files matched their installed 01.08 counterparts by SHA-256.
+The same six extra package metadata files noted below were absent. Base
+metadata was unchanged, no partial directory remained and the launcher
+stopped offering the update. No game was launched. Production descriptor
+hosting, API link renewal and the interactive download remain untested.
+
 ## 2026-12-23 · GoFile game update preview
 
 Based on 9fd56e2. The supplied GoFile API content request returned error-token.
 Without cookies the web URL redirected to 3,407 bytes of HTML. The official
 API requires Premium for file metadata and direct links. No account token
-or link was put in the client. The GoFile object remains unverified.
+or link was put in the client. This first test used a local copy.
 
 Orbis info on the local US full fPKG reported cumulative patch, CUSA04326,
 gp and APP_VER 01.08. Catalog size and SHA-256 came from that local file.
