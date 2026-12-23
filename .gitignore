@@ -9,3 +9,5 @@ obj/
 .vs/
 # Never commit user data: game files, covers, saves, local feeds
 *.pkg
+*.dpapi
+__pycache__/

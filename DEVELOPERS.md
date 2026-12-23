@@ -9,6 +9,22 @@ and regional title ID. Verify its content ID, APP_VER, exact byte count and
 SHA-256 against the original before building. Changing approved bytes requires
 a rebuild. Rotating the delivery URL does not. Local imports stay base-only.
 
+### Windows operator access
+
+Run `./tools/gofile.ps1 -Setup` in PowerShell on a trusted Windows PC with
+Python 3.10+ and GoFile Premium. Enter the token in the masked prompt.
+After account verification, the script saves it using Windows DPAPI under
+`%LOCALAPPDATA%\CrossCrease-Operator`. Processes running as the same
+Windows user can access this credential. Keep this account private.
+
+- Run `./tools/gofile.ps1` to search recursively for .pkg files and list their names, sizes in bytes and file UUIDs. No files are downloaded or published.
+- Use `./tools/gofile.ps1 -Title TITLE_ID -FileId FILE_UUID -OutputDirectory PRIVATE_OUTPUT_DIR` to create one expiring descriptor for an approved package.
+- Run setup again to replace the credential. Use `-Forget` to remove the local copy. Revocation is separate in GoFile.
+
+The launcher and server never read this Windows credential. The server
+uses its own service credential. Package filenames alone cannot establish
+compatibility or authorize a catalog entry.
+
 For authorized packages, use a trusted operator machine with Python 3.10+
 and a Premium account. Supply GOFILE_TOKEN through the operator environment
 only. Run `python tools/gofile_link.py TITLE_ID FILE_UUID PRIVATE_OUTPUT_DIR`
@@ -180,7 +196,7 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
 - `on_change` (optional, on a setting) runs a program when the player changes a saved value, for example to rename an online ID on the server. Saving then shows a dialog with `title`, a primary button `action_label` (with `action_note`) that runs the program, a button `skip_label` (with `skip_note`, default **Just save**) that only saves, and Cancel. Labels and notes may use `{previous}` and `{value}`. `executable` and `arguments_template` work like a launch's, also with `{previous}` and `{value}`; `{setting:<id>}` and secret environment variables see the values being saved. The program runs hidden for at most 60 seconds. Exit code 0 means success and saves; otherwise nothing is saved. Its last line of output is shown to the player either way. It is only offered when the earlier value was valid.
 - `required_game_version` (optional) pins Play to a PS4 APP_VER. Set it alongside `package_install.title_ids`, omit the game update toggle and use a runtime that loads updates by default. Previous toggle preferences are ignored. NHL 17 requires 01.08 for both regions. Update the profile and regional catalog entries together. Run `python tools/test_game_version.py dist` after building.
 - `toggles` (optional) are per-game on/off choices, shown in **Game settings** and the right-click menu. Each has an `id`, `label`, `description` and `default`. `revision` (optional, default 0) resets everyone's saved choice to `default` once: a saved value only counts if it was saved under the same revision, so raise it when changing a toggle's default for existing players. `arguments_on` / `arguments_off` are appended to the launch command. `launches` lists the launches it applies to (`"play"` is the main Play button; other values are `launch_options` ids). `"requires": "game_update"` only offers the toggle when an update folder (`<game folder>-UPDATE` or `-patch`) exists. NHL 20 uses this for **Start with the game update** (off adds `-BaseOnly`).
-- `choices` (optional) are per-game choices between several values, shown as drop-down lists under **Game options** in **Game settings** and as submenus in the right-click menu. Each has an `id`, `label`, `description`, `default` (an option's `value`; the first option if missing) and `options`, a list of `{ "value": …, "label": …, "arguments": … }`, each with an optional `minimum_versions` of its own for an option added later (with an older package that option cannot be picked, is listed with a hint to update, and the default option is used instead); the chosen option's `arguments` are appended to the launch command (keep the default option's empty so older runtimes are not affected). `revision` and `launches` work as for toggles. `minimum_versions` (optional, like the profile's) names the oldest installed package versions that understand the arguments: with an older package the choice is shown disabled with a hint to update, and the default option is used. The choice is saved as `choice:<id>` in the game's `settings.json`. NHL 20 uses this for **Render resolution** (720p, 900p, 1080p, 1440p; 720p needs runtime 0.4.11) and **Frame rate** (60, 120).
+- `choices` (optional) are per-game choices between several values, shown as drop-down lists under **Game options** in **Game settings** and as submenus in the right-click menu. Each has an `id`, `label`, `description`, `default` (an option's `value`; the first option if missing) and `options`, a list of `{ "value": …, "label": …, "arguments": … }`, each with an optional `minimum_versions` of its own for an option added later (with an older package that option cannot be picked, is listed with a hint to update, and the default option is used instead); the chosen option's `arguments` are appended to the launch command (keep the default option's empty so older runtimes are not affected). `revision` and `launches` work as for toggles. `minimum_versions` (optional, like the profile's) names the oldest installed package versions that understand the arguments: with an older package the choice is shown disabled with a hint to update, and the default option is used. The choice is saved as `choice:<id>` in the game's `settings.json`. NHL 17 uses this for **Render resolution** (720p, 900p, 1080p, 1440p; 720p needs runtime 0.4.11) and **Frame rate** (60, 120).
 - Paths and argument templates support Windows environment variables and these tokens:
   - `{launcher}`: the launcher folder.
   - `{profile}`: the folder of the profile file, for files that come with the profile, such as a start script.

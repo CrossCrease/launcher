@@ -1,5 +1,15 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Operator inventory
+
+From 8f13eb7, added Windows DPAPI storage for the operator credential.
+The GoFile account lookup supplies the root folder for recursive .pkg
+search. Seven simulated provider checks passed, including output filtering
+and verification without enumeration. With a disposable credential and
+mock Python command, tested decryption, environment restoration and local
+removal. Neither operator scripts nor credentials ship in the build.
+Corrected the resolution example in the profile reference back to NHL 17.
+
 ## 2026-12-23 · Required game version
 
 From eecf54a, checked the NHL 17 starter's BaseOnly switch and runtime
