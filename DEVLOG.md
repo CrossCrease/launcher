@@ -1,5 +1,15 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Required game version
+
+From eecf54a, checked the NHL 17 starter's BaseOnly switch and runtime
+overlay lookup in fs.cpp. The launcher now omits that toggle for NHL 17
+and checks metadata before launch. The local US base 01.00 and sibling
+01.08 passed the built assembly check. Synthetic fixtures covered missing,
+older, newer, wrong-region and incomplete overlays, the legacy suffix,
+a matching EU pair and unchanged NHL 20 behavior. Reviewed the required
+prompt at 150% scale. No gameplay or EU download tested.
+
 ## 2026-12-23 · Private endpoint and actual launcher
 
 From 97dc105, installed the private Unix socket service with a temporary

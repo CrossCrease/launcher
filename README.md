@@ -30,9 +30,11 @@ Needs Windows 10 or 11. The launcher updates itself.
 
 When a runtime update is available, select **Update…**. Choose **Update only** to install it. The game stays closed until you select **Play** or use the shortcut again.
 
-**Play** starts the base game (1.00). To use an installed update, turn on **Start with the game update** in **Game settings**. NHL 20 cannot play online with its update.
+**NHL 17** requires 01.08. Play and shortcuts automatically use the matching installed update, even if you previously turned it off. If the update is missing, install it before playing.
 
-**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version and size, then choose **Update only**. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. The button is hidden if 01.08 is already installed, even when disabled. This update is optional. Public downloads are not enabled.
+**NHL 20** starts the base game (1.00). To use an installed update, turn on **Start with the game update** in **Game settings**. NHL 20 cannot play online with its update.
+
+**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version and size, then choose **Update only**. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. The EU edition (CUSA04330) requires an existing matching update. EU and public downloads are unavailable.
 
 **NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
 
@@ -65,7 +67,7 @@ With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops
 | Not enough space | Free up space (about the size of the `.pkg` files) or choose another drive. |
 | Cannot reach the download server | Check your connection and press **F5**. Installed games still start. |
 | Failed integrity check | Nothing was installed. Try again. |
-| Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with **Start with the game update** on. |
+| Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with matching game and region. For NHL 20, enable **Start with the game update**. |
 | NHL 17 does not start | Right-click the cover and choose **Report a problem…**. Logs are in `%LOCALAPPDATA%\CrossCrease\games\nhl17`. |
 
 ## Developers

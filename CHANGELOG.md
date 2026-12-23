@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- NHL 17 requires 01.08 and uses it automatically on Play and shortcuts, including for players who previously disabled updates.
+
 - Added a private game update endpoint with automatic GoFile link generation and renewal, plus an isolated launcher build for testing it over SSH.
 - Optional game updates appear in the library and Downloads alongside runtime updates, with the same Update only dialog and progress display.
 

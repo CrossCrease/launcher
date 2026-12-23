@@ -183,8 +183,8 @@ namespace CrossCrease
                     List<string> missing, updates;
                     DownloadState(item, out missing, out updates);
                     bool available = updates.Count > 0 || owner.AvailableGameUpdate(item) != null;
-                    string detail = owner.IsInstalling(item) ? "Installing…" : missing.Count > 0 ? "Download needed" : available ? "Update available" : "Up to date";
-                    pages.Add(new SettingsMenu.Entry("downloads", "Downloads", detail) { Attention = missing.Count > 0 || available });
+                    string detail = owner.IsInstalling(item) ? "Installing…" : missing.Count > 0 ? "Download needed" : item.NeedsGameUpdate ? "Update required" : available ? "Update available" : "Up to date";
+                    pages.Add(new SettingsMenu.Entry("downloads", "Downloads", detail) { Attention = missing.Count > 0 || item.NeedsGameUpdate || available });
                 }
                 if (owner.HasReleaseNotes(profile))
                 {
@@ -578,6 +578,7 @@ namespace CrossCrease
                 PlaceButtons(buttons.ToArray(), false);
 
                 var gameUpdate = owner.AvailableGameUpdate(item);
+                if (gameUpdate == null && item.NeedsGameUpdate) Heading("Game update required", MissingGameUpdate(item));
                 if (gameUpdate != null)
                 {
                     Heading("Game update", owner.GameVersionText(item) + " → " + gameUpdate.version);

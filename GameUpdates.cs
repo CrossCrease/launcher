@@ -35,6 +35,31 @@ namespace CrossCrease
                 sfo.ContainsKey("CATEGORY") && sfo["CATEGORY"] == category && sfo.ContainsKey("APP_VER");
         }
 
+        internal static bool Required(LibraryItem item)
+        {
+            string target = item.Profile.required_game_version;
+            if (!item.GameFound || string.IsNullOrEmpty(target)) return false;
+            if (string.IsNullOrWhiteSpace(item.Root)) return true;
+            string root = item.Root.TrimEnd(Path.DirectorySeparatorChar);
+            var info = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
+            string id, cid;
+            var options = item.Profile.package_install;
+            if (info == null || !info.TryGetValue("TITLE_ID", out id) ||
+                !info.TryGetValue("CONTENT_ID", out cid) || string.IsNullOrWhiteSpace(cid) ||
+                options == null || options.title_ids == null || Array.IndexOf(options.title_ids, id) < 0)
+                return true;
+
+            var expected = new GameUpdate { title = id, content = cid };
+            Version installed, required;
+            if (!expected.Matches(info, "gd") || !Version.TryParse(info["APP_VER"], out installed) ||
+                !Version.TryParse(target, out required)) return true;
+            string folder = Directory.Exists(root + "-UPDATE") ? root + "-UPDATE" : root + "-patch";
+            if (!Directory.Exists(folder)) return installed != required;
+            var patch = MainForm.ReadParamSfo(Path.Combine(folder, "sce_sys", "param.sfo"));
+            return !expected.Matches(patch, "gp") || patch["APP_VER"] != target ||
+                !File.Exists(Path.Combine(folder, "eboot.bin"));
+        }
+
         internal bool CanInstall(string root)
         {
             var current = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
@@ -126,11 +151,19 @@ namespace CrossCrease
 
     public sealed partial class MainForm
     {
+        static string MissingGameUpdate(LibraryItem item)
+        {
+            return item.Profile.name + " requires " + item.Profile.required_game_version +
+                ". Check your game folder. No matching download is available for this installation.";
+        }
+
         GameUpdate AvailableGameUpdate(LibraryItem item)
         {
             if (!item.GameFound || !CanInstallFromPackage(item.Profile) || string.IsNullOrEmpty(item.Root)) return null;
             foreach (var update in GameUpdate.Catalog)
-                if (update.game == item.Profile.id && update.CanInstall(item.Root.TrimEnd(Path.DirectorySeparatorChar))) return update;
+                if (update.game == item.Profile.id &&
+                    (string.IsNullOrEmpty(item.Profile.required_game_version) || update.version == item.Profile.required_game_version) &&
+                    update.CanInstall(item.Root.TrimEnd(Path.DirectorySeparatorChar))) return update;
             return null;
         }
 
@@ -142,7 +175,7 @@ namespace CrossCrease
             string caption = item.Profile.name + " " + update.version;
             string summary = GameVersionText(item) + " → " + update.version + " (" + PackageStore.FormatSize(update.size) +
                 "). Your base game, saves and launch settings will stay in place.";
-            using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, new string[0], null, item.Accent, true))
+            using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, new string[0], null, item.Accent, string.IsNullOrEmpty(item.Profile.required_game_version)))
                 if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
             var job = new InstallJob { ProfileId = item.Profile.id, CanCancel = true, Phase = "Checking game update…" };
             installing = job;
@@ -173,8 +206,9 @@ namespace CrossCrease
                 SafeInvoke(delegate
                 {
                     installing = null;
+                    playVersions.Remove(item.Profile.id + "|" + item.Root);
                     LoadProfiles(item.Profile.id);
-                    if (!stopped) MessageBox.Show(DialogOwner, error ?? (caption + " installed. Check Start with the game update in Game settings."),
+                    if (!stopped) MessageBox.Show(DialogOwner, error ?? (caption + (UpdateToggle(item.Profile) == null ? " installed. Play will use it automatically." : " installed. Check Game settings to enable it.")),
                         "CrossCrease game update", MessageBoxButtons.OK, error == null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 });
             });
