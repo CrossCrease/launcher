@@ -75,10 +75,16 @@ namespace CrossCrease
         // Unpacks the package into destination (created if needed). progress receives (done, total) bytes.
         public static void Extract(string path, string destination, Action<long, long> progress, Func<bool> cancelled)
         {
-            using (var reader = new Reader(path))
+            Extract(path, destination, progress, cancelled, null);
+        }
+
+        internal static void Extract(string path, string destination, Action<long, long> progress, Func<bool> cancelled, GameUpdate update)
+        {
+            using (var reader = new Reader(path, update != null))
             {
-                reader.ReadHeader();
-                reader.BaseGameSfo();
+                reader.ReadHeader(update != null);
+                if (update == null) reader.BaseGameSfo();
+                else update.ValidatePackage(reader.ContentId, reader.ParamSfo());
                 reader.ReadKeys();
                 reader.OpenImage();
                 var files = reader.ListFiles();
@@ -137,9 +143,10 @@ namespace CrossCrease
             readonly byte[] sectorTweaks = new byte[Sector];
             public readonly List<string> Folders = new List<string>();
 
-            public Reader(string path)
+            public Reader(string path, bool lockedDownload = false)
             {
-                stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
+                stream = new FileStream(path, FileMode.Open, FileAccess.Read, lockedDownload ? FileShare.ReadWrite : FileShare.Read,
+                    1 << 20, FileOptions.SequentialScan);
                 FileLength = stream.Length;
             }
 
@@ -168,7 +175,7 @@ namespace CrossCrease
             static uint Be32(byte[] b, int o) { return (uint)(b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]); }
             static long Be64(byte[] b, int o) { return (long)((ulong)Be32(b, o) << 32 | Be32(b, o + 4)); }
 
-            public void ReadHeader()
+            public void ReadHeader(bool approvedUpdate = false)
             {
                 if (FileLength < 0x1000) throw new Ps4PackageException("This file is too small to be a PS4 game package.");
                 var header = ReadAt(0, 0x1000);
@@ -178,7 +185,9 @@ namespace CrossCrease
                 uint contentFlags = Be32(header, 0x78);
                 uint contentType = Be32(header, 0x74);
                 const uint patchFlag = 0x40000000;
-                if (contentType == 0x1E || contentType == 0x04 || (contentFlags & patchFlag) != 0)
+                if (approvedUpdate && (contentType != 0x1A || (contentFlags & 0x41000000) != patchFlag))
+                    throw new Ps4PackageException("Expected a full game update.");
+                if (!approvedUpdate && (contentType == 0x1E || contentType == 0x04 || (contentFlags & patchFlag) != 0))
                     throw new Ps4PackageException("Local update packages cannot be installed. Choose the base game fPKG.");
                 pfsImageOffset = Be64(header, 0x410);
                 pfsImageSize = Be64(header, 0x418);
@@ -217,7 +226,7 @@ namespace CrossCrease
                 return sfo;
             }
 
-            Dictionary<string, string> ParamSfo()
+            public Dictionary<string, string> ParamSfo()
             {
                 var entry = Entry(0x1000);
                 if (entry == null || entry.Size == 0 || entry.Size > 1024 * 1024 || (entry.Flags1 & 0x80000000) != 0) return null;

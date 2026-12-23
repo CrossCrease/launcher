@@ -2,15 +2,33 @@
 
 Build, release and file formats. Players only need the [README](README.md).
 
-## Planned game update downloads
+## Game update preview
 
-GoFile is the planned host for authorized full update fPKGs. The local picker accepts
-base games only. Game update downloads are not yet enabled. Keep GoFile credentials
-on the server. Match the title and content IDs and verify the download size,
-SHA-256 and expected APP_VER before installation. Only trust packages listed in the CrossCrease catalog. A GoFile URL
-alone does not prove that CrossCrease approved an update. Exclude retail and delta packages. An installed
-update that the player disabled should remain available without downloading
-it again.
+The build embeds `game-updates.json`. Add one approved full update per game
+and regional title ID. Verify its content ID, APP_VER, exact byte count and
+SHA-256 against the original before building. Changing approved bytes requires
+a rebuild. Rotating the delivery URL does not. Local imports stay base-only.
+
+For authorized packages, use a trusted operator machine with Python 3.10+
+and a Premium account. Supply GOFILE_TOKEN through the operator environment
+only. Run `python tools/gofile_link.py TITLE_ID FILE_UUID PRIVATE_OUTPUT_DIR`
+using the individual file's UUID and an existing directory outside Git.
+The [GoFile API](https://gofile.io/api) returns an expiring direct link.
+The tool checks the file size and writes a descriptor named after the pinned
+lowercase SHA-256. It does not publish it. Run `python -B tools/test_gofile_link.py`
+to check the provider integration with simulated responses.
+
+After deployment approval, serve the descriptor at
+`https://crosscrease.com/game-updates/<sha256>.json` without redirects or caching.
+It contains a directLink string and expireTime (Unix seconds). Anyone who
+can access this URL can use the link until it expires. Refresh before 24 hours
+and retire old links within GoFile's limits. Keep descriptors out of Git and logs.
+No renewal job or live endpoint is deployed in this preview.
+
+The launcher verifies the package before extraction, rechecks the staged SFO,
+and preserves any replaced update in a sibling folder suffixed .previous-GUID.
+Allow room for both the download and extracted files. Alternate -patch layouts
+are skipped. The download does not change the player's launch toggle.
 
 ## Build and release
 

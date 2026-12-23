@@ -10,7 +10,7 @@ A Windows launcher for CrossCrease's NHL games. It downloads and updates what ea
 | NHL 20 (PS4) | Early: may not run properly yet; online play on the base game |
 | NHL 27 | Through [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) by [Puck Peak](https://gg.puckpeak.com), with online play |
 
-**You need your own copy of each game.** CrossCrease never provides game files, firmware, keys or saves.
+**You need your own copy of each base game.** CrossCrease does not provide base games, firmware, console keys or saves.
 
 ## Install
 
@@ -30,7 +30,9 @@ Needs Windows 10 or 11. The launcher updates itself.
 
 When a runtime update is available, select **Update…**. Choose **Update only** to install it. The game stays closed until you select **Play** or use the shortcut again.
 
-**Play** starts the base game (1.00). To use an installed update, turn on **Start with the game update** in **Game settings**; NHL 20 cannot play online with it.
+**Play** starts the base game (1.00). To use an installed update, turn on **Start with the game update** in **Game settings**. NHL 20 cannot play online with its update.
+
+**Game update preview** — For NHL 17 US (CUSA04326), open **Game settings → Game files → Download game update 01.08**. The launcher checks the download and installs it beside your base game. You can cancel while it runs. The button is hidden if 01.08 is already installed. This branch is for testing and the live download has not been enabled yet.
 
 **NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
 
@@ -59,7 +61,7 @@ With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops
 | Problem | Fix |
 | --- | --- |
 | Cover still says **Set up** | Select it; the bar above the library names the missing step. |
-| Local package rejected | Choose a PC/homebrew base game fPKG. The launcher accepts game updates only from CrossCrease. Game update downloads are not available yet. |
+| Local package rejected | Choose a PC/homebrew base game fPKG. The launcher accepts game updates only from CrossCrease. |
 | Not enough space | Free up space (about the size of the `.pkg` files) or choose another drive. |
 | Cannot reach the download server | Check your connection and press **F5**. Installed games still start. |
 | Failed integrity check | Nothing was installed. Try again. |

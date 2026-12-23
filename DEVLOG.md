@@ -1,5 +1,28 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · GoFile game update preview
+
+Based on 9fd56e2. The supplied GoFile API content request returned error-token.
+Without cookies the web URL redirected to 3,407 bytes of HTML. The official
+API requires Premium for file metadata and direct links. No account token
+or link was put in the client. The GoFile object remains unverified.
+
+Orbis info on the local US full fPKG reported cumulative patch, CUSA04326,
+gp and APP_VER 01.08. Catalog size and SHA-256 came from that local file.
+Ran build.ps1 and exercised the built assembly with local HTTP substitutes
+for the descriptor and file requests, a copy of the real 01.00 SFO and an
+empty eboot marker. Both runs transferred 5,115,346,944 bytes and installed
+01.08. Eligibility changed from true to false. All 41 extracted files
+matched the existing update by SHA-256. The reference has six additional
+sce_sys package metadata files skipped by ExtractSystemFiles.
+
+Rechecked the second transfer with an exclusive writer held through extraction.
+Simulated web links, cross-host redirects outside GoFile, HTML, truncation
+and bad hashes failed without leaving a staged update. Local inspection
+accepted the real base fPKG and blocked the full patch. Reviewed the game
+update button at 2x offscreen. No game launched. Live delivery, EU packages,
+older-update replacement and interactive high-DPI testing remain unverified.
+
 ## 2026-12-20 · Reserve package updates for CrossCrease
 
 On game-updates from b252385, removed the local update and combined

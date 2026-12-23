@@ -55,6 +55,13 @@ namespace CrossCrease
                 var install = MenuEntry("Install from .pkg files…", delegate { InstallFromPackage(item); });
                 install.Enabled = installing == null;
                 entries.Add(install);
+                var update = AvailableGameUpdate(item);
+                if (update != null)
+                {
+                    var download = MenuEntry("Download game update " + update.version + "…", delegate { BeginGameUpdate(item); });
+                    download.Enabled = installing == null;
+                    entries.Add(download);
+                }
             }
             var reset = MenuEntry("Use automatic detection", delegate { ResetGameLocation(item); });
             reset.Enabled = HasSavedLocation(item.Profile);
@@ -210,7 +217,7 @@ namespace CrossCrease
             return string.IsNullOrWhiteSpace(a) ? b : a + " · " + b;
         }
 
-        static Dictionary<string, string> ReadParamSfo(string path)
+        internal static Dictionary<string, string> ReadParamSfo(string path)
         {
             try
             {

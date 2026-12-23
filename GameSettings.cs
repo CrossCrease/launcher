@@ -342,7 +342,7 @@ namespace CrossCrease
                 var app = item.Profile.app_install;
                 Heading(string.IsNullOrWhiteSpace(item.Profile.location_title) ? "Game files" : item.Profile.location_title,
                     string.IsNullOrWhiteSpace(item.Profile.location_description)
-                        ? "Where your copy of " + item.Profile.name + " is. CrossCrease never downloads game files." : item.Profile.location_description);
+                        ? "Where your copy of " + item.Profile.name + " is. You supply the base game." : item.Profile.location_description);
                 string relative = MainForm.GameFileRelative(item.Profile);
                 if (item.GameFound)
                 {
@@ -373,6 +373,17 @@ namespace CrossCrease
                         delegate { if (owner.InstallFromPackage(Item)) Close(); });
                     install.Enabled = owner.installing == null;
                     buttons.Add(install);
+                }
+                if (relative != null)
+                {
+                    var update = owner.AvailableGameUpdate(item);
+                    if (update != null)
+                    {
+                        var download = Button("Download game update " + update.version + "…", ButtonKind.Primary, item.Accent,
+                            delegate { if (owner.BeginGameUpdate(Item)) Close(); });
+                        download.Enabled = owner.installing == null;
+                        buttons.Add(download);
+                    }
                 }
                 if (relative != null)
                     buttons.Add(Button("Select " + Path.GetFileName(relative) + "…", item.GameFound || owner.CanInstallFromPackage(item.Profile) || app != null ? ButtonKind.Secondary : ButtonKind.Primary, item.Accent,

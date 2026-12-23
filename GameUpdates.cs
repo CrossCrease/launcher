@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace CrossCrease
+{
+    // Only the delivery address can change remotely. Package identity is pinned at build time.
+    internal sealed class GameUpdate
+    {
+        public string game { get; set; }
+        public string title { get; set; }
+        public string content { get; set; }
+        public string version { get; set; }
+        public long size { get; set; }
+        public string sha256 { get; set; }
+
+        internal static readonly GameUpdate[] Catalog = ReadCatalog();
+
+        static GameUpdate[] ReadCatalog()
+        {
+            using (var stream = typeof(GameUpdate).Assembly.GetManifestResourceStream("CrossCrease.GameUpdates.json"))
+            using (var reader = new StreamReader(stream))
+                return new JavaScriptSerializer().Deserialize<GameUpdate[]>(reader.ReadToEnd());
+        }
+
+        bool Matches(Dictionary<string, string> sfo, string category)
+        {
+            return sfo != null && sfo.ContainsKey("TITLE_ID") && sfo["TITLE_ID"] == title &&
+                sfo.ContainsKey("CONTENT_ID") && sfo["CONTENT_ID"] == content &&
+                sfo.ContainsKey("CATEGORY") && sfo["CATEGORY"] == category && sfo.ContainsKey("APP_VER");
+        }
+
+        internal bool CanInstall(string root)
+        {
+            var current = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
+            Version installed;
+            if (!Matches(current, "gd") || !Version.TryParse(current["APP_VER"], out installed) ||
+                !File.Exists(Path.Combine(root, "eboot.bin"))) return false;
+            if (Directory.Exists(root + "-patch")) return false;
+            if (Directory.Exists(root + "-UPDATE"))
+            {
+                var old = MainForm.ReadParamSfo(Path.Combine(root + "-UPDATE", "sce_sys", "param.sfo"));
+                Version previous;
+                if (!Matches(old, "gp") || !Version.TryParse(old["APP_VER"], out previous) || previous < installed)
+                    return false;
+                installed = previous;
+            }
+            return installed < new Version(version);
+        }
+
+        internal void ValidatePackage(string id, Dictionary<string, string> sfo)
+        {
+            if (id != content || !Matches(sfo, "gp") || sfo["APP_VER"] != version)
+                throw new PackageException("The update does not match your game and version.");
+        }
+
+        internal static bool GoFileHost(Uri uri)
+        {
+            return uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+                uri.IdnHost.EndsWith(".gofile.io", StringComparison.OrdinalIgnoreCase);
+        }
+
+        Uri Resolve()
+        {
+            var endpoint = new Uri("https://crosscrease.com/game-updates/" + sha256 + ".json");
+            Uri ignored, link;
+            var bytes = PackageStore.Download(endpoint, out ignored, u => u == endpoint);
+            var data = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(bytes));
+            string url;
+            if (data == null || !data.TryGetValue("directLink", out url) ||
+                !Uri.TryCreate(url, UriKind.Absolute, out link) || !GoFileHost(link) ||
+                !link.AbsolutePath.StartsWith("/download/direct/", StringComparison.Ordinal))
+                throw new PackageException("The game update is unavailable. Try again later.");
+            return link;
+        }
+
+        internal void Install(string root, PackageStore.ProgressHandler progress, Func<bool> cancelled, Func<bool> running)
+        {
+            if (!CanInstall(root) || running()) throw new PackageException("Check the installed game and close it before updating.");
+            var link = Resolve();
+            string target = root + "-UPDATE";
+            string work = target + ".partial-" + Guid.NewGuid().ToString("N");
+            string file = Path.Combine(work, "update.pkg");
+            string stage = Path.Combine(work, "unpacked");
+            Directory.CreateDirectory(work);
+            try
+            {
+                if (cancelled()) throw new OperationCanceledException();
+                PackageStore.DownloadVerified(link, file, new FeedPackage { size = size, sha256 = sha256 },
+                    progress, GoFileHost, delegate
+                    {
+                        if (cancelled()) throw new OperationCanceledException();
+                        Ps4Package.Extract(file, stage, (done, total) => progress(done, total, "Installing"), cancelled, this);
+                    });
+                ValidatePackage(content, MainForm.ReadParamSfo(Path.Combine(stage, "sce_sys", "param.sfo")));
+                if (cancelled()) throw new OperationCanceledException();
+                if (running() || !CanInstall(root)) throw new PackageException("The game is running or its files have changed. Close it and retry.");
+                string backup = target + ".previous-" + Guid.NewGuid().ToString("N");
+                bool replace = Directory.Exists(target);
+                if (replace) Directory.Move(target, backup);
+                try { Directory.Move(stage, target); }
+                catch
+                {
+                    if (replace && !Directory.Exists(target)) Directory.Move(backup, target);
+                    throw;
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(work, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+
+    public sealed partial class MainForm
+    {
+        GameUpdate AvailableGameUpdate(LibraryItem item)
+        {
+            if (!item.GameFound || !CanInstallFromPackage(item.Profile) || string.IsNullOrEmpty(item.Root)) return null;
+            foreach (var update in GameUpdate.Catalog)
+                if (update.game == item.Profile.id && update.CanInstall(item.Root.TrimEnd(Path.DirectorySeparatorChar))) return update;
+            return null;
+        }
+
+        bool BeginGameUpdate(LibraryItem item)
+        {
+            var update = AvailableGameUpdate(item);
+            if (update == null || installing != null) return false;
+            string root = item.Root.TrimEnd(Path.DirectorySeparatorChar);
+            string caption = item.Profile.name + " " + update.version;
+            if (MessageBox.Show(DialogOwner, "Download and install " + caption + " (" + PackageStore.FormatSize(update.size) +
+                ")? Your base game and saves will stay in place.", "CrossCrease game update",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
+            var job = new InstallJob { ProfileId = item.Profile.id, CanCancel = true, Phase = "Checking game update…" };
+            installing = job;
+            UpdateHero();
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string error = null;
+                bool stopped = false;
+                var last = DateTime.MinValue;
+                try
+                {
+                    update.Install(root, delegate(long done, long total, string phase)
+                    {
+                        if (job.CancelRequested) throw new OperationCanceledException();
+                        if ((DateTime.UtcNow - last).TotalMilliseconds < 100 && done < total) return;
+                        last = DateTime.UtcNow;
+                        job.Phase = phase + " " + caption;
+                        job.Fraction = done / (float)Math.Max(1L, total);
+                        job.Detail = PackageStore.FormatSize(done) + " of " + PackageStore.FormatSize(total);
+                        SafeInvoke(ShowProgress);
+                    }, () => job.CancelRequested, () => GameRunningFrom(item.Profile));
+                }
+                catch (OperationCanceledException) { stopped = true; }
+                catch (PackageException ex) { error = ex.Message; }
+                catch (WebException) { error = "The game update is unavailable. Check your connection and try again later."; }
+                catch (Ps4PackageException) { error = "The game update package is incompatible. Your game was left unchanged."; }
+                catch (Exception) { error = "Could not install this update. Check free space and folder permissions."; }
+                SafeInvoke(delegate
+                {
+                    installing = null;
+                    LoadProfiles(item.Profile.id);
+                    if (!stopped) MessageBox.Show(DialogOwner, error ?? (caption + " installed. Check Start with the game update in Game settings."),
+                        "CrossCrease game update", MessageBoxButtons.OK, error == null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                });
+            });
+            return true;
+        }
+    }
+}

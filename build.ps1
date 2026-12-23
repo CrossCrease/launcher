@@ -16,6 +16,7 @@ if (-not (Test-Path -LiteralPath $icon)) { throw "Icon not found at $icon" }
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Security.dll `
     /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
     "/resource:$logo,CrossCrease.TextLogo.png" `
+    "/resource:$PSScriptRoot\game-updates.json,CrossCrease.GameUpdates.json" `
     "/resource:$icon,CrossCrease.Icon.ico" `
     (Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | Sort-Object Name | ForEach-Object FullName)
 if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" }
