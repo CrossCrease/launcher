@@ -1,5 +1,23 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · NHL 20 launcher UI test
+
+Built 1d9b823 with PrivateUpdateTest. Used an isolated CUSA15447 01.00
+copy with runtime 0.2.5. Downloads listed the runtime 0.2.17 update and
+the separate 01.00 to 01.20 game update. Selected Update game and Update
+only. A single-use loopback endpoint issued the GoFile descriptor, then
+closed. The UI showed download and install percentages, confirmed automatic
+activation and removed the game update offer. Compared all 41 update files
+by SHA-256 to a separate extraction of the pinned local package. All matched,
+as did all 43 base files against the original. No game launched.
+
+The website about text still instructed players to use 1.00. Prefer the
+profile description for games requiring a specific version. Rebuilt and
+checked the library with a second isolated profile, the same updated copy
+and a locally staged runtime 0.2.17 checked against its release feed.
+Observed Ready to play, 01.20, Play and the correct online limitation.
+Runtime installation through the UI and public delivery were outside this test.
+
 ## 2026-12-23 · NHL 20 required 01.20
 
 From 4a9ceeb, checked CUSA15447 01.00 metadata and both local 01.20

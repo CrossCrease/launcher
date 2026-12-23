@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- The library now shows the required game version from the launcher profile even when the website describes an older release.
+
 - NHL 20 (CUSA15447) requires 01.20 and enables it automatically. The launcher warns that online play is unsupported and hides resolution options that only work on 01.00.
 
 - Added reusable encrypted GoFile credentials and a read-only package inventory for Windows operators.
