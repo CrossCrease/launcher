@@ -60,10 +60,18 @@ foreach ($id in 'nhl17','nhl20') {
         $source = if ($case -eq 'base') { '01.00' } elseif ($id -eq 'nhl17') { '01.07' } else { '01.10' }
         if (!$selected -or $parameters[1] -ne [version]$source) { throw "$id installed version" }
     }
+    $history = $package.GetType().GetMethod('InstalledNotes',[Reflection.BindingFlags]'Static,NonPublic')
     foreach ($case in 'base','old','wrong','missing','newer','updated','legacy','eu','other') {
         $item.Root = "$root\$id\$case"
         $expected = $case -notin 'updated','legacy' -and !($case -eq 'eu' -and $id -eq 'nhl17')
         if ($check.Invoke($null,@($item.psobject.BaseObject)) -ne $expected) { throw "$id $case" }
+        $shown = $history.Invoke($null,@($item.psobject.BaseObject)) | ForEach-Object { $_.Key }
+        $wanted = switch ($case) {
+            'old' { $expectedHistory.Split(',') | Select-Object -Skip 1 }
+            'other' { if ($id -eq 'nhl17') { $expectedHistory } else { '01.01' } }
+            { $_ -in 'updated','legacy','newer' } { $expectedHistory }
+        }
+        if (($shown -join ',') -ne ($wanted -join ',')) { throw "$id installed notes $case" }
     }
 }
 Write-Output 'Game version checks passed'

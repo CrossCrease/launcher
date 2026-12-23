@@ -1,5 +1,16 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Installed game patch notes
+
+From f2c0d94, separated the installed-version lookup from download
+eligibility. Matching game and regional metadata now select the bundled
+history up to the installed version, independently of runtime news.
+Tested synthetic base, intermediate, current, newer, missing executable,
+mismatched and legacy folder cases for NHL 17 and NHL 20. Rendered both
+settings pages offline at 150% layout scale. The eighth row initially
+hid Help on short displays. Reduced menu spacing and dropped subtitles
+when needed. Verified all eight rows fit and the last note was reachable.
+
 ## 2026-12-23 · Patch history since the installed version
 
 From fbe89e9, compared the English release notes in the approved CUSA04326

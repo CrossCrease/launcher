@@ -24,10 +24,14 @@ namespace CrossCrease
 
         internal List<KeyValuePair<string, string[]>> NotesSince(Version installed)
         {
-            var target = new Version(version);
+            return NotesBetween(installed, new Version(version));
+        }
+
+        List<KeyValuePair<string, string[]>> NotesBetween(Version after, Version through)
+        {
             return (patch_notes ?? new Dictionary<string, string[]>())
                 .Select(entry => new { Version = new Version(entry.Key), Entry = entry })
-                .Where(note => note.Version > installed && note.Version <= target)
+                .Where(note => note.Version > after && note.Version <= through)
                 .OrderByDescending(note => note.Version).Select(note => note.Entry).ToList();
         }
 
@@ -86,19 +90,42 @@ namespace CrossCrease
         internal bool CanInstall(string root, out Version installed)
         {
             installed = null;
+            return !Directory.Exists(root + "-patch") && ReadVersion(root, out installed) &&
+                installed < new Version(version);
+        }
+
+        bool ReadVersion(string root, out Version installed, bool verifyExecutable = false)
+        {
+            installed = null;
             var current = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
             if (!Matches(current, "gd") || !Version.TryParse(current["APP_VER"], out installed) ||
                 !File.Exists(Path.Combine(root, "eboot.bin"))) return false;
-            if (Directory.Exists(root + "-patch")) return false;
-            if (Directory.Exists(root + "-UPDATE"))
+            string folder = Directory.Exists(root + "-UPDATE") ? root + "-UPDATE" : root + "-patch";
+            if (Directory.Exists(folder))
             {
-                var old = MainForm.ReadParamSfo(Path.Combine(root + "-UPDATE", "sce_sys", "param.sfo"));
+                if (verifyExecutable && !File.Exists(Path.Combine(folder, "eboot.bin"))) return false;
+                var old = MainForm.ReadParamSfo(Path.Combine(folder, "sce_sys", "param.sfo"));
                 Version previous;
                 if (!Matches(old, "gp") || !Version.TryParse(old["APP_VER"], out previous) || previous < installed)
                     return false;
                 installed = previous;
             }
-            return installed < new Version(version);
+            return true;
+        }
+
+        internal static List<KeyValuePair<string, string[]>> InstalledNotes(LibraryItem item)
+        {
+            if (item.GameFound && !string.IsNullOrWhiteSpace(item.Root))
+            {
+                string root = item.Root.TrimEnd(Path.DirectorySeparatorChar);
+                foreach (var update in Catalog)
+                {
+                    Version installed;
+                    if (update.game == item.Profile.id && update.ReadVersion(root, out installed, verifyExecutable: true))
+                        return update.NotesBetween(new Version(0, 0), installed);
+                }
+            }
+            return new List<KeyValuePair<string, string[]>>();
         }
 
         internal void ValidatePackage(string id, Dictionary<string, string> sfo)

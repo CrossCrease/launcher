@@ -42,6 +42,7 @@ When a runtime update is available, select **Update…**. Choose **Update only**
 
 - **Test a runtime:** Open **Game settings > Downloads > Runtime prereleases**. Choose a version from the dropdown and click **Install selected**. The list loads automatically. Use **Refresh list** to check again. Older builds may lack recent fixes. For an unpublished build from a trusted source, choose **Open local feed** and select its feed JSON with the ZIP beside it. Confirm the version to install it for that game. Use **Return to stable** on the same page to switch back. Saves and settings stay in place.
 - **Game settings:** game files, downloads, updates and rollback, player details, resolution (NHL 17), frame rate (NHL 17 and 20), cover image, shortcuts.
+- **Game settings → Game patch notes** shows the available PS4 notes through your installed game version, newest first. It works offline and appears when the launcher has notes for your installed edition.
 - **What's new:** the release notes of each game's runtime, from the link beside its version.
 - **CrossCreaseNet:** one ID and friends list for all games. Join with a name or Discord; **F3** opens the friends panel in game.
 - **Friends list and chat:** see where friends are and message them, in the launcher or in game. Players who are not

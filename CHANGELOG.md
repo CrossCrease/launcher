@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Reread installed game updates under Game settings → Game patch notes. The settings menu adapts to shorter windows so every page stays accessible.
+
 - Game updates now show a scrollable history of all available PS4 patch notes since your installed version, newest first.
 
 - NHL 17 and NHL 20 show PS4 patch notes and a link to the matching ORBISPatches page before the download begins.

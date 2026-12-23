@@ -16,7 +16,10 @@ Keep blank lines and omit unpublished versions. The prompt shows entries
 above the installed version up to and including the target, newest first. Keep compatibility advice in `notice`. Check the prompt
 at display scaling above 100% before shipping. The launcher builds the
 ORBISPatches link from the regional title ID and version. No website
-request is needed to display the notes.
+request is needed to display the notes. Game settings uses the same catalog
+to show the history through the installed version, including earlier
+patches. It matches the game, title ID and content ID independently of
+download availability. A missing or mismatched installation has no page.
 
 ### Windows operator access
 

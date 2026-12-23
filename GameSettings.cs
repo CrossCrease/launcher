@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace CrossCrease
 {
     // One place for everything a player may want to change for a game. Split into short pages with a
-    // menu on the left (Play, Player, Game files, Downloads, What's new, Cover & shortcut, Help) so it never opens
+    // menu on the left (Play, Player, Game files, Downloads, Game patch notes, What's new, Cover & shortcut, Help) so it never opens
     // as one long list; each menu entry shows where things stand, and it opens on the page that needs
     // attention (game not found, download waiting) or else on Play.
     public sealed partial class MainForm
@@ -26,7 +26,7 @@ namespace CrossCrease
             return items.Find(delegate(LibraryItem item) { return item.Profile.id == id; });
         }
 
-        // page: "play", "player", "files", "downloads", "news", "library" or "help"; null opens the one that matters.
+        // page: "play", "player", "files", "downloads", "patches", "news", "library" or "help"; null opens the one that matters.
         void ShowGameSettings(LibraryItem item, string page = null)
         {
             if (item == null || item.State == GameState.Planned || settingsWindow != null) return;
@@ -145,7 +145,7 @@ namespace CrossCrease
 
             // ----- Pages -----------------------------------------------------------------------
 
-            List<SettingsMenu.Entry> Pages(LibraryItem item)
+            List<SettingsMenu.Entry> Pages(LibraryItem item, List<KeyValuePair<string, string[]>> patches)
             {
                 var profile = item.Profile;
                 var pages = new List<SettingsMenu.Entry>();
@@ -186,6 +186,8 @@ namespace CrossCrease
                     string detail = owner.IsInstalling(item) ? "Installing…" : missing.Count > 0 ? "Download needed" : item.NeedsGameUpdate ? "Update required" : available ? "Update available" : "Up to date";
                     pages.Add(new SettingsMenu.Entry("downloads", "Downloads", detail) { Attention = missing.Count > 0 || item.NeedsGameUpdate || available });
                 }
+                if (patches.Count > 0)
+                    pages.Add(new SettingsMenu.Entry("patches", "Game patch notes", "Through " + patches[0].Key));
                 if (owner.HasReleaseNotes(profile))
                 {
                     var notes = owner.ReleaseNotesFor(item);
@@ -226,7 +228,8 @@ namespace CrossCrease
             {
                 var item = Item;
                 if (item == null) { Close(); return; }
-                var pages = Pages(item);
+                var patches = GameUpdate.InstalledNotes(item);
+                var pages = Pages(item, patches);
                 if (page == null || !pages.Exists(e => e.Key == page)) page = FirstPage(pages);
                 menu.Entries = pages;
                 menu.Selected = page;
@@ -260,6 +263,7 @@ namespace CrossCrease
                     case "player": AddPlayerSettings(item); break;
                     case "files": AddGameFiles(item); break;
                     case "downloads": AddDownloads(item); break;
+                    case "patches": AddPatchNotes(item, patches); break;
                     case "news": AddNews(item); break;
                     case "library": AddCover(item); AddShortcut(item); break;
                     default: AddReport(item); if (item.Profile.credits != null) AddCredits(item); break;
@@ -648,6 +652,16 @@ namespace CrossCrease
                 if (previewStatus != null) Value(previewStatus, Ui.Dim);
             }
 
+            void AddPatchNotes(LibraryItem item, List<KeyValuePair<string, string[]>> patches)
+            {
+                Heading("Game patch notes", owner.GameVersionText(item));
+                foreach (var entry in patches)
+                {
+                    Heading("Version " + entry.Key, null);
+                    Value(string.Join(Environment.NewLine, entry.Value), Ui.Muted);
+                }
+            }
+
             // What's new: every listed release of the game's runtime, newest first, with the installed one marked.
             void AddNews(LibraryItem item)
             {
@@ -951,7 +965,15 @@ namespace CrossCrease
             TabStop = true;
         }
 
-        int RowHeight { get { return Ui.S(54); } }
+        // Fit all pages on short displays. Drop subtitles only when two lines cannot fit.
+        int RowHeight
+        {
+            get
+            {
+                int available = (Height - Top0 * 2) / Math.Max(1, Entries.Count) - Ui.S(2);
+                return Math.Max(1, Math.Min(Ui.S(54), available));
+            }
+        }
         int Top0 { get { return Ui.S(14); } }
 
         Rectangle Row(int i) { return new Rectangle(Ui.S(10), Top0 + i * (RowHeight + Ui.S(2)), Width - Ui.S(20), RowHeight); }
@@ -974,18 +996,22 @@ namespace CrossCrease
                 bool selected = entry.Key == Selected;
                 if (selected || i == hovered)
                     using (var fill = new SolidBrush(selected ? Color.FromArgb(34, 39, 48) : Color.FromArgb(26, 30, 37))) g.FillRectangle(fill, r);
+                bool detail = r.Height >= Ui.S(42);
+                int inset = Math.Min(Ui.S(10), r.Height / 4);
                 if (selected)
-                    using (var bar = new SolidBrush(Accent)) g.FillRectangle(bar, r.X, r.Y + Ui.S(10), Ui.S(3), r.Height - Ui.S(20));
+                    using (var bar = new SolidBrush(Accent)) g.FillRectangle(bar, r.X, r.Y + inset, Ui.S(3), r.Height - 2 * inset);
                 int x = r.X + Ui.S(16), right = r.Right - Ui.S(22);
-                TextRenderer.DrawText(g, entry.Title, titleFont, new Rectangle(x, r.Y + Ui.S(8), right - x, Ui.S(22)), selected ? Ui.Text : Color.FromArgb(214, 219, 227),
+                int titleY = r.Y + (r.Height - (detail ? Ui.S(38) : titleFont.Height)) / 2;
+                TextRenderer.DrawText(g, entry.Title, titleFont, new Rectangle(x, titleY, right - x, Ui.S(22)), selected ? Ui.Text : Color.FromArgb(214, 219, 227),
                     TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                TextRenderer.DrawText(g, entry.Detail, detailFont, new Rectangle(x, r.Y + Ui.S(29), right - x, Ui.S(18)), entry.Attention ? Ui.Amber : Ui.Dim,
-                    TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                if (detail)
+                    TextRenderer.DrawText(g, entry.Detail, detailFont, new Rectangle(x, titleY + Ui.S(21), right - x, Ui.S(18)), entry.Attention ? Ui.Amber : Ui.Dim,
+                        TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 if (entry.Attention)
                 {
                     int d = Ui.S(8);
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    using (var dot = new SolidBrush(Ui.Amber)) g.FillEllipse(dot, r.Right - Ui.S(14) - d / 2, r.Y + Ui.S(15), d, d);
+                    using (var dot = new SolidBrush(Ui.Amber)) g.FillEllipse(dot, r.Right - Ui.S(14) - d / 2, detail ? titleY + Ui.S(7) : r.Y + (r.Height - d) / 2, d, d);
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                 }
             }
