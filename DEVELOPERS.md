@@ -31,6 +31,8 @@ Windows user can access this credential. Keep this account private.
 
 - Run `./tools/gofile.ps1` to search recursively for .pkg files and list their names, sizes in bytes and file UUIDs. No files are downloaded or published.
 - Run `./tools/gofile.ps1 -Scan` to compare package metadata with the last successful scan. The first run records a baseline. Later runs report new file IDs and changes to name, size or creation time. The comparison file is `%LOCALAPPDATA%\CrossCrease-Operator\gofile-scan.json`. This is a local metadata snapshot, so an identical overwrite with unchanged metadata cannot be detected. Output excludes file IDs and links. Review filename guesses and split parts before approving anything. Scheduling is separate from the launcher and uses the same Windows account.
+- The local Codex automation runs `-Scan` every six hours. Its `review` list compares changed candidates with the latest catalog version for the exact title ID. It omits likely base games and includes unchanged siblings of numbered `.pkg.001` parts. Check for duplicate names across folders and missing parts manually. The search cannot establish completeness or verify contents.
+- Run `./tools/gofile.ps1 -Review` for all saved candidates without credentials or network access. Matching version and size alone do not verify a package. Profile name matches are hints only. Neither mode publishes, creates links or downloads packages.
 - Use `./tools/gofile.ps1 -Title TITLE_ID -FileId FILE_UUID -OutputDirectory PRIVATE_OUTPUT_DIR` to create one expiring descriptor for an approved package.
 - Run setup again to replace the credential. Use `-Forget` to remove the local copy. Revocation is separate in GoFile.
 

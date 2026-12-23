@@ -1,5 +1,16 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Automatic GoFile review
+
+From d9cd764, checked the active six-hour local Codex schedule and extended
+its existing -Scan command. Compare by title ID before using profile name
+hints. A changed part brings its siblings into the review. Compute the
+report before replacing the snapshot so comparison failures can retry.
+Added -Review for offline inspection. Live repeat scans saw five files and
+zero changes. Two matched catalog versions and sizes, two were uncataloged
+and one lacked a clear version. No package contents were checked.
+Passed 12 GoFile tests, the launcher build and game version checks.
+
 ## 2026-12-23 · GoFile change detection
 
 From 0edac57, added a metadata comparison to the operator inventory.

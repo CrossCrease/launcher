@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Automatic GoFile checks now compare changes with the regional game catalog and group numbered package parts. Operators can review the saved inventory offline.
+
 - Added a read-only GoFile scan for operators to find new and changed package files between checks.
 
 - Expand or collapse each official game patch in the update dialog. The newest upcoming version opens first, and the update buttons stay visible while you scroll.

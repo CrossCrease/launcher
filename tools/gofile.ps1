@@ -1,6 +1,7 @@
 param(
     [switch]$Setup,
     [switch]$Scan,
+    [switch]$Review,
     [switch]$Forget,
     [string]$Title,
     [string]$FileId,
@@ -9,6 +10,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path $env:LOCALAPPDATA 'CrossCrease-Operator'
 $path = Join-Path $folder 'gofile.dpapi'
+if ($Review) {
+    if ($Setup -or $Scan -or $Forget -or $Title -or $FileId -or $OutputDirectory) {
+        throw 'Run -Review by itself.'
+    }
+    python -B (Join-Path $PSScriptRoot 'gofile_inventory.py') --review
+    if ($LASTEXITCODE) { throw 'Cannot review saved inventory. Run -Scan first.' }
+    return
+}
 if ($Scan -and ($Setup -or $Forget -or $Title -or $FileId -or $OutputDirectory)) {
     throw 'Run -Scan by itself.'
 }
