@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.21.1 - Second .pkg install fix, support button
+
 - A heart in the top bar opens the CrossCrease donation page in your browser. Point at it to see what donations pay for.
 
 - Fixed an error ("Cannot access a disposed object: FlatButton") when installing from `.pkg` files a second time without restarting the launcher, for example when adding the game update after the game.
