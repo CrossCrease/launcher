@@ -6,6 +6,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 - A heart in the top bar opens the CrossCrease donation page in your browser. Point at it to see what donations pay for.
 
+- Fixed an error ("Cannot access a disposed object: FlatButton") when installing from `.pkg` files a second time without restarting the launcher, for example when adding the game update after the game.
+
 ## 0.21.0 - Crash report logs, NHL 17 options, two games at once
 
 - NHL 17 and NHL 20 can run at the same time. Starting the same runtime twice is still blocked.
