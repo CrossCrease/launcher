@@ -8,7 +8,9 @@ import tempfile
 
 
 def fixture(folder, category, version, title="CUSA04326", executable=True):
-    fields = dict(CATEGORY=category, APP_VER=version, TITLE_ID=title, CONTENT_ID="fixture-" + title)
+    content = {"CUSA04326": "UP0006-CUSA04326_00-NHLICEHOCKEY2017",
+               "CUSA15447": "EP0006-CUSA15447_00-NHLICEHOCKEY2020"}
+    fields = dict(CATEGORY=category, APP_VER=version, TITLE_ID=title, CONTENT_ID=content.get(title, "fixture-" + title))
     index = keys = data = b""
     for key, value in fields.items():
         size = len(value) + 1
@@ -41,7 +43,23 @@ foreach ($id in 'nhl17','nhl20') {
     if (!$package -or $package.version -ne $item.Profile.required_game_version) { throw "$id catalog" }
     $url = $package.GetType().GetProperty('OrbisUrl',[Reflection.BindingFlags]'Instance,NonPublic').GetValue($package)
     if ($url -ne "https://orbispatches.com/$($package.title)?v=$($package.version)" -or
-        $package.patch_notes -ne 'Various bug fixes, tuning, and improvements.') { throw "$id patch notes" }
+        $package.patch_notes[$package.version][0] -ne 'Various bug fixes, tuning, and improvements.') { throw "$id patch notes" }
+    $since = $package.GetType().GetMethod('NotesSince',[Reflection.BindingFlags]'Instance,NonPublic')
+    $expectedHistory = if ($id -eq 'nhl17') { '01.08,01.07,01.06,01.05,01.04,01.03,01.02,01.01' } else { '01.20,01.01' }
+    foreach ($from in '01.00','01.01','01.04','01.07','01.08','01.10','01.20','01.30') {
+        $versions = $since.Invoke($package,@([version]$from)) | ForEach-Object { $_.Key }
+        $wanted = $expectedHistory.Split(',') | Where-Object { [version]$_ -gt [version]$from }
+        if (($versions -join ',') -ne ($wanted -join ',')) { throw "$id history from $from" }
+    }
+    $offer = $package.GetType().GetMethods([Reflection.BindingFlags]'Instance,NonPublic') |
+        Where-Object { $_.Name -eq 'CanInstall' -and $_.GetParameters().Length -eq 2 }
+    foreach ($case in 'base','old') {
+        $item.Root = "$root\$id\$case"
+        $parameters = [object[]]@($item.Root, $null)
+        $selected = $offer.Invoke($package, $parameters)
+        $source = if ($case -eq 'base') { '01.00' } elseif ($id -eq 'nhl17') { '01.07' } else { '01.10' }
+        if (!$selected -or $parameters[1] -ne [version]$source) { throw "$id installed version" }
+    }
     foreach ($case in 'base','old','wrong','missing','newer','updated','legacy','eu','other') {
         $item.Root = "$root\$id\$case"
         $expected = $case -notin 'updated','legacy' -and !($case -eq 'eu' -and $id -eq 'nhl17')

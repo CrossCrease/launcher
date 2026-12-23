@@ -1,5 +1,18 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Patch history since the installed version
+
+From fbe89e9, compared the English release notes in the approved CUSA04326
+update with the retail metadata. All eight entries from 01.01 to 01.08
+matched, including 01.06. CUSA15447 lists only 01.01 and 01.20. The
+catalog stores the notes by version. The dialog uses the same base or
+overlay version as the install eligibility check. Tested both games with
+synthetic base and intermediate installations, plus version range tests
+including already current and newer versions. Reviewed the compiled dialogs
+in a standalone preview at 150% layout scale. Scrolled NHL 17 to the last
+entry and back with the actions fixed. NHL 20 fit without scrolling.
+No new package transfer or game launch was needed.
+
 ## 2026-12-23 · PS4 patch notes before installation
 
 From 5394213, checked the ORBISPatches title pages and version selectors

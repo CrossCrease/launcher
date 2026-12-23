@@ -67,14 +67,14 @@ namespace CrossCrease
 
     sealed class UpdateBeforePlayDialog : Form
     {
-        public UpdateBeforePlayDialog(string gameName, string summary, GameUpdate update, Color accent, bool optional)
-            : this(gameName, summary, new string[0], update.OrbisUrl, accent, optional, update) { }
+        public UpdateBeforePlayDialog(string gameName, string summary, GameUpdate update, Version installed, Color accent, bool optional)
+            : this(gameName, summary, new string[0], update.OrbisUrl, accent, optional, update.NotesSince(installed)) { }
 
         public UpdateBeforePlayDialog(string gameName, string summary, IList<string> changes, string notesUrl, Color accent)
             : this(gameName, summary, changes, notesUrl, accent, false, null) { }
 
         UpdateBeforePlayDialog(string gameName, string summary, IList<string> changes, string notesUrl, Color accent,
-            bool optional, GameUpdate gameUpdate)
+            bool optional, IList<KeyValuePair<string, string[]>> history)
         {
             Text = "Update " + gameName;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -94,10 +94,34 @@ namespace CrossCrease
             y += title.PreferredHeight + Ui.S(10);
             y = AddText(pad, y, width, summary, Ui.Muted, 0);
 
-            if (gameUpdate != null && !string.IsNullOrWhiteSpace(gameUpdate.patch_notes))
+            RichTextBox notes = null;
+            if (history != null && history.Count > 0)
             {
-                y = AddText(pad, y + Ui.S(6), width, "PS4 patch notes · " + gameUpdate.version, Ui.Text, 0);
-                y = AddText(pad, y, width, gameUpdate.patch_notes, Ui.Muted, 0);
+                y = AddText(pad, y + Ui.S(6), width, "PS4 patch notes", Ui.Text, 0);
+                notes = new RichTextBox {
+                    AccessibleName = "PS4 patch notes", ReadOnly = true, DetectUrls = false,
+                    BackColor = BackColor, ForeColor = Ui.Muted, BorderStyle = BorderStyle.None,
+                    ScrollBars = RichTextBoxScrollBars.Vertical, WordWrap = true, Font = Font,
+                    Location = new Point(pad, y), Width = width
+                };
+                Controls.Add(notes);
+                using (var heading = new Font(Font, FontStyle.Bold))
+                {
+                    foreach (var entry in history)
+                    {
+                        notes.SelectionFont = heading;
+                        notes.SelectionColor = Ui.Text;
+                        notes.AppendText("Version " + entry.Key + Environment.NewLine);
+                        notes.SelectionFont = Font;
+                        notes.SelectionColor = Ui.Muted;
+                        notes.AppendText(string.Join(Environment.NewLine, entry.Value) + Environment.NewLine + Environment.NewLine);
+                    }
+                }
+                notes.Select(0, 0);
+                notes.ScrollToCaret();
+                int lines = notes.GetLineFromCharIndex(notes.TextLength) + 1;
+                notes.Height = Math.Min(Ui.S(280), lines * (Font.Height + 2));
+                y += notes.Height + Ui.S(4);
             }
             if (changes.Count > 0)
             {
@@ -112,7 +136,7 @@ namespace CrossCrease
             }
             if (notesUrl != null)
             {
-                var link = new LinkLabel { Text = gameUpdate != null ? "View patch on ORBISPatches" :
+                var link = new LinkLabel { Text = history != null ? "View patch on ORBISPatches" :
                     changes.Count > 0 ? "Full release notes" : "See what the update fixes", AutoSize = true,
                     Location = new Point(pad, y + Ui.S(4)), LinkColor = accent, ActiveLinkColor = Ui.Text };
                 link.LinkClicked += delegate { try { Process.Start(notesUrl); } catch { } };
@@ -135,7 +159,20 @@ namespace CrossCrease
             cancel.SetBounds(pad + width - cancelWidth, y, cancelWidth, Ui.S(36));
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             Controls.Add(cancel);
-            ClientSize = new Size(width + pad * 2, y + Ui.S(36) + pad);
+            int height = y + Ui.S(36) + pad;
+            if (notes != null)
+            {
+                int overflow = height + Ui.S(60) - Screen.FromPoint(Cursor.Position).WorkingArea.Height;
+                int shrink = Math.Min(overflow, notes.Height - Ui.S(60));
+                if (shrink > 0)
+                {
+                    foreach (Control control in Controls)
+                        if (control.Top >= notes.Bottom) control.Top -= shrink;
+                    notes.Height -= shrink;
+                    height -= shrink;
+                }
+            }
+            ClientSize = new Size(width + pad * 2, height);
             AcceptButton = null;
         }
 

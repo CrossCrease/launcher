@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -16,10 +17,19 @@ namespace CrossCrease
         public string title { get; set; }
         public string content { get; set; }
         public string version { get; set; }
-        public string patch_notes { get; set; }
+        public Dictionary<string, string[]> patch_notes { get; set; }
         public string notice { get; set; }
         public long size { get; set; }
         public string sha256 { get; set; }
+
+        internal List<KeyValuePair<string, string[]>> NotesSince(Version installed)
+        {
+            var target = new Version(version);
+            return (patch_notes ?? new Dictionary<string, string[]>())
+                .Select(entry => new { Version = new Version(entry.Key), Entry = entry })
+                .Where(note => note.Version > installed && note.Version <= target)
+                .OrderByDescending(note => note.Version).Select(note => note.Entry).ToList();
+        }
 
         internal string OrbisUrl
         {
@@ -69,8 +79,14 @@ namespace CrossCrease
 
         internal bool CanInstall(string root)
         {
-            var current = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
             Version installed;
+            return CanInstall(root, out installed);
+        }
+
+        internal bool CanInstall(string root, out Version installed)
+        {
+            installed = null;
+            var current = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
             if (!Matches(current, "gd") || !Version.TryParse(current["APP_VER"], out installed) ||
                 !File.Exists(Path.Combine(root, "eboot.bin"))) return false;
             if (Directory.Exists(root + "-patch")) return false;
@@ -166,24 +182,32 @@ namespace CrossCrease
 
         GameUpdate AvailableGameUpdate(LibraryItem item)
         {
+            Version installed;
+            return AvailableGameUpdate(item, out installed);
+        }
+
+        GameUpdate AvailableGameUpdate(LibraryItem item, out Version installed)
+        {
+            installed = null;
             if (!item.GameFound || !CanInstallFromPackage(item.Profile) || string.IsNullOrEmpty(item.Root)) return null;
             foreach (var update in GameUpdate.Catalog)
                 if (update.game == item.Profile.id &&
                     (string.IsNullOrEmpty(item.Profile.required_game_version) || update.version == item.Profile.required_game_version) &&
-                    update.CanInstall(item.Root.TrimEnd(Path.DirectorySeparatorChar))) return update;
+                    update.CanInstall(item.Root.TrimEnd(Path.DirectorySeparatorChar), out installed)) return update;
             return null;
         }
 
         bool BeginGameUpdate(LibraryItem item)
         {
-            var update = AvailableGameUpdate(item);
+            Version installed;
+            var update = AvailableGameUpdate(item, out installed);
             if (update == null || installing != null) return false;
             string root = item.Root.TrimEnd(Path.DirectorySeparatorChar);
             string caption = item.Profile.name + " " + update.version;
             string summary = GameVersionText(item) + " → " + update.version + " (" + PackageStore.FormatSize(update.size) +
                 "). Your base game, saves and launch settings will stay in place.";
             if (!string.IsNullOrWhiteSpace(update.notice)) summary += Environment.NewLine + update.notice;
-            using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, update, item.Accent, string.IsNullOrEmpty(item.Profile.required_game_version)))
+            using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, update, installed, item.Accent, string.IsNullOrEmpty(item.Profile.required_game_version)))
                 if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
             var job = new InstallJob { ProfileId = item.Profile.id, CanCancel = true, Phase = "Checking game update…" };
             installing = job;

@@ -9,9 +9,11 @@ and regional title ID. Verify its content ID, APP_VER, exact byte count and
 SHA-256 against the original before building. Changing approved bytes requires
 a rebuild. The optional catalog field `notice` adds a compatibility warning to the confirmation dialog. Rotating the delivery URL does not. Local imports stay base-only.
 
-For each catalog entry, verify the English `changes` text for the exact
-`app_ver` in the matching PS4 `changeinfo.xml`. Store the short plain text
-in `patch_notes`. Keep compatibility advice in `notice`. Check the prompt
+For each catalog entry, verify all English `changes` entries in the matching
+PS4 `changeinfo.xml`. Store the published notes in `patch_notes` as an object
+mapping each `app_ver` (for example `01.08`) to an array of plain text lines.
+Keep blank lines and omit unpublished versions. The prompt shows entries
+above the installed version up to and including the target, newest first. Keep compatibility advice in `notice`. Check the prompt
 at display scaling above 100% before shipping. The launcher builds the
 ORBISPatches link from the regional title ID and version. No website
 request is needed to display the notes.

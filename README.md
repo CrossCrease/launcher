@@ -34,7 +34,7 @@ When a runtime update is available, select **Update…**. Choose **Update only**
 
 **NHL 20** requires 01.20 for CUSA15447. Play and shortcuts automatically use the update. Online play is unsupported. Resolution controls are unavailable because the current patches target 01.00.
 
-**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) or NHL 20 (CUSA15447) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version, size and PS4 patch notes, then choose **Update only**. Notes appear in the launcher. **View patch on ORBISPatches** opens the matching version in your browser. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. NHL 17 EU (CUSA04330) requires an existing matching update. Public downloads are unavailable.
+**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) or NHL 20 (CUSA15447) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version, size and PS4 patch notes, then choose **Update only**. The launcher shows every available entry newer than your installed version through the offered update, newest first. Scroll inside the notes for older changes. **View patch on ORBISPatches** opens the matching version in your browser. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. NHL 17 EU (CUSA04330) requires an existing matching update. Public downloads are unavailable.
 
 **NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
 
