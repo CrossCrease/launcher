@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Expand or collapse each official game patch in the update dialog. The newest upcoming version opens first, and the update buttons stay visible while you scroll.
+
 - Expand individual versions under Official patch notes in Game settings. The newest installed entry opens automatically. CrossCrease changes are listed separately under Runtime notes.
 
 - Reread installed game updates under Game settings → Official patch notes. The settings menu adapts to shorter windows so every page stays accessible.

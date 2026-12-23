@@ -18,7 +18,7 @@ at display scaling above 100% before shipping. The launcher builds the
 ORBISPatches link from the regional title ID and version. No website
 request is needed to display the notes. Game settings uses the same catalog
 to show the history through the installed version, including earlier
-patches. **Official patch notes** opens the latest entry and tracks expanded versions while the settings window is open. It matches the game, title ID and content ID independently of
+patches. The update dialog and **Official patch notes** share `PatchNotesView`. Each window opens the latest relevant entry and remembers expanded versions until it closes. It matches the game, title ID and content ID independently of
 download availability. A missing or mismatched installation has no page.
 
 ### Windows operator access

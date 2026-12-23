@@ -94,33 +94,18 @@ namespace CrossCrease
             y += title.PreferredHeight + Ui.S(10);
             y = AddText(pad, y, width, summary, Ui.Muted, 0);
 
-            RichTextBox notes = null;
+            Panel notes = null;
             if (history != null && history.Count > 0)
             {
                 y = AddText(pad, y + Ui.S(6), width, "Official PS4 game patch notes", Ui.Text, 0);
-                notes = new RichTextBox {
-                    AccessibleName = "Official PS4 game patch notes", ReadOnly = true, DetectUrls = false,
-                    BackColor = BackColor, ForeColor = Ui.Muted, BorderStyle = BorderStyle.None,
-                    ScrollBars = RichTextBoxScrollBars.Vertical, WordWrap = true, Font = Font,
-                    Location = new Point(pad, y), Width = width
+                notes = new Panel {
+                    AccessibleName = "Official PS4 game patch notes", AutoScroll = true,
+                    Bounds = new Rectangle(pad, y, width, Ui.S(320))
                 };
                 Controls.Add(notes);
-                using (var heading = new Font(Font, FontStyle.Bold))
-                {
-                    foreach (var entry in history)
-                    {
-                        notes.SelectionFont = heading;
-                        notes.SelectionColor = Ui.Text;
-                        notes.AppendText("Version " + entry.Key + Environment.NewLine);
-                        notes.SelectionFont = Font;
-                        notes.SelectionColor = Ui.Muted;
-                        notes.AppendText(string.Join(Environment.NewLine, entry.Value) + Environment.NewLine + Environment.NewLine);
-                    }
-                }
-                notes.Select(0, 0);
-                notes.ScrollToCaret();
-                int lines = notes.GetLineFromCharIndex(notes.TextLength) + 1;
-                notes.Height = Math.Min(Ui.S(280), lines * (Font.Height + 2));
+                var view = new PatchNotesView();
+                int initialHeight = BuildPatchNotes(notes, view, history);
+                notes.Height = Math.Min(notes.Height, initialHeight);
                 y += notes.Height + Ui.S(4);
             }
             if (changes.Count > 0)
@@ -174,6 +159,20 @@ namespace CrossCrease
             }
             ClientSize = new Size(width + pad * 2, height);
             AcceptButton = null;
+        }
+
+        // Only the notes scroll. Keep the dialog size and actions fixed when a player opens a version.
+        int BuildPatchNotes(Panel panel, PatchNotesView view, IList<KeyValuePair<string, string[]>> history)
+        {
+            int scroll = -panel.AutoScrollPosition.Y;
+            panel.AutoScrollPosition = Point.Empty;
+            panel.SuspendLayout();
+            while (panel.Controls.Count > 0) panel.Controls[0].Dispose();
+            int height = view.AddRows(panel, history, 0, 0, panel.Width - SystemInformation.VerticalScrollBarWidth,
+                delegate { BuildPatchNotes(panel, view, history); });
+            panel.ResumeLayout();
+            panel.AutoScrollPosition = new Point(0, scroll);
+            return height;
         }
 
         int AddText(int x, int y, int width, string text, Color color, int indent)

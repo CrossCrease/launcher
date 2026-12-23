@@ -47,7 +47,7 @@ namespace CrossCrease
             readonly Dictionary<string, TextBox> settingBoxes = new Dictionary<string, TextBox>(StringComparer.OrdinalIgnoreCase);
             readonly Dictionary<string, string> typed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             readonly HashSet<string> expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string latestPatch;
+            readonly PatchNotesView patchNotes = new PatchNotesView();
             readonly ToolTip tips = new ToolTip { AutoPopDelay = 20000, InitialDelay = 300 };
             string signature, settingsMessage;
             bool settingsMessageIsError;
@@ -656,44 +656,7 @@ namespace CrossCrease
             void AddPatchNotes(LibraryItem item, List<KeyValuePair<string, string[]>> patches)
             {
                 Heading("Official PS4 game patch notes", owner.GameVersionText(item));
-                if (latestPatch != patches[0].Key)
-                {
-                    latestPatch = patches[0].Key;
-                    expanded.Add("patch:" + latestPatch);
-                }
-                foreach (var entry in patches)
-                {
-                    string key = "patch:" + entry.Key;
-                    bool open = expanded.Contains(key);
-                    string title = "Version " + entry.Key;
-                    var row = new System.Windows.Forms.Button {
-                        Name = key, Text = (open ? "−    " : "+    ") + title,
-                        AccessibleName = title + (open ? ", expanded" : ", collapsed"),
-                        TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat,
-                        ForeColor = Ui.Text, BackColor = open ? Color.FromArgb(43, 50, 62) : Color.FromArgb(32, 37, 46),
-                        Padding = new Padding(Ui.S(10), 0, 0, 0), Cursor = Cursors.Hand,
-                        Bounds = new Rectangle(Pad, y, ContentWidth, Ui.S(32))
-                    };
-                    row.FlatAppearance.BorderSize = 0;
-                    row.FlatAppearance.MouseOverBackColor = Color.FromArgb(53, 61, 75);
-                    row.Click += delegate
-                    {
-                        if (!expanded.Remove(key)) expanded.Add(key);
-                        Rebuild();
-                        var current = content.Controls[key];
-                        if (current == null) return;
-                        current.Focus();
-                        if (!open && current.Top > content.ClientSize.Height / 2)
-                            content.AutoScrollPosition = new Point(0, current.Top - content.AutoScrollPosition.Y - Ui.S(8));
-                    };
-                    content.Controls.Add(row);
-                    y += row.Height + Ui.S(4);
-                    if (open)
-                    {
-                        Value(string.Join(Environment.NewLine, entry.Value), Ui.Muted);
-                        y += Ui.S(6);
-                    }
-                }
+                y = patchNotes.AddRows(content, patches, Pad, y, ContentWidth, delegate { Rebuild(); });
             }
 
             // What's new: every listed release of the game's runtime, newest first, with the installed one marked.

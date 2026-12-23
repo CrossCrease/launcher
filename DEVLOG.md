@@ -1,5 +1,15 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Expandable notes before downloading
+
+From dadd1ec, moved the settings version rows into PatchNotesView and
+reused them in a bounded scrolling panel in the game update dialog.
+Kept the runtime release summary separate. Tested compiled dialogs
+offscreen at 150% layout scale for NHL 17 and NHL 20 with simulated
+01.00 and 01.04 starting versions. Checked row counts, newest open,
+independent expansion, collapsing all, focus and fixed action positions.
+NHL 17 01.02 scrolled inside the panel. No package transfer or install.
+
 ## 2026-12-23 · Expandable official patch notes
 
 From 4e23b25, separated the Official patch notes and Runtime notes labels.
