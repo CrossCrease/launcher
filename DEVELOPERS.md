@@ -30,6 +30,7 @@ After account verification, the script saves it using Windows DPAPI under
 Windows user can access this credential. Keep this account private.
 
 - Run `./tools/gofile.ps1` to search recursively for .pkg files and list their names, sizes in bytes and file UUIDs. No files are downloaded or published.
+- Run `./tools/gofile.ps1 -Scan` to compare package metadata with the last successful scan. The first run records a baseline. Later runs report new file IDs and changes to name, size or creation time. The comparison file is `%LOCALAPPDATA%\CrossCrease-Operator\gofile-scan.json`. This is a local metadata snapshot, so an identical overwrite with unchanged metadata cannot be detected. Output excludes file IDs and links. Review filename guesses and split parts before approving anything. Scheduling is separate from the launcher and uses the same Windows account.
 - Use `./tools/gofile.ps1 -Title TITLE_ID -FileId FILE_UUID -OutputDirectory PRIVATE_OUTPUT_DIR` to create one expiring descriptor for an approved package.
 - Run setup again to replace the credential. Use `-Forget` to remove the local copy. Revocation is separate in GoFile.
 

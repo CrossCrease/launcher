@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Added a read-only GoFile scan for operators to find new and changed package files between checks.
+
 - Expand or collapse each official game patch in the update dialog. The newest upcoming version opens first, and the update buttons stay visible while you scroll.
 
 - Expand individual versions under Official patch notes in Game settings. The newest installed entry opens automatically. CrossCrease changes are listed separately under Runtime notes.

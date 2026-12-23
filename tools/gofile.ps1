@@ -1,5 +1,6 @@
 param(
     [switch]$Setup,
+    [switch]$Scan,
     [switch]$Forget,
     [string]$Title,
     [string]$FileId,
@@ -8,6 +9,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path $env:LOCALAPPDATA 'CrossCrease-Operator'
 $path = Join-Path $folder 'gofile.dpapi'
+if ($Scan -and ($Setup -or $Forget -or $Title -or $FileId -or $OutputDirectory)) {
+    throw 'Run -Scan by itself.'
+}
 if ($Forget) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
     return
@@ -48,7 +52,9 @@ try {
         New-Item -ItemType Directory -Force -Path $folder | Out-Null
         ConvertFrom-SecureString $secret | Set-Content -LiteralPath $path -Encoding Ascii
     }
-    if ($Title -or $FileId -or $OutputDirectory) {
+    if ($Scan) {
+        python -B (Join-Path $PSScriptRoot 'gofile_inventory.py') --scan
+    } elseif ($Title -or $FileId -or $OutputDirectory) {
         if (!$Title -or !$FileId -or !$OutputDirectory -or $Setup) { throw 'Supply all three link parameters separately from setup.' }
         python -B (Join-Path $PSScriptRoot 'gofile_link.py') $Title $FileId $OutputDirectory
     } else {

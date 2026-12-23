@@ -1,5 +1,7 @@
 import io
 import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -30,6 +32,47 @@ class Inventory(unittest.TestCase):
         gofile_inventory.inventory(True)
         self.assertEqual(output.getvalue(), "")
         self.assertEqual(get.call_count, 2)
+
+
+class Scan(unittest.TestCase):
+    def test_new_and_replaced(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "scan.json"
+            key = str(uuid4())
+            entry = {"name": "EP0006-CUSA15447_00-GAME-A0130-V0100_0.pkg", "size": 20,
+                     "type": "file", "createTime": 1, "link": "private"}
+            files = gofile_inventory.snapshot({key: entry})
+            first = gofile_inventory.scan(files, path)
+            self.assertEqual(first["changes"][0]["event"], "baseline")
+            self.assertNotIn("private", path.read_text())
+            self.assertNotIn(key, json.dumps(first))
+            self.assertEqual(gofile_inventory.scan(files, path)["changes"], [])
+            files[key]["created"] = 2
+            changed = gofile_inventory.scan(files, path)["changes"]
+            self.assertEqual(changed[0]["event"], "changed")
+            self.assertEqual(changed[0]["version"], "01.30")
+            self.assertEqual(changed[0]["title"], "CUSA15447")
+            replacement = {str(uuid4()): files[key]}
+            self.assertEqual(gofile_inventory.scan(replacement, path)["changes"][0]["event"], "new")
+
+    def test_package_names(self):
+        for name, kind, version in [
+            ("NHL.24_CUSA37934_v1.60_[9.00-11.00].pkg", "possible update", "01.60"),
+            ("GAME-A0108-V0100.pkg.001", "possible update", "01.08"),
+            ("GAME-A0100-V0100.pkg", "possible base game", "01.00"),
+            ("NHL.21.PS4-DUPLEX.pkg", "unclassified", None),
+        ]:
+            result = gofile_inventory.describe({"name": name, "size": 8})
+            self.assertEqual((result["kind"], result["version"]), (kind, version))
+
+    @patch("gofile_inventory.get")
+    def test_lookup_failure_preserves_history(self, get):
+        get.side_effect = [{"id": str(uuid4())}, {"rootFolder": str(uuid4())}, TimeoutError()]
+        with patch("gofile_inventory.scan") as scan, self.assertRaises(TimeoutError):
+            gofile_inventory.inventory(watch=True)
+        scan.assert_not_called()
+        with self.assertRaises(ValueError):
+            gofile_inventory.snapshot(None)
 
 
 if __name__ == "__main__":

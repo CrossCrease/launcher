@@ -1,5 +1,14 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · GoFile change detection
+
+From 0edac57, added a metadata comparison to the operator inventory.
+An initial live scan recorded five files, including four likely updates
+and one unclassified file. The next live check returned no changes.
+Tested replacement IDs, changed creation times, split names, base version
+classification and failed lookups. A local scheduled check runs every
+six hours. No link generation, game downloads or catalog edits.
+
 ## 2026-12-23 · Expandable notes before downloading
 
 From dadd1ec, moved the settings version rows into PatchNotesView and
