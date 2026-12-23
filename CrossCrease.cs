@@ -24,7 +24,7 @@ namespace CrossCrease
     public static class BuildInfo
     {
         // Version source of truth for the launcher. Keep CHANGELOG.md in sync.
-        public const string Version = "0.20.2";
+        public const string Version = "0.21.0";
         // Launcher release feed (same format as game package feeds) checked at startup.
         public const string UpdateFeed = "https://github.com/CrossCrease/launcher/releases/latest/download/crosscrease-launcher-feed.json";
         public const string ReleasesPage = "https://github.com/CrossCrease/launcher/releases/latest";
@@ -943,8 +943,8 @@ namespace CrossCrease
     public enum LauncherPage { Library, Online, Stats, Leaderboards }
 
     // The top bar: logo, the page tabs (Library, Online, Stats), and on the right a launcher update
-    // when there is one, the player's CrossCreaseNet chip (avatar and name, or Join) and the friends
-    // button. The chip opens a menu that also holds the rarely needed tools (reload games, import a
+    // when there is one, the support heart (Support.cs), the player's CrossCreaseNet chip (avatar and
+    // name, or Join) and the friends button. The chip opens a menu that also holds the rarely needed tools (reload games, import a
     // profile, the profiles folder).
     sealed class TopBar : Control
     {
@@ -954,14 +954,16 @@ namespace CrossCrease
         public event EventHandler<PageEventArgs> PageChosen;
         public event EventHandler<PointEventArgs> ProfileClicked;
         public event EventHandler FriendsClicked;
+        public event EventHandler SupportClicked, SupportHover; // SupportHover: the mouse came or went (SupportHot)
 
         LauncherPage page = LauncherPage.Library;
         string profileName, profileId; // null: not signed in to CrossCreaseNet
         int requests;
         bool friendsOpen;
-        object hot; // the tab (LauncherPage), "profile" or "friends" under the mouse
+        object hot; // the tab (LauncherPage), "profile", "friends" or "support" under the mouse
         readonly Dictionary<LauncherPage, Rectangle> tabs = new Dictionary<LauncherPage, Rectangle>();
-        Rectangle profileBox, friendsBox;
+        Rectangle profileBox, friendsBox, supportBox;
+        float supportBeat; // 0..1: how full the heart is while it beats once by itself
 
         public LauncherPage Page { get { return page; } set { page = value; Invalidate(); } }
         public void SetProfile(string id, string name) { profileId = id; profileName = name; PerformLayout(); Invalidate(); }
@@ -974,6 +976,23 @@ namespace CrossCrease
             Invalidate();
         }
         int friendsOnline;
+
+        public Rectangle SupportBox { get { return supportBox; } }
+        public bool SupportHot { get { return "support".Equals(hot); } }
+
+        // The heart fills and empties once, in a little over a second.
+        public void BeatSupport()
+        {
+            var clock = Stopwatch.StartNew();
+            Animator.Run(delegate
+            {
+                float t = (float)clock.Elapsed.TotalSeconds;
+                float level = IsDisposed ? 0f : Math.Max(0f, Math.Min(1f, Math.Min(t / 0.25f, (1.4f - t) / 0.45f)));
+                supportBeat = level * level * (3f - 2f * level);
+                if (!IsDisposed) Invalidate(supportBox);
+                return !IsDisposed && t < 1.4f;
+            });
+        }
 
         static Font CountFont() { return new Font("Segoe UI Semibold", 10f, FontStyle.Bold); }
 
@@ -1003,7 +1022,8 @@ namespace CrossCrease
                 if (profileName != null) chipWidth = Ui.S(8) + Ui.S(26) + Ui.S(9) + TextRenderer.MeasureText(profileName, font).Width + Ui.S(14);
                 else chipWidth = Ui.S(14) + Marks.Measure(ButtonMark.CrossCrease, Ui.S(16)).Width + Ui.S(9) + TextRenderer.MeasureText("Join CrossCreaseNet", font).Width + Ui.S(16);
                 profileBox = new Rectangle(x - chipWidth, cy - h / 2, chipWidth, h);
-                x = profileBox.X - Ui.S(10);
+                supportBox = new Rectangle(profileBox.X - Ui.S(6) - h, cy - h / 2, h, h);
+                x = supportBox.X - Ui.S(6);
                 if (UpdateButton.Visible)
                 {
                     int w = UpdateButton.PreferredWidth();
@@ -1015,7 +1035,7 @@ namespace CrossCrease
                 var widths = new int[order.Length];
                 int total = 0;
                 for (int i = 0; i < order.Length; i++) { widths[i] = TextRenderer.MeasureText(TabLabel(order[i]), font).Width + Ui.S(24); total += widths[i]; }
-                int leftLimit = BrandRight() + Ui.S(26), rightLimit = (UpdateButton.Visible ? UpdateButton.Left : profileBox.X) - Ui.S(16);
+                int leftLimit = BrandRight() + Ui.S(26), rightLimit = (UpdateButton.Visible ? UpdateButton.Left : supportBox.X) - Ui.S(16);
                 int tx = (Width - total) / 2;
                 if (tx + total > rightLimit) tx = rightLimit - total;
                 if (tx < leftLimit) tx = leftLimit;
@@ -1053,6 +1073,7 @@ namespace CrossCrease
             foreach (var pair in tabs) if (pair.Value.Contains(p)) return pair.Key;
             if (profileBox.Contains(p)) return "profile";
             if (friendsBox.Contains(p)) return "friends";
+            if (supportBox.Contains(p)) return "support";
             return null;
         }
 
@@ -1060,10 +1081,18 @@ namespace CrossCrease
         {
             base.OnMouseMove(e);
             var now = HitAt(e.Location);
-            if (!Equals(now, hot)) { hot = now; Cursor = now != null ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            if (!Equals(now, hot)) { Cursor = now != null ? Cursors.Hand : Cursors.Default; SetHot(now); }
         }
 
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = null; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); SetHot(null); }
+
+        void SetHot(object now)
+        {
+            bool before = SupportHot;
+            hot = now;
+            Invalidate();
+            if (before != SupportHot && SupportHover != null) SupportHover(this, EventArgs.Empty);
+        }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
@@ -1073,6 +1102,7 @@ namespace CrossCrease
             if (hit is LauncherPage) { if (PageChosen != null) PageChosen(this, new PageEventArgs { Page = (LauncherPage)hit }); }
             else if ("profile".Equals(hit)) { if (ProfileClicked != null) ProfileClicked(this, new PointEventArgs { Screen = PointToScreen(new Point(profileBox.Left, profileBox.Bottom + Ui.S(4))) }); }
             else if ("friends".Equals(hit)) { if (FriendsClicked != null) FriendsClicked(this, EventArgs.Empty); }
+            else if ("support".Equals(hit)) { if (SupportClicked != null) SupportClicked(this, EventArgs.Empty); }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1145,6 +1175,20 @@ namespace CrossCrease
                     TextRenderer.DrawText(g, "Join CrossCreaseNet", font, new Rectangle(tx, profileBox.Y, profileBox.Right - tx, profileBox.Height),
                         Ui.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
+            }
+
+            // Support: a grey outline heart that fills under the mouse.
+            float full = SupportHot ? 1f : supportBeat;
+            Color pink = Color.FromArgb(255, 120, 150);
+            if (full > 0f)
+                using (var path = Ui.Rounded(supportBox, supportBox.Height / 2f))
+                using (var brush = new SolidBrush(Color.FromArgb((int)(46 * full), pink)))
+                    g.FillPath(brush, path);
+            using (var heart = new Font("Segoe MDL2 Assets", 12f))
+            {
+                const TextFormatFlags center = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+                if (full > 0f) TextRenderer.DrawText(g, "\uEB52", heart, supportBox, Ui.Mix(Ui.TopBarColor, pink, full), center);
+                if (full < 1f) TextRenderer.DrawText(g, "\uEB51", heart, supportBox, Ui.Mix(Ui.Muted, pink, full), center);
             }
 
             // Friends: a round icon button, filled while the list is open, with a badge for requests.
@@ -2445,6 +2489,7 @@ namespace CrossCrease
                 }
                 ShowFromShortcut();
             }
+            BeginSupportFirstLook();
             BeginUpdateCheck();
             BeginInvoke(new MethodInvoker(delegate { OfferCrashReports(null); }));
         }
@@ -2517,6 +2562,7 @@ namespace CrossCrease
             Controls.Add(leaderboardsPage);
             Controls.Add(friends);
             Controls.Add(topBar);
+            BuildSupport();
 
             menu = new ContextMenuStrip {
                 Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors()),
