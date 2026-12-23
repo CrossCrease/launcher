@@ -2679,6 +2679,8 @@ namespace CrossCrease
                     {
                         var update = UpdateButton(item);
                         if (update != null) { buttons.Add(update); hero.Detail = UpdateSummary(item); }
+                        var gameUpdate = GameUpdateButton(item);
+                        if (gameUpdate != null) buttons.Add(gameUpdate);
                     }
                     var look = LookButton(item);
                     if (look != null) buttons.Add(look);

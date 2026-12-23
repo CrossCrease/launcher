@@ -104,7 +104,9 @@ namespace CrossCrease
             else if (launcherTooOld) primary.Text = "Get launcher update";
             else if (downloadProblem != null) { primary.Text = FeedUrl(item.Profile) == null ? "Download unavailable" : "Try again"; primary.Enabled = FeedUrl(item.Profile) != null; }
             else primary.Text = WithSize("Download runtime", size);
-            hero.SetButtons(primary, hero.SettingsButton);
+            var gameUpdate = GameUpdateButton(item);
+            if (gameUpdate == null) hero.SetButtons(primary, hero.SettingsButton);
+            else hero.SetButtons(primary, gameUpdate, hero.SettingsButton);
         }
 
         // Game files first (skipped when they were found automatically), then the downloads.

@@ -1,5 +1,37 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · Private endpoint and actual launcher
+
+From 97dc105, installed the private Unix socket service with a temporary
+systemd credential. The GoFile contents API confirmed the individual US
+package size. The accelerated renewal test created a one-hour link, extended
+the same link to three hours and served two descriptor requests without a
+second creation. The first request was a connection check, the second came
+from the launcher. An unknown descriptor returned 404. Five provider tests
+covered source checks, URL validation, creation, reuse, renewal, expiry and
+retry delay. Stopped the test service, removed the staging credential and
+test override, checked credential and socket removal, and closed the tunnel.
+No public route was added.
+
+On Windows, used a complete isolated copy of US CUSA04326 01.00 and a
+separate launcher data directory. The private test executable showed the
+optional update beside the runtime download and under Downloads. Selecting
+Update only fetched the descriptor via SSH and the pinned package directly
+from GoFile. The UI showed download and install progress, confirmed 01.08
+and removed the update action. All 41 extracted files matched the reference
+update by SHA-256. All 49 base files still matched the original by SHA-256.
+No game launched. The final progress label change to
+percentages was built after the live run. Checked the shared confirmation
+dialog offscreen at 1.5x layout scale. No public or EU delivery test.
+
+Compared the 41 US update files to base 01.00 by path, size and SHA-256.
+13 identical files accounted for 6,812,575 bytes. The 19 new files alone
+accounted for 5,056,862,697 bytes. Comparing file-aligned 64 KiB SHA-256
+blocks across the base and update found 66,005,847 reusable bytes plus
+3,159,653 repeated bytes in the update. Remaining uncompressed data was
+5,115,946,028 bytes, close to the 5,115,346,944-byte package. This is
+specific to this version pair and is not a compressed delta benchmark.
+
 ## 2026-12-23 · Live GoFile download verified for NHL 17 US
 
 Tested the build.ps1 launcher assembly at d8dd1bc with the owner's temporary

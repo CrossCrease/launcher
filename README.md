@@ -32,7 +32,7 @@ When a runtime update is available, select **Update…**. Choose **Update only**
 
 **Play** starts the base game (1.00). To use an installed update, turn on **Start with the game update** in **Game settings**. NHL 20 cannot play online with its update.
 
-**Game update preview** — For NHL 17 US (CUSA04326), open **Game settings → Game files → Download game update 01.08**. The launcher checks the download and installs it beside your base game. You can cancel while it runs. The button is hidden if 01.08 is already installed. This branch is for testing and the live download has not been enabled yet.
+**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version and size, then choose **Update only**. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. The button is hidden if 01.08 is already installed, even when disabled. This update is optional. Public downloads are not enabled.
 
 **NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
 

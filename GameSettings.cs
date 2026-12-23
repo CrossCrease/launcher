@@ -182,8 +182,9 @@ namespace CrossCrease
                 {
                     List<string> missing, updates;
                     DownloadState(item, out missing, out updates);
-                    string detail = owner.IsInstalling(item) ? "Installing…" : missing.Count > 0 ? "Download needed" : updates.Count > 0 ? "Update available" : "Up to date";
-                    pages.Add(new SettingsMenu.Entry("downloads", "Downloads", detail) { Attention = missing.Count > 0 || updates.Count > 0 });
+                    bool available = updates.Count > 0 || owner.AvailableGameUpdate(item) != null;
+                    string detail = owner.IsInstalling(item) ? "Installing…" : missing.Count > 0 ? "Download needed" : available ? "Update available" : "Up to date";
+                    pages.Add(new SettingsMenu.Entry("downloads", "Downloads", detail) { Attention = missing.Count > 0 || available });
                 }
                 if (owner.HasReleaseNotes(profile))
                 {
@@ -373,17 +374,6 @@ namespace CrossCrease
                         delegate { if (owner.InstallFromPackage(Item)) Close(); });
                     install.Enabled = owner.installing == null;
                     buttons.Add(install);
-                }
-                if (relative != null)
-                {
-                    var update = owner.AvailableGameUpdate(item);
-                    if (update != null)
-                    {
-                        var download = Button("Download game update " + update.version + "…", ButtonKind.Primary, item.Accent,
-                            delegate { if (owner.BeginGameUpdate(Item)) Close(); });
-                        download.Enabled = owner.installing == null;
-                        buttons.Add(download);
-                    }
                 }
                 if (relative != null)
                     buttons.Add(Button("Select " + Path.GetFileName(relative) + "…", item.GameFound || owner.CanInstallFromPackage(item.Profile) || app != null ? ButtonKind.Secondary : ButtonKind.Primary, item.Accent,
@@ -586,6 +576,16 @@ namespace CrossCrease
                 if (Directory.Exists(dataFolder))
                     buttons.Add(Button("Open saves & data folder", ButtonKind.Ghost, item.Accent, delegate { owner.OpenFolder(dataFolder); }));
                 PlaceButtons(buttons.ToArray(), false);
+
+                var gameUpdate = owner.AvailableGameUpdate(item);
+                if (gameUpdate != null)
+                {
+                    Heading("Game update", owner.GameVersionText(item) + " → " + gameUpdate.version);
+                    var download = Button(MainForm.WithSize("Update game…", gameUpdate.size), ButtonKind.Primary, item.Accent,
+                        delegate { if (owner.BeginGameUpdate(Item)) Close(); });
+                    download.Enabled = !busy;
+                    PlaceButtons(new[] { download }, false);
+                }
 
                 var token = PackageToken.Match(profile.executable ?? "");
                 if (!token.Success || !PackageStore.SupportsPreviews(profile.package_feed) ||

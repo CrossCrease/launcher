@@ -18,12 +18,38 @@ The tool checks the file size and writes a descriptor named after the pinned
 lowercase SHA-256. It does not publish it. Run `python -B tools/test_gofile_link.py`
 to check the provider integration with simulated responses.
 
-After deployment approval, serve the descriptor at
-`https://crosscrease.com/game-updates/<sha256>.json` without redirects or caching.
-It contains a directLink string and expireTime (Unix seconds). Anyone who
-can access this URL can use the link until it expires. Refresh before 24 hours
-and retire old links within GoFile's limits. Keep descriptors out of Git and logs.
-No renewal job or live endpoint is deployed in this preview.
+### Private endpoint
+
+The private systemd service serves `GET /game-updates/<sha256>.json` over a
+Unix socket only. Its response contains directLink and expireTime (Unix seconds).
+Anyone holding the link can download until expiry. Keep links out of logs and Git.
+Unknown hashes return 404. Known entries with less than 15 minutes of validity
+return 503. Each process creates one link per configured hash and renews it
+through GoFile PUT when two hours remain. The default lifetime is 24 hours.
+After a failure it retries in five minutes. A restart loses the memory cache
+and creates a fresh link. Avoid repeated restarts against GoFile's link quota.
+
+1. Copy the catalog and `tools/{gofile_link.py,update_service.py}` to
+   `/opt/crosscrease/game-updates/` preserving the tools directory. Install
+   `tools/crosscrease-game-updates.service` in `/etc/systemd/system/` and
+   run `systemctl daemon-reload`. Requires Python 3.10+ and systemd credentials.
+2. Provide `/etc/crosscrease/game-update-sources.json` as a root-only JSON
+   object mapping approved SHA-256 values to the individual GoFile file UUIDs.
+   Stage the token via protected stdin in `/run/crosscrease-update-test.token`
+   on tmpfs with mode 0600. Keep it out of command arguments and shell history.
+3. Start `crosscrease-game-updates.service` manually and remove the staged
+   token once systemd loads it. For a renewal test set the unit environment
+   `CROSSCREASE_TEST_RENEWAL=1` in a temporary drop-in before startup. It
+   issues a one-hour link and renews it to three hours on the next poll.
+4. Forward `127.0.0.1:18729` over authenticated SSH to
+   `/run/crosscrease-game-updates/updates.sock`. Run
+   `.\build.ps1 -PrivateUpdateTest -Out .\artifacts\private-test` and launch
+   with an isolated CROSSCREASE_DATA_DIRECTORY and copy of the base game.
+   The test switch changes only descriptor lookup. File downloads use HTTPS.
+5. Close the tunnel, stop the service to release its credential, and remove
+   any temporary drop-in. The normal launcher uses only
+   `https://crosscrease.com/game-updates/<sha256>.json`. Public routing and
+   permanent credential provisioning are outside this private deployment.
 
 The launcher verifies the package before extraction, rechecks the staged SFO,
 and preserves any replaced update in a sibling folder suffixed .previous-GUID.

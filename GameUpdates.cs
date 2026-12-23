@@ -67,12 +67,19 @@ namespace CrossCrease
 
         Uri Resolve()
         {
+#if PRIVATE_UPDATE_TEST
+            var endpoint = new Uri("http://127.0.0.1:18729/game-updates/" + sha256 + ".json");
+#else
             var endpoint = new Uri("https://crosscrease.com/game-updates/" + sha256 + ".json");
+#endif
             Uri ignored, link;
             var bytes = PackageStore.Download(endpoint, out ignored, u => u == endpoint);
             var data = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(bytes));
-            string url;
+            string url, expiry;
+            long expires;
             if (data == null || !data.TryGetValue("directLink", out url) ||
+                !data.TryGetValue("expireTime", out expiry) || !long.TryParse(expiry, out expires) ||
+                expires <= (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds + 300 ||
                 !Uri.TryCreate(url, UriKind.Absolute, out link) || !GoFileHost(link) ||
                 !link.AbsolutePath.StartsWith("/download/direct/", StringComparison.Ordinal))
                 throw new PackageException("The game update is unavailable. Try again later.");
@@ -133,9 +140,10 @@ namespace CrossCrease
             if (update == null || installing != null) return false;
             string root = item.Root.TrimEnd(Path.DirectorySeparatorChar);
             string caption = item.Profile.name + " " + update.version;
-            if (MessageBox.Show(DialogOwner, "Download and install " + caption + " (" + PackageStore.FormatSize(update.size) +
-                ")? Your base game and saves will stay in place.", "CrossCrease game update",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
+            string summary = GameVersionText(item) + " → " + update.version + " (" + PackageStore.FormatSize(update.size) +
+                "). Your base game, saves and launch settings will stay in place.";
+            using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, new string[0], null, item.Accent, true))
+                if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
             var job = new InstallJob { ProfileId = item.Profile.id, CanCancel = true, Phase = "Checking game update…" };
             installing = job;
             UpdateHero();
@@ -151,9 +159,9 @@ namespace CrossCrease
                         if (job.CancelRequested) throw new OperationCanceledException();
                         if ((DateTime.UtcNow - last).TotalMilliseconds < 100 && done < total) return;
                         last = DateTime.UtcNow;
-                        job.Phase = phase + " " + caption;
                         job.Fraction = done / (float)Math.Max(1L, total);
-                        job.Detail = PackageStore.FormatSize(done) + " of " + PackageStore.FormatSize(total);
+                        job.Phase = phase == "Verifying" ? "Verifying…" : phase + " " + (int)Math.Round(job.Fraction * 100) + "%";
+                        job.Detail = caption + " · " + PackageStore.FormatSize(done) + " of " + PackageStore.FormatSize(total);
                         SafeInvoke(ShowProgress);
                     }, () => job.CancelRequested, () => GameRunningFrom(item.Profile));
                 }

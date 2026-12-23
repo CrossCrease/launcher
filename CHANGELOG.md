@@ -4,6 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Added a private game update endpoint with automatic GoFile link generation and renewal, plus an isolated launcher build for testing it over SSH.
+- Optional game updates appear in the library and Downloads alongside runtime updates, with the same Update only dialog and progress display.
+
 - Added an in-launcher game update preview for NHL 17 US 01.08 with download progress, cancellation and package verification. The live GoFile transfer passed an isolated installation test. Public delivery is pending.
 
 - Local .pkg installation now accepts only the base game. Existing update folders remain available. CrossCrease game update downloads are still in development.

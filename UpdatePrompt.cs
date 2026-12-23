@@ -67,7 +67,7 @@ namespace CrossCrease
 
     sealed class UpdateBeforePlayDialog : Form
     {
-        public UpdateBeforePlayDialog(string gameName, string summary, IList<string> changes, string notesUrl, Color accent)
+        public UpdateBeforePlayDialog(string gameName, string summary, IList<string> changes, string notesUrl, Color accent, bool optional = false)
         {
             Text = "Update " + gameName;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -81,7 +81,7 @@ namespace CrossCrease
             Font = new Font("Segoe UI", 10f);
             int pad = Ui.S(24), width = Ui.S(480), y = pad, h = Ui.S(42);
 
-            var title = new Label { Text = "Update " + gameName + " to play", Font = Ui.HeavyFont(14f), AutoSize = true,
+            var title = new Label { Text = "Update " + gameName + (optional ? "" : " to play"), Font = Ui.HeavyFont(14f), AutoSize = true,
                 MaximumSize = new Size(width, 0), Location = new Point(pad - Ui.S(2), y) };
             Controls.Add(title);
             y += title.PreferredHeight + Ui.S(10);

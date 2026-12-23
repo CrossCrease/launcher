@@ -281,6 +281,15 @@ namespace CrossCrease
             InstallPackages(item, item.MissingPackages);
         }
 
+        FlatButton GameUpdateButton(LibraryItem item)
+        {
+            var update = AvailableGameUpdate(item);
+            if (update == null) return null;
+            var button = new FlatButton { Kind = ButtonKind.Secondary, Text = WithSize("Update game…", update.size), Enabled = installing == null };
+            button.Click += delegate { BeginGameUpdate(item); };
+            return button;
+        }
+
         FlatButton UpdateButton(LibraryItem item)
         {
             if (item.Updates.Count == 0) return null;
