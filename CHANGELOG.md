@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- A heart in the top bar opens the CrossCrease donation page in your browser. Point at it to see what donations pay for.
+
 ## 0.21.0 - Crash report logs, NHL 17 options, two games at once
 
 - NHL 17 and NHL 20 can run at the same time. Starting the same runtime twice is still blocked.
