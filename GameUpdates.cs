@@ -16,6 +16,7 @@ namespace CrossCrease
         public string title { get; set; }
         public string content { get; set; }
         public string version { get; set; }
+        public string notice { get; set; }
         public long size { get; set; }
         public string sha256 { get; set; }
 
@@ -175,6 +176,7 @@ namespace CrossCrease
             string caption = item.Profile.name + " " + update.version;
             string summary = GameVersionText(item) + " → " + update.version + " (" + PackageStore.FormatSize(update.size) +
                 "). Your base game, saves and launch settings will stay in place.";
+            if (!string.IsNullOrWhiteSpace(update.notice)) summary += Environment.NewLine + update.notice;
             using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, new string[0], null, item.Accent, string.IsNullOrEmpty(item.Profile.required_game_version)))
                 if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
             var job = new InstallJob { ProfileId = item.Profile.id, CanCancel = true, Phase = "Checking game update…" };

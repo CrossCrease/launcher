@@ -7,7 +7,7 @@ A Windows launcher for CrossCrease's NHL games. It downloads and updates what ea
 | Game | Support |
 | --- | --- |
 | NHL 17 (PS4) | Supported, with online play |
-| NHL 20 (PS4) | Early: may not run properly yet; online play on the base game |
+| NHL 20 (PS4) | Early support for CUSA15447 01.20. Online play is unsupported. |
 | NHL 27 | Through [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) by [Puck Peak](https://gg.puckpeak.com), with online play |
 
 **You need your own copy of each base game.** CrossCrease does not provide base games, firmware, console keys or saves.
@@ -32,16 +32,16 @@ When a runtime update is available, select **Update…**. Choose **Update only**
 
 **NHL 17** requires 01.08. Play and shortcuts automatically use the matching installed update, even if you previously turned it off. If the update is missing, install it before playing.
 
-**NHL 20** starts the base game (1.00). To use an installed update, turn on **Start with the game update** in **Game settings**. NHL 20 cannot play online with its update.
+**NHL 20** requires 01.20 for CUSA15447. Play and shortcuts automatically use the update. Online play is unsupported. Resolution controls are unavailable because the current patches target 01.00.
 
-**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version and size, then choose **Update only**. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. The EU edition (CUSA04330) requires an existing matching update. EU and public downloads are unavailable.
+**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) or NHL 20 (CUSA15447) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version and size, then choose **Update only**. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. NHL 17 EU (CUSA04330) requires an existing matching update. Public downloads are unavailable.
 
 **NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
 
 ## Features
 
 - **Test a runtime:** Open **Game settings > Downloads > Runtime prereleases**. Choose a version from the dropdown and click **Install selected**. The list loads automatically. Use **Refresh list** to check again. Older builds may lack recent fixes. For an unpublished build from a trusted source, choose **Open local feed** and select its feed JSON with the ZIP beside it. Confirm the version to install it for that game. Use **Return to stable** on the same page to switch back. Saves and settings stay in place.
-- **Game settings:** game files, downloads, updates and rollback, player details, resolution (NHL 17 and 20), frame rate (NHL 17), cover image, shortcuts.
+- **Game settings:** game files, downloads, updates and rollback, player details, resolution (NHL 17), frame rate (NHL 17 and 20), cover image, shortcuts.
 - **What's new:** the release notes of each game's runtime, from the link beside its version.
 - **CrossCreaseNet:** one ID and friends list for all games. Join with a name or Discord; **F3** opens the friends panel in game.
 - **Friends list and chat:** see where friends are and message them, in the launcher or in game. Players who are not
@@ -67,7 +67,7 @@ With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops
 | Not enough space | Free up space (about the size of the `.pkg` files) or choose another drive. |
 | Cannot reach the download server | Check your connection and press **F5**. Installed games still start. |
 | Failed integrity check | Nothing was installed. Try again. |
-| Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with matching game and region. For NHL 20, enable **Start with the game update**. |
+| Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with matching game and region. |
 | NHL 17 does not start | Right-click the cover and choose **Report a problem…**. Logs are in `%LOCALAPPDATA%\CrossCrease\games\nhl17`. |
 
 ## Developers

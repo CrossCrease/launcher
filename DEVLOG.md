@@ -1,5 +1,28 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · NHL 20 required 01.20
+
+From 4a9ceeb, checked CUSA15447 01.00 metadata and both local 01.20
+packages. The standard and backport files have the same size but different
+hashes. The embedded catalog pins only the standard package. A temporary
+loopback descriptor handler used the shared GoFile provider and a one-hour
+link. Invoked the private launcher assembly's Install method against an
+isolated copy. The 3,265,200,128 downloaded bytes passed SHA-256, content
+ID and patch checks. The installer produced 41 files and no duplicate
+offer. The temporary Python server thread raised an exception on teardown
+after installation. Verified the listener closed. All 43 base files still
+matched the original by SHA-256. Checked the resulting gp 01.20 metadata,
+updated executable and launch gate. The muted standalone runtime 0.2.5
+reported CUSA15447 NHL™ 20 <01.20> and presented frames during a 30-second
+startup check. Removed the isolated game copies.
+
+Checked the NHL 20 starter and fs.cpp overlay order. The launcher omits
+BaseOnly. Resolution patches explicitly target 01.00, so hide these choices
+without editing saved preferences. Checked the warning offscreen at 150%
+and tested both profiles in normal and private builds, including mismatched
+versions. Validated both private source mappings without deploying. No
+full UI click-through, online session, gameplay or public route tested.
+
 ## 2026-12-23 · Operator inventory
 
 From 8f13eb7, added Windows DPAPI storage for the operator credential.
