@@ -1,5 +1,16 @@
 # CrossCrease launcher development log
 
+## 2026-12-23 · PS4 patch notes before installation
+
+From 5394213, checked the ORBISPatches title pages and version selectors
+for CUSA04326 01.08 and CUSA15447 01.20. The initial HTML did not contain
+the dynamic changelog. Matched each target version in the readable English
+changeinfo XML of the approved packages. Both have the same brief note.
+The US NHL 17 retail first part and installed XML also agreed. No independent
+retail XML check for NHL 20. Embedded the two target entries for offline
+display, with a separate optional ORBISPatches link. Checked both prompts
+in offscreen WinForms renders at 150% and tested the catalog text and URLs.
+
 ## 2026-12-23 · NHL 20 launcher UI test
 
 Built 1d9b823 with PrivateUpdateTest. Used an isolated CUSA15447 01.00

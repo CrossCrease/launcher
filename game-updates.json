@@ -4,6 +4,7 @@
     "title": "CUSA04326",
     "content": "UP0006-CUSA04326_00-NHLICEHOCKEY2017",
     "version": "01.08",
+    "patch_notes": "Various bug fixes, tuning, and improvements.",
     "size": 5115346944,
     "sha256": "1dc27e0626ea2b87f70f5d07db413252ebc993c3151c8cacc591250747b67567"
   },
@@ -13,6 +14,7 @@
     "content": "EP0006-CUSA15447_00-NHLICEHOCKEY2020",
     "version": "01.20",
     "notice": "Online play is unsupported on 01.20. The launcher will always use this update.",
+    "patch_notes": "Various bug fixes, tuning, and improvements.",
     "size": 3265200128,
     "sha256": "0b8708a1020ebc04f2d2cc56ca73b704a48302c76f2327a0beeaa0a2073ae818"
   }

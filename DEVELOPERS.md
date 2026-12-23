@@ -9,6 +9,13 @@ and regional title ID. Verify its content ID, APP_VER, exact byte count and
 SHA-256 against the original before building. Changing approved bytes requires
 a rebuild. The optional catalog field `notice` adds a compatibility warning to the confirmation dialog. Rotating the delivery URL does not. Local imports stay base-only.
 
+For each catalog entry, verify the English `changes` text for the exact
+`app_ver` in the matching PS4 `changeinfo.xml`. Store the short plain text
+in `patch_notes`. Keep compatibility advice in `notice`. Check the prompt
+at display scaling above 100% before shipping. The launcher builds the
+ORBISPatches link from the regional title ID and version. No website
+request is needed to display the notes.
+
 ### Windows operator access
 
 Run `./tools/gofile.ps1 -Setup` in PowerShell on a trusted Windows PC with

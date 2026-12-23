@@ -39,6 +39,9 @@ foreach ($id in 'nhl17','nhl20') {
     $catalog = $a.GetType('CrossCrease.GameUpdate').GetField('Catalog',[Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
     $package = $catalog | Where-Object game -eq $id
     if (!$package -or $package.version -ne $item.Profile.required_game_version) { throw "$id catalog" }
+    $url = $package.GetType().GetProperty('OrbisUrl',[Reflection.BindingFlags]'Instance,NonPublic').GetValue($package)
+    if ($url -ne "https://orbispatches.com/$($package.title)?v=$($package.version)" -or
+        $package.patch_notes -ne 'Various bug fixes, tuning, and improvements.') { throw "$id patch notes" }
     foreach ($case in 'base','old','wrong','missing','newer','updated','legacy','eu','other') {
         $item.Root = "$root\$id\$case"
         $expected = $case -notin 'updated','legacy' -and !($case -eq 'eu' -and $id -eq 'nhl17')
