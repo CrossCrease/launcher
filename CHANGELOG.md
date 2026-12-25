@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Looking for a match: NHL 20 posts for Unranked Online Versus are named "Unranked".
+
 - NHL 17 has a **Voice chat** choice under Game options: hear others with your microphone off (default), hear and talk, or off. It needs NHL 17 runtime 0.4.23.
 
 - Play newly delivered live goal videos even when rendering took longer than a minute.

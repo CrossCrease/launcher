@@ -370,6 +370,7 @@ namespace CrossCrease
         {
             if (mode == "competitive") return "Competitive";
             if (mode == "casual") return "Casual";
+            if (mode == "unranked") return "Unranked";
             return "Online Versus";
         }
 
