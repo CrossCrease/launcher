@@ -8,7 +8,7 @@
   "minimum_versions": { "nhl20-runtime": "0.1.0" },
   "runtime_name": "CrossCrease NHL 20 runtime",
   "executable": "{package:nhl20-runtime}\\tools\\crosscrease-nhl20.exe",
-  "arguments_template": "play -Game \"{required_file}\" -DataDirectory \"{data}\" -ServerAddress \"{setting:server_address}\" -OnlineId \"{setting:online_id}\"",
+  "arguments_template": "play -AllowMultipleInstances -Game \"{required_file}\" -DataDirectory \"{data}\" -ServerAddress \"{setting:server_address}\" -OnlineId \"{setting:online_id}\"",
   "working_directory": "{data}",
   "required_file_relative": "eboot.bin",
   "search_roots": [
