@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- NHL 17 has a **Voice chat** choice under Game options: hear others with your microphone off (default), hear and talk, or off. It needs NHL 17 runtime 0.4.23.
+
 ## 0.21.1 - Second .pkg install fix, support button
 
 - A heart in the top bar opens the CrossCrease donation page in your browser. Point at it to see what donations pay for.
