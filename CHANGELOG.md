@@ -6,6 +6,16 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 - NHL 17 has a **Voice chat** choice under Game options: hear others with your microphone off (default), hear and talk, or off. It needs NHL 17 runtime 0.4.23.
 
+- Play newly delivered live goal videos even when rendering took longer than a minute.
+
+- Play newly available goal clips beside or below the live rink, with muted auto-play, early close and replay controls.
+
+- Expand a player in Game stats for individual skater and goalie totals, including shots, plus/minus and saves.
+
+- Watch available goal videos from the replay controls in the launcher.
+
+- Game stats lists goals, assists and points for players who scored or assisted when the game reported them.
+
 ## 0.21.1 - Second .pkg install fix, support button
 
 - A heart in the top bar opens the CrossCrease donation page in your browser. Point at it to see what donations pay for.
