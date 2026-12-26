@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Documented how to compare NHL 17 base data across regions and why the launcher still requires matching regional updates.
+
 - Automatic GoFile checks now compare changes with the regional game catalog and group numbered package parts. Operators can review the saved inventory offline.
 
 - Added a read-only GoFile scan for operators to find new and changed package files between checks.

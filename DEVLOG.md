@@ -1,5 +1,21 @@
 # CrossCrease launcher development log
 
+## 2026-12-26 · NHL 17 region comparison
+
+Checked the US CUSA04326 01.08 overlay against its base for launcher
+96406a6. The update's titleinfo.ini lists both CUSA04326 and CUSA04330.
+This does not establish EU compatibility. In NHL 17 fe834b15, core/file_sys/fs.cpp
+prefers updated files for ordinary app0 reads and emulator.cpp derives the
+game ID from the mounted param.sfo content ID. A US overlay could therefore
+select a US identity on EU data. Keep exact regional checks.
+
+An offline SHA-256 comparison of base paths absent from the US overlay,
+excluding sce_sys, covered 12 files (20,711,998,386 bytes). The US control
+matched all 12 with no extra files. A synthetic EU fixture detected missing,
+resized, same-size modified and extra files. No EU game was available.
+Even matching data would leave metadata, direct base reads, save identity,
+localization and online play to check on a real EU installation.
+
 ## 2026-12-23 · Automatic GoFile review
 
 From d9cd764, checked the active six-hour local Codex schedule and extended
