@@ -16,6 +16,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 - Game stats lists goals, assists and points for players who scored or assisted when the game reported them.
 
+## 0.22.0 - Optional PC hardware reports
+
+- You can now share your CPU model, primary display GPU and installed RAM to help diagnose issues. Choose **Share PC hardware** in the profile menu to change your decision.
+
 ## 0.21.1 - Second .pkg install fix, support button
 
 - A heart in the top bar opens the CrossCrease donation page in your browser. Point at it to see what donations pay for.
