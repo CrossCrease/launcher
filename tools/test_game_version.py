@@ -9,6 +9,7 @@ import tempfile
 
 def fixture(folder, category, version, title="CUSA04326", executable=True):
     content = {"CUSA04326": "UP0006-CUSA04326_00-NHLICEHOCKEY2017",
+               "CUSA04330": "EP0006-CUSA04330_00-NHLICEHOCKEY2017",
                "CUSA15447": "EP0006-CUSA15447_00-NHLICEHOCKEY2020"}
     fields = dict(CATEGORY=category, APP_VER=version, TITLE_ID=title, CONTENT_ID=content.get(title, "fixture-" + title))
     index = keys = data = b""
@@ -60,6 +61,16 @@ foreach ($id in 'nhl17','nhl20') {
         $source = if ($case -eq 'base') { '01.00' } elseif ($id -eq 'nhl17') { '01.07' } else { '01.10' }
         if (!$selected -or $parameters[1] -ne [version]$source) { throw "$id installed version" }
     }
+    if ($id -eq 'nhl17') {
+        foreach ($case in 'eu-base','eu-old','eu-us','eu-broken','eu-invalid') {
+            $item.Root = "$root\$id\$case"
+            $parameters = [object[]]@($item.Root, $null)
+            if ($offer.Invoke($package, $parameters)) { throw "US offered for $case" }
+            if ($check.Invoke($null,@($item.psobject.BaseObject)) -ne ($case -in 'eu-us','eu-broken','eu-invalid')) {
+                throw "Regional launch check $case"
+            }
+        }
+    }
     $history = $package.GetType().GetMethod('InstalledNotes',[Reflection.BindingFlags]'Static,NonPublic')
     foreach ($case in 'base','old','wrong','missing','newer','updated','legacy','eu','other') {
         $item.Root = "$root\$id\$case"
@@ -79,6 +90,15 @@ Write-Output 'Game version checks passed'
 
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)
+    for case in ("eu-base", "eu-old", "eu-us", "eu-broken", "eu-invalid"):
+        folder = root / "nhl17" / case
+        fixture(folder, "gd", "01.00", "CUSA04330")
+        if case == "eu-invalid":
+            sfo = folder / "sce_sys/param.sfo"
+            sfo.write_bytes(sfo.read_bytes().replace(b"EP0006", b"UP0006"))
+        if case in ("eu-old", "eu-us", "eu-broken"):
+            fixture(folder.with_name(case + "-UPDATE"), "gp", "01.07" if case == "eu-old" else "01.08",
+                    "CUSA04326" if case == "eu-us" else "CUSA04330", case != "eu-broken")
     for game, region, target, old, newer in (
         ("nhl17", "CUSA04326", "01.08", "01.07", "01.09"),
         ("nhl20", "CUSA15447", "01.20", "01.10", "01.30"),

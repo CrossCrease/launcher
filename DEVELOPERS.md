@@ -49,6 +49,33 @@ The tool checks the file size and writes a descriptor named after the pinned
 lowercase SHA-256. It does not publish it. Run `python -B tools/test_gofile_link.py`
 to check the provider integration with simulated responses.
 
+### Production endpoint
+
+The public pilot serves only CUSA04326 01.08. The service and nginx each
+restrict the list independently. Keep the approved source mapping outside
+the repository. Never point it at a base game. Each direct link is usable by
+anyone who receives it until it expires. Rate limiting the descriptor does
+not limit GoFile traffic after a link has been issued.
+
+Use the base unit and scripts below with the following production changes.
+Keep private renewal tests on a different instance.
+
+1. Provision the token via protected stdin as a root-owned 0600 file at
+   `/etc/crosscrease/game-updates.token`. Keep the source mapping root-only too.
+   Install `tools/deploy/production.conf` under
+   `/etc/systemd/system/crosscrease-game-updates.service.d/`. Never set
+   CROSSCREASE_TEST_RENEWAL in production.
+2. Run `systemctl daemon-reload` then `systemctl enable --now crosscrease-game-updates`.
+   Check for an active service and a 0770 socket accessible to www-data.
+3. Install the two nginx files from `tools/deploy/`. Put the limit zone in
+   `/etc/nginx/conf.d/` and the exact location in `/etc/nginx/snippets/`.
+   Include the location once in the canonical HTTPS server. Run `nginx -t`
+   before reloading. Check the allowed GET for 200 and a different title for
+   404. Discard response bodies. HEAD is disabled.
+4. To withdraw the route, remove the include and its snippet, test and reload
+   nginx, then disable and stop the unit. Revoke active links separately if
+   needed. Rotate the token by replacing the credential and restarting the unit.
+
 ### Private endpoint
 
 The private systemd service serves `GET /game-updates/<sha256>.json` over a
@@ -209,7 +236,8 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
 - `settings` (optional) are values asked for once in a small dialog and saved per user. `play_settings` lists the ones **Play** asks for before the first launch; a launch option asks for its own `settings`. `pattern` is a regular expression the value must match; values can never contain quotes. `default` pre-fills the field. `"secret": true` masks the field and stores the value encrypted for the Windows user (DPAPI, `dpapi:` prefix in `settings.json`); a value that cannot be decrypted, for example after copying the file to another PC, counts as missing and is asked for again. A secret value is never put on a command line: `{setting:<id>}` expands to nothing for it, and the launched program receives it in the environment variable `CROSSCREASE_SETTING_<ID>` (the id in upper case, other characters than letters, digits and `_` replaced by `_`; `password` becomes `CROSSCREASE_SETTING_PASSWORD`). Environment variables in a template are expanded before setting values are inserted, so a value containing `%` is passed unchanged.
 - `advanced` (optional, on a setting): `true` for a value players rarely change, such as a server address. Game settings shows it under **Advanced**, closed until the player opens it; it is still asked for normally when it is missing.
 - `on_change` (optional, on a setting) runs a program when the player changes a saved value, for example to rename an online ID on the server. Saving then shows a dialog with `title`, a primary button `action_label` (with `action_note`) that runs the program, a button `skip_label` (with `skip_note`, default **Just save**) that only saves, and Cancel. Labels and notes may use `{previous}` and `{value}`. `executable` and `arguments_template` work like a launch's, also with `{previous}` and `{value}`; `{setting:<id>}` and secret environment variables see the values being saved. The program runs hidden for at most 60 seconds. Exit code 0 means success and saves; otherwise nothing is saved. Its last line of output is shown to the player either way. It is only offered when the earlier value was valid.
-- `required_game_version` (optional) pins Play to a PS4 APP_VER. Set it alongside `package_install.title_ids`, omit the game update toggle and use a runtime that loads updates by default. Previous toggle preferences are ignored. NHL 17 requires 01.08 for both regions. NHL 20 requires 01.20 for CUSA15447. Its 01.00 resolution choices are omitted while saved preferences stay on disk. Update the profile and regional catalog entries together. Run `python tools/test_game_version.py dist` after building.
+- `required_game_version` (optional) pins Play to a PS4 APP_VER. Set it alongside `package_install.title_ids`, omit the game update toggle and use a runtime that loads updates by default. Previous toggle preferences are ignored. NHL 17 US requires 01.08. NHL 20 requires 01.20 for CUSA15447. Its 01.00 resolution choices are omitted while saved preferences stay on disk. Update the profile and regional catalog entries together. Run `python tools/test_game_version.py dist` after building.
+- `optional_update_regions` maps a supported title ID to its exact base content ID. With no mapping the version requirement is unchanged. For NHL 17 EU this allows a valid base or matching installed patch while no EU download exists. A mismatched or incomplete overlay still blocks launch. Remove the exception when a matching download has been verified.
 - `toggles` (optional) are per-game on/off choices, shown in **Game settings** and the right-click menu. Each has an `id`, `label`, `description` and `default`. `revision` (optional, default 0) resets everyone's saved choice to `default` once: a saved value only counts if it was saved under the same revision, so raise it when changing a toggle's default for existing players. `arguments_on` / `arguments_off` are appended to the launch command. `launches` lists the launches it applies to (`"play"` is the main Play button; other values are `launch_options` ids). `"requires": "game_update"` only offers the toggle when an update folder (`<game folder>-UPDATE` or `-patch`) exists.
 - `choices` (optional) are per-game choices between several values, shown as drop-down lists under **Game options** in **Game settings** and as submenus in the right-click menu. Each has an `id`, `label`, `description`, `default` (an option's `value`; the first option if missing) and `options`, a list of `{ "value": …, "label": …, "arguments": … }`, each with an optional `minimum_versions` of its own for an option added later (with an older package that option cannot be picked, is listed with a hint to update, and the default option is used instead); the chosen option's `arguments` are appended to the launch command (keep the default option's empty so older runtimes are not affected). `revision` and `launches` work as for toggles. `minimum_versions` (optional, like the profile's) names the oldest installed package versions that understand the arguments: with an older package the choice is shown disabled with a hint to update, and the default option is used. The choice is saved as `choice:<id>` in the game's `settings.json`. NHL 17 uses this for **Render resolution** (720p, 900p, 1080p, 1440p; 720p needs runtime 0.4.11) and **Frame rate** (60, 120).
 - Paths and argument templates support Windows environment variables and these tokens:

@@ -74,11 +74,17 @@ namespace CrossCrease
             Version installed, required;
             if (!expected.Matches(info, "gd") || !Version.TryParse(info["APP_VER"], out installed) ||
                 !Version.TryParse(target, out required)) return true;
+            string regionalContent = null;
+            var regions = item.Profile.optional_update_regions;
+            bool optional = regions != null && regions.TryGetValue(id, out regionalContent);
+            if (optional && cid != regionalContent) return true;
             string folder = Directory.Exists(root + "-UPDATE") ? root + "-UPDATE" : root + "-patch";
-            if (!Directory.Exists(folder)) return installed != required;
+            if (!Directory.Exists(folder)) return !optional && installed != required;
             var patch = MainForm.ReadParamSfo(Path.Combine(folder, "sce_sys", "param.sfo"));
-            return !expected.Matches(patch, "gp") || patch["APP_VER"] != target ||
-                !File.Exists(Path.Combine(folder, "eboot.bin"));
+            Version patched;
+            if (!expected.Matches(patch, "gp") || !File.Exists(Path.Combine(folder, "eboot.bin")) ||
+                !Version.TryParse(patch["APP_VER"], out patched) || patched < installed) return true;
+            return !optional && patch["APP_VER"] != target;
         }
 
         internal bool CanInstall(string root)
@@ -267,7 +273,7 @@ namespace CrossCrease
                     installing = null;
                     playVersions.Remove(item.Profile.id + "|" + item.Root);
                     LoadProfiles(item.Profile.id);
-                    if (!stopped) MessageBox.Show(DialogOwner, error ?? (caption + (UpdateToggle(item.Profile) == null ? " installed. Play will use it automatically." : " installed. Check Game settings to enable it.")),
+                    if (!stopped) MessageBox.Show(DialogOwner, error ?? (caption + (UpdateToggle(item.Profile) == null ? " installed." : " installed. Check Game settings to enable it.")),
                         "CrossCrease game update", MessageBoxButtons.OK, error == null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 });
             });

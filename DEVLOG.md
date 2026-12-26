@@ -1,5 +1,26 @@
 # CrossCrease launcher development log
 
+## 2026-12-26 · US 01.08 production delivery pilot
+
+Integrated main at 099ba60. Enabled systemd startup and automatic renewal
+with a permanent root-only credential. Verified a new 24-hour link through
+the socket. External GET returned 200 for NHL 17 US and 404 for NHL 20.
+Only the US catalog hash is public. Production renewal at expiry has not
+yet been observed. The earlier accelerated renewal test used the private unit.
+
+Selected Update only in the normal launcher with isolated CUSA04326 01.00
+and runtime 0.4.24. The dialog exposed all eight versions. All 49 base files
+and 41 installed update files matched their respective references by SHA-256.
+The reference also has six internal package metadata entries excluded by
+the installer. After restoring the original profile description, launched
+twice through the launcher shortcut with muted audio and loopback server.
+Both showed 01.08. The performance log recorded 21 frame samples by the
+last live check, around 30 FPS at startup. No online or match testing.
+
+Verified the optional region mapping with synthetic EU base, old and current
+updates, wrong region, invalid content and missing executable. No actual EU
+files were available. No launcher release.
+
 ## 2026-12-26 · Simulated EU installation with US 01.08
 
 Tested installed-version detection and runtime identity using isolated

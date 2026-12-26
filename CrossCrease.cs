@@ -35,6 +35,7 @@ namespace CrossCrease
     public sealed class GameProfile
     {
         public string required_game_version { get; set; }
+        public Dictionary<string, string> optional_update_regions { get; set; }
         public string id { get; set; }
         public string name { get; set; }
         public string system { get; set; }

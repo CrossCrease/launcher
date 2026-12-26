@@ -30,11 +30,11 @@ Needs Windows 10 or 11. The launcher updates itself.
 
 When a runtime update is available, select **Update…**. Choose **Update only** to install it. The game stays closed until you select **Play** or use the shortcut again.
 
-**NHL 17** requires 01.08. Play and shortcuts automatically use the matching installed update, even if you previously turned it off. If the update is missing, install it before playing.
+**NHL 17 US (CUSA04326)** requires 01.08. **NHL 17 EU (CUSA04330)** can keep playing without this download. Play and shortcuts automatically use a matching installed update. Never put a US update in an EU game folder.
 
 **NHL 20** requires 01.20 for CUSA15447. Play and shortcuts automatically use the update. Online play is unsupported. Resolution controls are unavailable because the current patches target 01.00.
 
-**Game update preview** — In the private test build, select NHL 17 US (CUSA04326) or NHL 20 (CUSA15447) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version, size and PS4 patch notes, then choose **Update only**. The launcher shows every available entry newer than your installed version through the offered update, newest first. The newest version opens by default. Select any version to expand or collapse its notes. Long notes scroll above the update buttons. **View patch on ORBISPatches** opens the matching version in your browser. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. NHL 17 EU (CUSA04330) requires an existing matching update. Public downloads are unavailable.
+**Game update preview** — In the preview build, select NHL 17 US (CUSA04326) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version, size and PS4 patch notes, then choose **Update only**. The launcher shows every available entry newer than your installed version through the offered update, newest first. The newest version opens by default. Select any version to expand or collapse its notes. Long notes scroll above the update buttons. **View patch on ORBISPatches** opens the matching version in your browser. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. NHL 20 downloads are available only in private testing.
 
 **NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
 

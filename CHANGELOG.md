@@ -4,6 +4,10 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Shortened the confirmation after installing an automatically enabled game update.
+
+- NHL 17 US 01.08 can be downloaded from the launcher. EU players can keep their existing game version without installing the US patch.
+
 - Recorded the NHL 17 simulated EU startup checks and the separate title ID the game supplies to network services.
 
 - Documented how to compare NHL 17 base data across regions and why the launcher still requires matching regional updates.

@@ -4,6 +4,7 @@
   "system": "PlayStation 4",
   "description": "CrossCrease NHL 17 requires game update 01.08. Supply your own base game. CrossCrease uses the installed update automatically.",
   "required_game_version": "01.08",
+  "optional_update_regions": { "CUSA04330": "EP0006-CUSA04330_00-NHLICEHOCKEY2017" },
   "package_feed": "https://github.com/CrossCrease/nhl17/releases/latest/download/crosscrease-nhl17-feed.json",
   "packages": ["runtime"],
   "minimum_versions": { "runtime": "0.4.6" },
