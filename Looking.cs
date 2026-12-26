@@ -540,6 +540,7 @@ namespace CrossCrease
                     { ForeColor = Ui.Text, Checked = friends.MatchNotices == value });
             }
             target.Items.Add(notices);
+            AddHardwareSetting(target);
         }
 
         // ----- the tray ----------------------------------------------------------------------------

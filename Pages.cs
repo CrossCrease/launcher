@@ -549,6 +549,12 @@ namespace CrossCrease
         public static string Period(int p) { return p == 0 ? "1st" : p == 1 ? "2nd" : p == 2 ? "3rd" : p == 3 ? "OT" : "OT" + (p - 2); }
         public static string GameClock(int ticks) { int sec = ticks / 30; return sec < 60 ? sec + "." + (ticks / 3 % 10) : sec / 60 + ":" + (sec % 60).ToString("00"); }
 
+        string expandedPlayer;
+        static string PlayerKey(System.Collections.IList p)
+        {
+            return p.Count == 7 ? p[0] + "/" + p[1] + "/" + p[2] + "/" + p[3] : null;
+        }
+
         protected int BoxScoreHeight(Graphics g, Dictionary<string, object> saved)
         {
             int rows = StatRows(Web.Obj(saved, "values") ?? new Dictionary<string, object>()).Count;
@@ -556,7 +562,12 @@ namespace CrossCrease
             bool beside = Width - Ui.S(64) >= Ui.S(620);
             int statsH = rows > 0 ? Ui.S(30) + rows * Ui.S(26) : 0;
             int goalsH = goals > 0 ? Ui.S(30) + goals * Ui.S(24) : 0;
-            return Ui.S(8) + (beside ? Math.Max(statsH, goalsH) : statsH + (statsH > 0 && goalsH > 0 ? Ui.S(14) : 0) + goalsH) + Ui.S(16);
+            int players = Web.Arr(saved, "scoring").Count;
+            int scoringH = players == 0 ? 0 : Ui.S(40) + players * Ui.S(24);
+            if (expandedPlayer != null)
+                foreach (var item in Web.Arr(saved, "scoring"))
+                    if (PlayerKey(Web.Arr(item)) == expandedPlayer) scoringH += Ui.S(66);
+            return scoringH + Ui.S(8) + (beside ? Math.Max(statsH, goalsH) : statsH + (statsH > 0 && goalsH > 0 ? Ui.S(14) : 0) + goalsH) + Ui.S(16);
         }
 
         protected void BoxScore(Graphics g, Dictionary<string, object> saved, Rectangle area, string home, string away)
@@ -612,6 +623,58 @@ namespace CrossCrease
                         Text(g, Period(period) + " \u00B7 " + GameClock(ticks), small, new Rectangle(gx, gy, Ui.S(96), Ui.FontHeight(small)), Ui.Dim);
                         Text(g, side == "home" ? home : side == "away" ? away : "Team not known", cell, new Rectangle(gx + Ui.S(100), gy - Ui.S(1), gw - Ui.S(100), cell.Height), side == null ? Ui.Muted : Ui.Text);
                         gy += Ui.S(24);
+                    }
+                    statsBottom = Math.Max(statsBottom, gy);
+                }
+                var scoring = Web.Arr(saved, "scoring");
+                if (scoring.Count > 0)
+                {
+                    int sy = statsBottom + Ui.S(10);
+                    bool extended = false;
+                    foreach (var item in scoring) if (Web.Arr(item).Count == 7) extended = true;
+                    string[] labels = extended ? new[] { "G", "A", "PTS", "SOG", "+/-" } : new[] { "G", "A", "PTS" };
+                    int col = Math.Min(Ui.S(48), area.Width / 9);
+                    int right = area.Right - labels.Length * col;
+                    Text(g, "PLAYER STATS", label, new Rectangle(area.X, sy, right - area.X, label.Height), Ui.Muted);
+                    for (int i = 0; i < labels.Length; i++)
+                        Text(g, labels[i], label, new Rectangle(right + i * col, sy, col, label.Height), Ui.Muted, TextFormatFlags.Right);
+                    sy += Ui.S(30);
+                    foreach (var item in scoring)
+                    {
+                        var player = Web.Arr(item);
+                        if (player.Count != 6 && player.Count != 7) continue;
+                        int goalsFor, assists;
+                        if (!int.TryParse(Convert.ToString(player[4]), out goalsFor) ||
+                            !int.TryParse(Convert.ToString(player[5]), out assists)) continue;
+                        string team = Convert.ToString(player[0]) == "0" ? home : away;
+                        string key = PlayerKey(player);
+                        var d = Web.Arr(player.Count == 7 ? player[6] : null);
+                        bool skater = d.Count == 12, details = skater || d.Count == 4;
+                        bool open = details && expandedPlayer == key;
+                        string who = (details ? (open ? "-  " : "+  ") : "") + "#" + player[2] + " " + player[3];
+                        int split = (right - area.X) * 3 / 5;
+                        Text(g, who, cell, new Rectangle(area.X, sy, split, cell.Height), details ? Ui.Theme : Ui.Text);
+                        Text(g, team, small, new Rectangle(area.X + split, sy, right - area.X - split, small.Height), Ui.Muted);
+                        object[] numbers = { goalsFor, assists, goalsFor + assists, skater ? d[2] : "-", skater ? d[3] : "-" };
+                        for (int i = 0; i < labels.Length; i++)
+                            Text(g, Convert.ToString(numbers[i]), cell, new Rectangle(right + i * col, sy, col, cell.Height),
+                                 i == 2 ? Ui.Theme : Ui.Text, TextFormatFlags.Right);
+                        if (details) Hit(new Rectangle(area.X, sy, area.Width, Ui.S(24)),
+                            delegate { expandedPlayer = open ? null : key; Invalidate(); });
+                        sy += Ui.S(24);
+                        if (!open) continue;
+                        string[] lines = {
+                            "Ice time " + Clock(Convert.ToInt32(d[0])) + "     PIM " + d[1],
+                            skater ? "Hits " + d[4] + "     Blocks " + d[5] + "     Giveaways " + d[6] + "     Takeaways " + d[7]
+                                   : "Saves " + (Convert.ToInt32(d[2]) - Convert.ToInt32(d[3])) + "/" + d[2],
+                            skater ? "Faceoffs " + d[8] + "/" + d[9] + "     Passes " + d[10] + "/" + d[11]
+                                   : "Goals against " + d[3]
+                        };
+                        foreach (string line in lines)
+                        {
+                            Text(g, line, small, new Rectangle(area.X + Ui.S(12), sy, area.Width - Ui.S(12), small.Height), Ui.Muted);
+                            sy += Ui.S(22);
+                        }
                     }
                 }
             }
