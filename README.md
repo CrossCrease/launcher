@@ -45,6 +45,7 @@ When a runtime update is available, select **Update…**. Choose **Update only**
 - **Look for a match:** post that you want to play Online Versus, or answer someone else's post.
 - **Tray:** keep the launcher running to get messages and match notices.
 - **Online, Players, Leaderboards:** live matches, replays of finished games, player stats and rankings from [crosscrease.com](https://crosscrease.com).
+- **Share PC hardware** is optional. When signed in to CrossCreaseNet, choose whether this PC shares your CPU model, primary display GPU and installed RAM when you launch a game. The GPU running the game can differ. The latest report for each linked game account is visible to CrossCrease administrators for diagnostics and hardware charts for up to 30 days. Turn sharing off in the profile menu to stop sending from this PC and request deletion of this ID’s reports. Each PC has its own setting. No hardware serial numbers or logs are included.
 - **Reports:** send a crash or problem report. Nothing is sent without your confirmation, and you can read it first.
 - **Covers:** downloaded from Wikipedia to your PC, or choose your own (right-click a cover).
 
