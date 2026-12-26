@@ -28,7 +28,7 @@ Per Windows user, outside the launcher folder.
 | `games\<id>\settings.json` | Values entered in **Game settings…** (for example your online ID). Passwords are stored encrypted for your Windows account. |
 | `locations.json`, `covers\` | Located game folders and custom covers. |
 
-To turn off cover downloads, create `launcher.json` there containing `{ "download_covers": false }`. The same file keeps the player's `close_to_tray` and `match_notices` choices.
+To turn off cover downloads, create `launcher.json` there containing `{ "download_covers": false }`. The same file keeps the player's `close_to_tray` and `match_notices` choices, and `support_heart_shown` once the heart in the top bar has filled by itself (it does so once).
 
 ## Test overrides
 
