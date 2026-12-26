@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Recorded the NHL 17 simulated EU startup checks and the separate title ID the game supplies to network services.
+
 - Documented how to compare NHL 17 base data across regions and why the launcher still requires matching regional updates.
 
 - Automatic GoFile checks now compare changes with the regional game catalog and group numbered package parts. Operators can review the saved inventory offline.

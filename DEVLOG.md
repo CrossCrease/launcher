@@ -1,5 +1,29 @@
 # CrossCrease launcher development log
 
+## 2026-12-26 · Simulated EU installation with US 01.08
+
+Tested installed-version detection and runtime identity using isolated
+copies of US NHL 17 game data. Simulated CUSA04330 on the base with the
+regional SFO fields from the retail metadata comparison. Used the 0.4.24
+runtime through run_nhl17.ps1 with fresh profiles, zero volume, dummy
+audio and networking disabled. Each run showed 01.08 and presented frames
+at about 30 FPS during startup.
+
+- Unchanged US overlay selected CUSA04326 in the loader, cache and NP call.
+- With EU IDs, title strings and parental level in the copied overlay SFO,
+  the launcher's Required check returned false. The window and cache used
+  CUSA04330, but the game passed CUSA04326_00 to sceNpSetNpTitleId.
+- With the copied titleinfo.ini North American title, service and SKU
+  fields set together to their EU counterparts, that call received
+  CUSA04330_00 too. The update executable SHA-256 still matched the US
+  original. This did not isolate which individual fields are necessary.
+
+Evidence came from window titles, title-specific directories and runtime
+logs. The NP function in np_manager.cpp logs its argument and returns
+success without implementing network registration. No real EU base,
+install through Downloads, gameplay, saves or online play were verified.
+Keep catalog region validation unchanged.
+
 ## 2026-12-26 · NHL 17 region comparison
 
 Checked the US CUSA04326 01.08 overlay against its base for launcher
