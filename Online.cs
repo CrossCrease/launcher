@@ -44,7 +44,7 @@ namespace CrossCrease
         protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(Ui.Background); }
     }
 
-    sealed class OnlineView : Canvas
+    sealed partial class OnlineView : Canvas
     {
         readonly HashSet<string> openResults = new HashSet<string>(); // finished games whose saved stats are open
         readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = 10000 };   // the website keeps answers 10 s
@@ -81,6 +81,7 @@ namespace CrossCrease
                 lastFrame = now;
                 bool moving = replay != null && replay.Running && !replay.Area.IsEmpty;
                 if (moving) replay.Advance(step);
+                UpdateClip(now);
                 if (Scrolling) return;
                 foreach (var rink in rinks.Values) if (!rink.Area.IsEmpty) Invalidate(rink.Area);
                 if (moving) { Invalidate(replay.Area); if (!replay.Running) RunTimers(); }
@@ -93,7 +94,7 @@ namespace CrossCrease
             {
                 active = value;
                 if (value) { Load(); poll.Start(); pulse.Start(); }
-                else { poll.Stop(); pulse.Stop(); }
+                else { poll.Stop(); pulse.Stop(); StopClip(); }
                 RunTimers();
             }
         }
@@ -413,7 +414,7 @@ namespace CrossCrease
             int head = Ui.S(70);
             int rinkHeight = 0, rinkWidth = 0;
             if (rink != null) rinkHeight = Rink.Size(area.Width - Ui.S(36), out rinkWidth);
-            var r = new Rectangle(area.X, area.Y, area.Width, head + (rink != null ? rinkHeight + Ui.S(18) : 0));
+            var r = new Rectangle(area.X, area.Y, area.Width, head + (rink != null ? rinkHeight + Ui.S(18) + ClipHeight(rink, area.Width - Ui.S(36), rinkWidth) : 0));
             Card(g, r, false);
             var bold = Ui.Font("Segoe UI Semibold", 11f, FontStyle.Bold);
             var small = Ui.Font("Segoe UI", 9f);
@@ -459,7 +460,8 @@ namespace CrossCrease
             {
                 var rr = new Rectangle(r.X + Ui.S(18), r.Y + head, r.Width - Ui.S(36), rinkHeight);
                 rink.Area = rr;
-                rink.Draw(g, rr, rinkWidth, SideName(home, "Home"), SideName(away, "Away"));
+                rink.Draw(g, rr, rinkWidth, SideName(home, "Home"), SideName(away, "Away"), playingRink == rink);
+                DrawClips(g, rink, rr, rinkWidth);
             }
             return r.Bottom;
         }
@@ -581,7 +583,7 @@ namespace CrossCrease
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { poll.Dispose(); livePoll.Dispose(); frame.Dispose(); pulse.Dispose(); }
+            if (disposing) { StopClip(); poll.Dispose(); livePoll.Dispose(); frame.Dispose(); pulse.Dispose(); }
             base.Dispose(disposing);
         }
     }
@@ -615,7 +617,7 @@ namespace CrossCrease
                 offset = synced ? (offset * 7 + o) / 8 : o;
                 synced = true;
             }
-            if (m == null) return;
+            if (m == null) { Clips.Clear(); return; }
             period = Web.Int(m, "period");
             clock = Web.Int(m, "clock");
             homeDefends = Web.Str(m, "homeDefends");
@@ -641,6 +643,7 @@ namespace CrossCrease
             }
             goals.Clear();
             foreach (var f in Web.Arr(m, "goals")) { var a = Web.Arr(f); if (a.Count == 4) goals.Add(new object[] { Convert.ToInt64(a[0]), a[1], a[2], a[3] as string }); }
+            ReadClips(m);
             var stats = Web.Arr(m, "stats");
             if (stats.Count > 0)
             {
@@ -684,7 +687,7 @@ namespace CrossCrease
             return rinkWidth * 85 / 200 + Ui.S(40) + (beside ? 0 : Ui.S(150));
         }
 
-        public void Draw(Graphics g, Rectangle area, int rinkWidth, string homeName, string awayName)
+        public void Draw(Graphics g, Rectangle area, int rinkWidth, string homeName, string awayName, bool showVideo = false)
         {
             long at = Playback ? PlayAt : LocalMs() + offset - Delay;
             if (Playback) SetMoment(at);
@@ -811,10 +814,14 @@ namespace CrossCrease
             using (var boards = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, 0.6f * s)))
             using (var path = Ui.Rounded(new RectangleF(rink.X, rink.Y, rink.Width, rink.Height), 19 * s))
                 g.DrawPath(boards, path);
-            if (pk == null && sk == null)
+            if (pk == null && sk == null && goals.Count == 0)
                     Canvas.Text(g, Playback ? Note : synced ? "Waiting for positions from the game..." : "Connecting...", Ui.Font("Segoe UI", 9f), rink, Color.DarkSlateGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
-            DrawTeamStats(g, area, rinkWidth, rink.Bottom, homeName, awayName);
+            if (!showVideo || area.Width == rinkWidth)
+            {
+                int extra = showVideo ? Math.Min(area.Width, Ui.S(360)) * 9 / 16 + Ui.S(42) : 0;
+                DrawTeamStats(g, area, rinkWidth, rink.Bottom + extra, homeName, awayName);
+            }
         }
 
         static string PenaltyMinutes(int seconds) { return seconds % 60 == 0 ? (seconds / 60).ToString() : seconds / 60 + ":" + (seconds % 60).ToString("00"); }

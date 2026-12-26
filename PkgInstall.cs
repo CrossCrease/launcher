@@ -184,7 +184,8 @@ namespace CrossCrease
         // Shown next to the progress while a cancellable installation runs.
         FlatButton CancelInstallButton()
         {
-            if (cancelInstallButton == null)
+            // The selection bar disposes it when an install ends, so the next install needs a new one.
+            if (cancelInstallButton == null || cancelInstallButton.IsDisposed)
             {
                 cancelInstallButton = new FlatButton { Kind = ButtonKind.Secondary, Text = "Cancel" };
                 cancelInstallButton.Click += delegate

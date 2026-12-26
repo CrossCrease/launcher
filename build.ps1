@@ -13,8 +13,10 @@ $logo = Join-Path $PSScriptRoot 'assets\crosscrease-wordmark.png'
 if (-not (Test-Path -LiteralPath $logo)) { throw "Logo not found at $logo" }
 $icon = Join-Path $PSScriptRoot 'assets\crosscrease.ico'
 if (-not (Test-Path -LiteralPath $icon)) { throw "Icon not found at $icon" }
+$wpf = Join-Path (Split-Path $compiler) 'WPF'
 $defines = if ($PrivateUpdateTest) { '/define:PRIVATE_UPDATE_TEST' } else { '/define:RELEASE' }
 & $compiler $defines /nologo /target:winexe /optimize+ "/out:$output" "/win32icon:$icon" `
+    "/lib:$wpf" /r:WindowsBase.dll /r:PresentationCore.dll /r:PresentationFramework.dll /r:WindowsFormsIntegration.dll /r:System.Xaml.dll `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Security.dll `
     /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
     "/resource:$logo,CrossCrease.TextLogo.png" `

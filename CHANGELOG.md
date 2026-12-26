@@ -45,6 +45,24 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 - Documented why the official NHL 17 US 01.08 update fails the launcher’s package check even after both pieces are joined.
 
+- NHL 17 has a **Voice chat** choice under Game options: hear others with your microphone off (default), hear and talk, or off. It needs NHL 17 runtime 0.4.23.
+
+- Play newly delivered live goal videos even when rendering took longer than a minute.
+
+- Play newly available goal clips beside or below the live rink, with muted auto-play, early close and replay controls.
+
+- Expand a player in Game stats for individual skater and goalie totals, including shots, plus/minus and saves.
+
+- Watch available goal videos from the replay controls in the launcher.
+
+- Game stats lists goals, assists and points for players who scored or assisted when the game reported them.
+
+## 0.21.1 - Second .pkg install fix, support button
+
+- A heart in the top bar opens the CrossCrease donation page in your browser. Point at it to see what donations pay for.
+
+- Fixed an error ("Cannot access a disposed object: FlatButton") when installing from `.pkg` files a second time without restarting the launcher, for example when adding the game update after the game.
+
 ## 0.21.0 - Crash report logs, NHL 17 options, two games at once
 
 - NHL 17 and NHL 20 can run at the same time. Starting the same runtime twice is still blocked.

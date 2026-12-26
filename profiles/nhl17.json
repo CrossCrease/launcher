@@ -118,6 +118,19 @@
       }
     },
     {
+      "id": "voice_chat",
+      "label": "Voice chat",
+      "description": "Voice chat in online matches. By default you hear other players and your microphone stays closed. Choose Hear and talk to speak too: the microphone is only open while you are connected to other players. You can mute players in the game. Other players need this version as well.",
+      "default": "listen",
+      "options": [
+        { "value": "listen", "label": "Hear others, mic off", "arguments": "" },
+        { "value": "on", "label": "Hear and talk", "arguments": "-VoiceChat on" },
+        { "value": "off", "label": "Off", "arguments": "-VoiceChat off" }
+      ],
+      "launches": ["play"],
+      "minimum_versions": { "runtime": "0.4.23" }
+    },
+    {
       "id": "presentation",
       "label": "Frame delivery",
       "description": "Low latency shows frames as soon as possible. Try it for quicker stick feedback. Frame spacing may be less even. It does not change online simulation or network delay.",

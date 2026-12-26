@@ -19,6 +19,8 @@ namespace CrossCrease
         public long Start, End;
         public readonly List<long[]> Puck = new List<long[]>();   // ms, x, z, clock (-1 unknown)
         public readonly List<Tuple<long, int[], int[]>> Skaters = new List<Tuple<long, int[], int[]>>();
+        public readonly Dictionary<Tuple<int, int>, Tuple<int, string>> Credits = new Dictionary<Tuple<int, int>, Tuple<int, string>>();
+        public readonly Dictionary<Tuple<int, int>, string> Videos = new Dictionary<Tuple<int, int>, string>();
         public readonly List<object[]> Goals = new List<object[]>();                  // ms, period, clock, net
         public readonly List<Tuple<long, int, string>> Periods = new List<Tuple<long, int, string>>(); // ms, period, home defends
         public readonly List<Tuple<long, Dictionary<string, int[]>>> Stats = new List<Tuple<long, Dictionary<string, int[]>>>();
@@ -96,6 +98,22 @@ namespace CrossCrease
             {
                 var p = Web.Arr(item);
                 if (p.Count == 3) Periods.Add(Tuple.Create(Start + Convert.ToInt64(p[0]), Convert.ToInt32(p[1]), p[2] as string ?? ""));
+            }
+            foreach (var item in Web.Arr(head, "videos"))
+            {
+                var row = Web.Arr(item);
+                if (row.Count != 3 || !(row[2] is string)) continue;
+                string digest = (string)row[2];
+                if (digest.Length == 64 && System.Text.RegularExpressions.Regex.IsMatch(digest, "^[a-f0-9]+$"))
+                    Videos[Tuple.Create(Convert.ToInt32(row[0]), Convert.ToInt32(row[1]))] = digest;
+            }
+            foreach (var item in Web.Arr(head, "credits"))
+            {
+                var row = Web.Arr(item);
+                if (row.Count != 5) continue;
+                var when = Tuple.Create(Convert.ToInt32(row[0]), Convert.ToInt32(row[1]));
+                string player = "#" + row[3] + (row[4] == null ? "" : " " + row[4]);
+                Credits[when] = Tuple.Create(Convert.ToInt32(row[2]), player);
             }
             foreach (var item in Web.Arr(head, "goals"))
             {
@@ -257,9 +275,9 @@ namespace CrossCrease
         static int ButtonWidth(Graphics g, string text) { return Canvas.Measure(g, text, Ui.Font("Segoe UI Semibold", 9.5f, FontStyle.Bold)) + Ui.S(28); }
 
         // The goal buttons, in rows as wide as the rink: text, place (from the first row's corner), time.
-        List<Tuple<string, Point, long>> GoalButtons(Graphics g, int width, string home, string away)
+        List<Tuple<string, Point, long, string>> GoalButtons(Graphics g, int width, string home, string away)
         {
-            var list = new List<Tuple<string, Point, long>>();
+            var list = new List<Tuple<string, Point, long, string>>();
             if (data == null) return list;
             int x = 0, y = 0;
             foreach (var goal in data.Goals)
@@ -267,11 +285,20 @@ namespace CrossCrease
                 long ms = (long)goal[0];
                 string defends = data.PeriodAt(ms).Item3, net = goal[3] as string;
                 string team = defends.Length == 0 || net == null ? "" : " · " + (net == defends ? away : home);
+                Tuple<int, string> credit;
+                if (data.Credits.TryGetValue(Tuple.Create((int)goal[1], (int)goal[2]), out credit))
+                    team = " - " + (credit.Item1 == 0 ? home : away) + " " + credit.Item2;
                 string text = Canvas.Period((int)goal[1]) + " " + Canvas.GameClock((int)goal[2]) + team;
-                int w = ButtonWidth(g, text);
-                if (x > 0 && x + w > width) { x = 0; y += Ui.S(40); }
-                list.Add(Tuple.Create(text, new Point(x, y), ms));
-                x += w + Ui.S(8);
+                string digest;
+                data.Videos.TryGetValue(Tuple.Create((int)goal[1], (int)goal[2]), out digest);
+                foreach (string clip in digest == null ? new string[] { null } : new[] { null, digest })
+                {
+                    string caption = clip == null ? text : "Video " + Canvas.Period((int)goal[1]) + " " + Canvas.GameClock((int)goal[2]);
+                    int w = ButtonWidth(g, caption);
+                    if (x > 0 && x + w > width) { x = 0; y += Ui.S(40); }
+                    list.Add(Tuple.Create(caption, new Point(x, y), ms, clip));
+                    x += w + Ui.S(8);
+                }
             }
             return list;
         }
@@ -321,7 +348,20 @@ namespace CrossCrease
             {
                 long at = b.Item3;
                 page.SmallButton(g, b.Item1, area.X + b.Item2.X + ButtonWidth(g, b.Item1), y + b.Item2.Y,
-                    delegate { position = Math.Max(0, at - data.Start - GoalLead); playing = true; changed(); });
+                    delegate
+                    {
+                        if (b.Item4 != null)
+                        {
+                            position = Math.Min(Length, at - data.Start + 1);
+                            playing = false;
+                            changed();
+                            GoalVideo.Show(page, b.Item4);
+                            return;
+                        }
+                        position = Math.Max(0, at - data.Start - GoalLead);
+                        playing = true;
+                        changed();
+                    });
             }
         }
     }
