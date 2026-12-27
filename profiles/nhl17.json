@@ -68,6 +68,18 @@
   ],
   "choices": [
     {
+      "id": "display",
+      "label": "Display mode",
+      "description": "Borderless fullscreen fills your screen and lets you switch to other programs without the picture going black. Windowed opens the game in a window you can move and resize. Press F11 in the game to switch while you play.",
+      "default": "borderless",
+      "options": [
+        { "value": "borderless", "label": "Borderless fullscreen", "arguments": "" },
+        { "value": "windowed", "label": "Windowed", "arguments": "-Display windowed" }
+      ],
+      "launches": ["play"],
+      "minimum_versions": { "runtime": "0.4.26" }
+    },
+    {
       "id": "resolution",
       "label": "Render resolution",
       "description": "NHL 17 draws its picture at 1600x900 and scales it to your screen. 720p draws about a third fewer pixels, for slower graphics cards, and looks a little softer. 1080p and 1440p draw it sharper but need a faster graphics card; go back to 900p if the game slows down.",
