@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.24.0 - Automatic NHL 17 US game update
+
 - NHL 17 US now downloads and verifies 01.08 on Play and from existing shortcuts. CrossCrease backs up local saves and starts the updated game automatically. The EU update preference and NHL 20 launch choices are preserved.
 - Game settings offers a separate install-only action and expandable official patch notes. Runtime notes stay separate.
 - Added the regional update catalog, link renewal service and operator inventory tools.
