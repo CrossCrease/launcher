@@ -4,8 +4,6 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- Covers no longer show the PlayStation bar at the top, only the game's own artwork. Most covers now fill the whole card, like NHL 27. Shortcut icons follow. Your own cover images are not changed.
-
 ## 0.23.0 - Display mode and voice chat choice
 
 - NHL 17 and NHL 20 start in borderless fullscreen. **Display mode** under Game options also offers a window. It needs NHL 17 runtime 0.4.26 or NHL 20 runtime 0.2.20.

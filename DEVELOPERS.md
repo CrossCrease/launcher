@@ -134,8 +134,6 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
   - `{setting:<id>}`: a saved setting.
   - In arguments only: `{root}`, `{required_file}` and `{executable_dir}`.
 - `cover` is optional and is resolved relative to the profile file. It may also use environment variables or `{launcher}`.
-- The PS4 or PS5 bar at the top of a cover image (and the case around it, when the picture shows one) is left out when the cover is loaded; the image file is not changed. This also applies to covers the player chose.
-- `cover_layout` (optional): by default the cover fills the card and its sides are cut. `"fit"` shows the whole width above a blurred strip, for covers whose title runs from side to side (NHL 24 to 26). Pictures wider than box art are always fitted.
 - `cover_download` (optional) names the official cover to download on the player's PC:
   - `{ "source": "wikipedia", "file": "NHL 17 cover art.jpg" }` for an English Wikipedia file
   - `{ "source": "url", "url": "https://…" }` for a direct HTTPS image address

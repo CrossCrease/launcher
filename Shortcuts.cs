@@ -198,7 +198,7 @@ namespace CrossCrease
         {
             string path = UserCoverPath(item.Profile) ?? DownloadedCoverPath(item.Profile) ?? ProfileCoverPath(item.Profile);
             if (path == null) return "generated:" + item.Accent.ToArgb() + ":" + item.Profile.name;
-            try { var info = new FileInfo(path); return info.FullName + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks + "|artwork"; }
+            try { var info = new FileInfo(path); return info.FullName + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks; }
             catch { return path; }
         }
 

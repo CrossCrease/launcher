@@ -1,15 +1,10 @@
 # CrossCrease launcher devlog
 
-## 2026-12-30 - Covers without the PlayStation bar
+## 2026-12-30 - Covers without the PlayStation bar: tried and dropped
 
-`CoverArt.ArtworkArea` finds the bar by its empty right half (PS4 blue or PS5
-white, the same from edge to edge), the PlayStation mark on its left and its end
-8 to 16 % down the image. An image that fails any of these stays whole. A rim
-above the bar means a photographed case, whose sides and foot are cut too.
-Checked with PS4 and PS5 box art for NHL 15 to 26 (12 of 12 bars found) and the
-downloaded NHL 17, 20 and 27 covers, which have no bar and stay whole. Filled
-cards keep every "NHL xx" title; on the NHL 23 PS4 cover the left edge of the EA
-Sports badge is cut. Shortcut icons made by an earlier version are redrawn once.
+Commit 36e370d trimmed the PS4/PS5 bar and filled the card with the artwork
+(NHL 24 to 26 fitted above a blurred strip). The owner did not like the filled
+covers, so it was reverted before any release. Covers are drawn as before.
 
 ## 2026-12-26 - Optional PC hardware reports
 
