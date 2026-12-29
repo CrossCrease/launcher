@@ -34,6 +34,10 @@ namespace CrossCrease
 
     public sealed class GameProfile
     {
+        public string required_game_version { get; set; }
+        public Dictionary<string, string> optional_update_regions { get; set; }
+        public LaunchToggle optional_update_toggle { get; set; }
+        internal bool HasOptionalUpdate;
         public string id { get; set; }
         public string name { get; set; }
         public string system { get; set; }
@@ -195,6 +199,7 @@ namespace CrossCrease
         public string Executable;
         public string Root;
         public bool GameFound;
+        public bool NeedsGameUpdate;
         public List<string> MissingPackages = new List<string>();
         public List<FeedPackage> Updates = new List<FeedPackage>();
     }
@@ -503,7 +508,7 @@ namespace CrossCrease
 
         public static string StateCaption(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update required";
+            if (item.State == GameState.Ready && (item.NeedsGameUpdate || item.Updates.Count > 0)) return "Update required";
             switch (item.State)
             {
                 case GameState.Ready: return "Ready to play";
@@ -515,7 +520,7 @@ namespace CrossCrease
 
         public static string StateTitle(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update required";
+            if (item.State == GameState.Ready && (item.NeedsGameUpdate || item.Updates.Count > 0)) return "Update required";
             switch (item.State)
             {
                 case GameState.Ready: return "Ready to play";
@@ -527,7 +532,7 @@ namespace CrossCrease
 
         public static Color StateColor(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return Blue;
+            if (item.State == GameState.Ready && (item.NeedsGameUpdate || item.Updates.Count > 0)) return Blue;
             switch (item.State)
             {
                 case GameState.Ready: return Green;
@@ -2680,8 +2685,10 @@ namespace CrossCrease
                 return item;
             }
             item.Root = ProfileRoot(profile);
+            profile.HasOptionalUpdate = GameUpdate.IsOptionalRegion(profile, item.Root);
             item.Executable = ProfileExecutable(profile);
             item.GameFound = ProfileAvailable(profile);
+            item.NeedsGameUpdate = GameUpdate.Required(item);
             ApplyPackageState(item);
             if (item.MissingPackages.Count > 0) item.State = GameState.NeedsDownload;
             else item.State = item.GameFound ? GameState.Ready : GameState.Missing;
@@ -2755,7 +2762,7 @@ namespace CrossCrease
                     // Just the version: the folder is under Game settings, Game files.
                     hero.Detail = GameVersionText(item) ?? "";
                     var notes = ReleaseNotesFor(item);
-                    if (notes.Count > 0) hero.News = "What's new in " + notes[0].version;
+                    if (notes.Count > 0) hero.News = (item.Profile.app_install == null ? "Runtime notes " : "What's new in ") + notes[0].version;
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))
@@ -2765,10 +2772,18 @@ namespace CrossCrease
                         primary.Text = WithSize("Update…", updateSize);
                         hero.Detail = UpdateSummary(item);
                     }
+                    else if (item.NeedsGameUpdate)
+                    {
+                        var update = AvailableGameUpdate(item);
+                        primary.Text = update == null ? "Update required" : WithSize("Update and play", update.size);
+                        hero.Detail = update == null ? MissingGameUpdate(item) : "Installs " + update.version + " and starts the game";
+                    }
                     else
                     {
                         var update = UpdateButton(item);
                         if (update != null) { buttons.Add(update); hero.Detail = UpdateSummary(item); }
+                        var gameUpdate = GameUpdateButton(item);
+                        if (gameUpdate != null) buttons.Add(gameUpdate);
                     }
                     var look = LookButton(item);
                     if (look != null) buttons.Add(look);
@@ -2806,7 +2821,7 @@ namespace CrossCrease
             }
             if (item.State == GameState.Ready)
             {
-                var play = AddMenuItem(UpdateRequired(item) ? "Update " + item.Profile.name + "…"
+                var play = AddMenuItem(item.NeedsGameUpdate ? "Update and play " + item.Profile.name : UpdateRequired(item) ? "Update " + item.Profile.name + "…"
                     : string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play " + item.Profile.name : item.Profile.play_label,
                     delegate { LaunchGame(item, null); });
                 play.Font = new Font(menu.Font, FontStyle.Bold);
@@ -2822,7 +2837,7 @@ namespace CrossCrease
                 AddPackageMenuItems(item);
                 AddToggleMenuItems(item);
                 AddChoiceMenuItems(item);
-                if (HasReleaseNotes(item.Profile)) AddMenuItem("What's new…", delegate { ShowGameSettings(item, "news"); });
+                if (HasReleaseNotes(item.Profile)) AddMenuItem(item.Profile.app_install == null ? "Runtime notes…" : "What's new…", delegate { ShowGameSettings(item, "news"); });
                 AddMenuItem(ExistingShortcuts(item.Profile).Count > 0 ? "Update shortcut…" : "Create shortcut…", delegate { ShowShortcutDialog(item, false); });
                 AddMenuItem("Report a problem…", delegate { ShowReportDialog(item, null, null); });
                 menu.Items.Add(new ToolStripSeparator());
@@ -3204,6 +3219,13 @@ namespace CrossCrease
             // A crash from the last session is offered before its log is replaced by the new one.
             OfferCrashReports(item);
             if (!OfferUpdateBeforePlay(item)) return false;
+            if (GameUpdate.Required(item))
+            {
+                if (AvailableGameUpdate(item) != null) BeginGameUpdate(item, true, option);
+                else MessageBox.Show(DialogOwner, MissingGameUpdate(item), "CrossCrease game update",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
             if (option != null ? !PrepareLaunchOption(item, option) : !EnsureSettings(item, profile.play_settings, null)) return false;
             string executable = option != null && !string.IsNullOrWhiteSpace(option.executable)
                 ? ResolvePath(profile, option.executable) : ProfileExecutable(profile);
@@ -3224,6 +3246,15 @@ namespace CrossCrease
                     UseShellExecute = false
                 };
                 AddSecretEnvironment(profile, startInfo);
+                // Settings dialogs can stay open while the installation changes.
+                if (GameUpdate.Required(item))
+                {
+                    LoadProfiles(profile.id);
+                    return false;
+                }
+                var migration = GameUpdate.ForInstalledGame(item);
+                if (migration != null)
+                    migration.BackUpProfiles(packages.GameDirectory(profile.id), () => GameRunningFrom(profile));
                 var report = PrepareHardwareReport(profile.id);
                 Process.Start(startInfo);
                 if (report != null) report();

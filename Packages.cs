@@ -397,11 +397,12 @@ namespace CrossCrease
         // Follows redirects itself so relative package URLs can be resolved against the last address on
         // the feed's own host. GitHub sends releases/latest/download/... to releases/download/<tag>/...
         // (same host, the right base) and then to a short-lived signed storage URL (wrong base).
-        static WebResponse Open(Uri uri, int timeout, out Uri baseUri, string method = null)
+        static WebResponse Open(Uri uri, int timeout, out Uri baseUri, string method = null, Predicate<Uri> allowed = null)
         {
             baseUri = uri;
             for (int hop = 0; hop < 10; hop++)
             {
+                if (allowed != null && !allowed(uri)) throw new PackageException("The update server returned an unexpected address.");
                 var request = WebRequest.Create(uri);
                 request.Timeout = timeout;
                 var http = request as HttpWebRequest;
@@ -426,9 +427,9 @@ namespace CrossCrease
             throw new PackageException("The download server redirected too many times.");
         }
 
-        static byte[] Download(Uri uri, out Uri responseUri)
+        internal static byte[] Download(Uri uri, out Uri responseUri, Predicate<Uri> allowed = null)
         {
-            using (var response = Open(uri, 20000, out responseUri))
+            using (var response = Open(uri, 20000, out responseUri, null, allowed))
             using (var stream = response.GetResponseStream())
             using (var memory = new MemoryStream())
             {
@@ -528,14 +529,19 @@ namespace CrossCrease
             finally { TryDelete(partial); }
         }
 
-        void DownloadVerified(Uri uri, string target, FeedPackage package, ProgressHandler progress)
+        internal static void DownloadVerified(Uri uri, string target, FeedPackage package, ProgressHandler progress,
+            Predicate<Uri> allowed = null, Action verified = null)
         {
             Uri ignored;
-            using (var response = Open(uri, 30000, out ignored))
+            using (var response = Open(uri, 30000, out ignored, null, allowed))
             using (var stream = response.GetResponseStream())
-            using (var file = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var file = new FileStream(target, verified == null ? FileMode.Create : FileMode.CreateNew,
+                FileAccess.Write, verified == null ? FileShare.None : FileShare.Read))
             using (var sha = SHA256.Create())
             {
+                if (allowed != null && ((response.ContentType ?? "").StartsWith("text/", StringComparison.OrdinalIgnoreCase) ||
+                    (response.ContentLength >= 0 && response.ContentLength != package.size)))
+                    throw new PackageException("The update link has expired or returned the wrong file. Please try again later.");
                 long total = package.size > 0 ? package.size : response.ContentLength, done = 0;
                 var buffer = new byte[81920];
                 int read;
@@ -554,6 +560,12 @@ namespace CrossCrease
                 string hash = BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
                 if (!string.Equals(hash, package.sha256, StringComparison.OrdinalIgnoreCase))
                     throw new PackageException("The downloaded file failed its integrity check and was discarded.");
+                if (verified != null)
+                {
+                    // Keep the verified file locked against replacement through extraction.
+                    file.Flush();
+                    verified();
+                }
             }
         }
 
