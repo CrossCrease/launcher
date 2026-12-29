@@ -559,7 +559,10 @@ namespace CrossCrease
                 Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors()),
                 ShowImageMargin = false, BackColor = Color.FromArgb(28, 31, 38), ForeColor = Ui.Text, Font = new Font("Segoe UI", 10f)
             };
-            trayMenu.Opening += delegate { FillTrayMenu(); };
+            // Filled now as well: a menu that is still empty when it is asked to open is cancelled, which
+            // made the first right-click do nothing.
+            FillTrayMenu();
+            trayMenu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e) { FillTrayMenu(); e.Cancel = false; };
             trayIcon = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "CrossCrease", ContextMenuStrip = trayMenu };
             // Windows 11 does not tell the launcher when its notification is clicked (tested 2026-12-13), so the
             // tray icon opens what the last notice was about, for ten minutes after it.

@@ -67,7 +67,14 @@ namespace CrossCrease
 
     sealed class UpdateBeforePlayDialog : Form
     {
+        public UpdateBeforePlayDialog(string gameName, string summary, GameUpdate update, Version installed, Color accent, bool optional)
+            : this(gameName, summary, new string[0], update.OrbisUrl, accent, optional, update.NotesSince(installed)) { }
+
         public UpdateBeforePlayDialog(string gameName, string summary, IList<string> changes, string notesUrl, Color accent)
+            : this(gameName, summary, changes, notesUrl, accent, false, null) { }
+
+        UpdateBeforePlayDialog(string gameName, string summary, IList<string> changes, string notesUrl, Color accent,
+            bool optional, IList<KeyValuePair<string, string[]>> history)
         {
             Text = "Update " + gameName;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -81,12 +88,26 @@ namespace CrossCrease
             Font = new Font("Segoe UI", 10f);
             int pad = Ui.S(24), width = Ui.S(480), y = pad, h = Ui.S(42);
 
-            var title = new Label { Text = "Update " + gameName + " to play", Font = Ui.HeavyFont(14f), AutoSize = true,
+            var title = new Label { Text = "Update " + gameName + (optional ? "" : " to play"), Font = Ui.HeavyFont(14f), AutoSize = true,
                 MaximumSize = new Size(width, 0), Location = new Point(pad - Ui.S(2), y) };
             Controls.Add(title);
             y += title.PreferredHeight + Ui.S(10);
             y = AddText(pad, y, width, summary, Ui.Muted, 0);
 
+            Panel notes = null;
+            if (history != null && history.Count > 0)
+            {
+                y = AddText(pad, y + Ui.S(6), width, "Official PS4 game patch notes", Ui.Text, 0);
+                notes = new Panel {
+                    AccessibleName = "Official PS4 game patch notes", AutoScroll = true,
+                    Bounds = new Rectangle(pad, y, width, Ui.S(320))
+                };
+                Controls.Add(notes);
+                var view = new PatchNotesView();
+                int initialHeight = BuildPatchNotes(notes, view, history);
+                notes.Height = Math.Min(notes.Height, initialHeight);
+                y += notes.Height + Ui.S(4);
+            }
             if (changes.Count > 0)
             {
                 y = AddText(pad, y + Ui.S(6), width, changes.Count == 1 ? "What the update fixes and adds:" : "What the updates fix and add:", Ui.Text, 0);
@@ -100,7 +121,8 @@ namespace CrossCrease
             }
             if (notesUrl != null)
             {
-                var link = new LinkLabel { Text = changes.Count > 0 ? "Full release notes" : "See what the update fixes", AutoSize = true,
+                var link = new LinkLabel { Text = history != null ? "View patch on ORBISPatches" :
+                    changes.Count > 0 ? "Full release notes" : "See what the update fixes", AutoSize = true,
                     Location = new Point(pad, y + Ui.S(4)), LinkColor = accent, ActiveLinkColor = Ui.Text };
                 link.LinkClicked += delegate { try { Process.Start(notesUrl); } catch { } };
                 Controls.Add(link);
@@ -122,13 +144,40 @@ namespace CrossCrease
             cancel.SetBounds(pad + width - cancelWidth, y, cancelWidth, Ui.S(36));
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             Controls.Add(cancel);
-            ClientSize = new Size(width + pad * 2, y + Ui.S(36) + pad);
+            int height = y + Ui.S(36) + pad;
+            if (notes != null)
+            {
+                int overflow = height + Ui.S(60) - Screen.FromPoint(Cursor.Position).WorkingArea.Height;
+                int shrink = Math.Min(overflow, notes.Height - Ui.S(60));
+                if (shrink > 0)
+                {
+                    foreach (Control control in Controls)
+                        if (control.Top >= notes.Bottom) control.Top -= shrink;
+                    notes.Height -= shrink;
+                    height -= shrink;
+                }
+            }
+            ClientSize = new Size(width + pad * 2, height);
             AcceptButton = null;
+        }
+
+        // Only the notes scroll. Keep the dialog size and actions fixed when a player opens a version.
+        int BuildPatchNotes(Panel panel, PatchNotesView view, IList<KeyValuePair<string, string[]>> history)
+        {
+            int scroll = -panel.AutoScrollPosition.Y;
+            panel.AutoScrollPosition = Point.Empty;
+            panel.SuspendLayout();
+            while (panel.Controls.Count > 0) panel.Controls[0].Dispose();
+            int height = view.AddRows(panel, history, 0, 0, panel.Width - SystemInformation.VerticalScrollBarWidth,
+                delegate { BuildPatchNotes(panel, view, history); });
+            panel.ResumeLayout();
+            panel.AutoScrollPosition = new Point(0, scroll);
+            return height;
         }
 
         int AddText(int x, int y, int width, string text, Color color, int indent)
         {
-            var label = new Label { Text = text, ForeColor = color, Location = new Point(x + indent, y), MaximumSize = new Size(width - indent, 0), AutoSize = true };
+            var label = new Label { Text = text, UseMnemonic = false, ForeColor = color, Location = new Point(x + indent, y), MaximumSize = new Size(width - indent, 0), AutoSize = true };
             Controls.Add(label);
             return y + label.PreferredHeight + Ui.S(4);
         }
