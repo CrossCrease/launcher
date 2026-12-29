@@ -5,5 +5,6 @@
   "status": "planned",
   "description": "NHL 24 is planned for a future CrossCrease release.",
   "cover_download": { "source": "wikipedia", "file": "NHL 24 cover art.jpg" },
+  "cover_layout": "fit",
   "accent": "#4D74FF"
 }

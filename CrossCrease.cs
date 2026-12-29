@@ -52,6 +52,9 @@ namespace CrossCrease
         // A logo for the foot of the cover (relative to the profile file) when the profile has no credits badge.
         public string cover_badge { get; set; }
         public string cover { get; set; }
+        // "fit" shows the whole width of the cover above a blurred strip, for covers whose title runs from
+        // side to side. Otherwise the cover fills the card and its sides are cut.
+        public string cover_layout { get; set; }
         // Where the official cover is downloaded from on the player's PC (never bundled).
         public CoverDownload cover_download { get; set; }
         // The game's own wide wallpaper inside its folder (relative to the game's root), first found wins:
@@ -541,13 +544,70 @@ namespace CrossCrease
     // Generates CrossCrease-branded poster artwork, or frames a user-supplied cover image.
     static class CoverArt
     {
+        // The part of a cover image that is the game's own artwork: without the PlayStation bar at the top
+        // (PS4 blue, PS5 white) and, when the picture shows the closed case, without the case around it.
+        // The whole image when it has no bar.
+        public static Rectangle ArtworkArea(Bitmap image)
+        {
+            int w = image.Width, h = image.Height;
+            var whole = new Rectangle(0, 0, w, h);
+            if (w < 60 || h < 60) return whole;
+
+            // The right part of the bar is empty: one colour (or a smooth gradient) from edge to edge.
+            const int columns = 24;
+            var xs = new int[columns];
+            var bar = new Color[columns];
+            int middle = h * 6 / 100, blue = 0, white = 0;
+            for (int i = 0; i < columns; i++)
+            {
+                xs[i] = (int)(w * (0.56f + 0.38f * i / (columns - 1)));
+                var c = bar[i] = image.GetPixel(xs[i], middle);
+                if (c.B >= 150 && c.B - c.R >= 120 && c.G >= 80 && c.G < c.B) blue++;
+                else if (c.R >= 238 && c.G >= 238 && c.B >= 238) white++;
+            }
+            if (blue < columns && white < columns) return whole;
+
+            // The PlayStation mark on its left: white on blue, black on white.
+            int mark = 0, looked = 0;
+            for (int y = h * 4 / 100; y <= h * 9 / 100; y++)
+                for (int x = w * 3 / 100; x < w * 45 / 100; x += 2)
+                {
+                    var c = image.GetPixel(x, y);
+                    looked++;
+                    if (blue > 0 ? c.R > 200 && c.G > 200 : c.R < 90 && c.G < 90 && c.B < 90) mark++;
+                }
+            if (mark < looked * 0.04f || mark > looked * 0.6f) return whole;
+
+            // The bar ends where the whole row changes, about an eighth down the cover.
+            int end = middle;
+            while (end < h / 5 && SameRow(image, xs, bar, end)) end++;
+            if (end < h * 8 / 100 || end > h * 16 / 100) return whole;
+            int top = end + (int)Math.Ceiling(h * 0.012f); // the thin line under the bar
+
+            // A photographed case shows its rim above the bar, and at both sides and the foot.
+            bool cased = !SameRow(image, xs, bar, h * 7 / 1000);
+            int side = cased ? (int)Math.Ceiling(w * 0.033f) : 0, foot = cased ? (int)Math.Ceiling(h * 0.026f) : 0;
+            return new Rectangle(side, top, w - side * 2, h - top - foot);
+        }
+
+        static bool SameRow(Bitmap image, int[] xs, Color[] bar, int y)
+        {
+            int same = 0;
+            for (int i = 0; i < xs.Length; i++)
+            {
+                var c = image.GetPixel(xs[i], y);
+                if (Math.Abs(c.R - bar[i].R) + Math.Abs(c.G - bar[i].G) + Math.Abs(c.B - bar[i].B) <= 45) same++;
+            }
+            return same >= xs.Length * 9 / 10;
+        }
+
         public static Bitmap Render(LibraryItem item, Image custom, int w, int h, bool grey, Color? fadeTo)
         {
             var art = new Bitmap(Math.Max(1, w), Math.Max(1, h), PixelFormat.Format32bppPArgb);
             using (var g = Graphics.FromImage(art))
             {
                 Ui.HighQuality(g);
-                if (custom != null) DrawCustom(g, custom, w, h);
+                if (custom != null) DrawCustom(g, custom, w, h, string.Equals(item.Profile.cover_layout, "fit", StringComparison.OrdinalIgnoreCase));
                 else DrawGenerated(g, item, w, h);
             }
             if (grey) art = Desaturate(art, 0.5f);
@@ -565,13 +625,14 @@ namespace CrossCrease
             return art;
         }
 
-        // Box art is usually wider than the 2:3 poster. Rather than cropping its sides, fit it to the
-        // poster width at the top and fill the remaining strip with a blurred extension of the image.
-        static void DrawCustom(Graphics g, Image image, int w, int h)
+        // Box art is usually wider than the 2:3 poster. It fills the poster, or with fit (and for pictures
+        // wider than any box art) it is fitted to the poster width at the top and the remaining strip is
+        // filled with a blurred extension of the image.
+        static void DrawCustom(Graphics g, Image image, int w, int h, bool fit)
         {
             float imageAspect = image.Width / (float)image.Height;
             float posterAspect = w / (float)h;
-            if (imageAspect <= posterAspect * 1.04f)
+            if (imageAspect <= posterAspect * 1.04f || (!fit && imageAspect <= 1.05f))
             {
                 DrawFill(g, image, new Rectangle(0, 0, w, h));
                 return;
@@ -2832,7 +2893,8 @@ namespace CrossCrease
                 {
                     using (var stream = new MemoryStream(File.ReadAllBytes(path)))
                     using (var loaded = Image.FromStream(stream))
-                        image = new Bitmap(loaded);
+                    using (var full = new Bitmap(loaded))
+                        image = full.Clone(CoverArt.ArtworkArea(full), PixelFormat.Format32bppArgb);
                 }
                 catch { image = null; }
             }
