@@ -4,9 +4,13 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.23.0 - Display mode and voice chat choice
+
 - NHL 17 and NHL 20 start in borderless fullscreen. **Display mode** under Game options also offers a window. It needs NHL 17 runtime 0.4.26 or NHL 20 runtime 0.2.20.
 
 - NHL 17 has a **Voice chat** choice under Game options: hear others with your microphone off (default), hear and talk, or off. It needs NHL 17 runtime 0.4.23.
+
+Prepared for later. These appear once crosscrease.com provides the videos and player stats:
 
 - Play newly delivered live goal videos even when rendering took longer than a minute.
 
