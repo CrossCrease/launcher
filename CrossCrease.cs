@@ -24,7 +24,7 @@ namespace CrossCrease
     public static class BuildInfo
     {
         // Version source of truth for the launcher. Keep CHANGELOG.md in sync.
-        public const string Version = "0.23.0";
+        public const string Version = "0.24.0";
         // Launcher release feed (same format as game package feeds) checked at startup.
         public const string UpdateFeed = "https://github.com/CrossCrease/launcher/releases/latest/download/crosscrease-launcher-feed.json";
         public const string ReleasesPage = "https://github.com/CrossCrease/launcher/releases/latest";
@@ -34,6 +34,10 @@ namespace CrossCrease
 
     public sealed class GameProfile
     {
+        public string required_game_version { get; set; }
+        public Dictionary<string, string> optional_update_regions { get; set; }
+        public LaunchToggle optional_update_toggle { get; set; }
+        internal bool HasOptionalUpdate;
         public string id { get; set; }
         public string name { get; set; }
         public string system { get; set; }
@@ -195,6 +199,7 @@ namespace CrossCrease
         public string Executable;
         public string Root;
         public bool GameFound;
+        public bool NeedsGameUpdate;
         public List<string> MissingPackages = new List<string>();
         public List<FeedPackage> Updates = new List<FeedPackage>();
     }
@@ -503,7 +508,7 @@ namespace CrossCrease
 
         public static string StateCaption(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update required";
+            if (item.State == GameState.Ready && (item.NeedsGameUpdate || item.Updates.Count > 0)) return "Update required";
             switch (item.State)
             {
                 case GameState.Ready: return "Ready to play";
@@ -515,7 +520,7 @@ namespace CrossCrease
 
         public static string StateTitle(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return "Update required";
+            if (item.State == GameState.Ready && (item.NeedsGameUpdate || item.Updates.Count > 0)) return "Update required";
             switch (item.State)
             {
                 case GameState.Ready: return "Ready to play";
@@ -527,7 +532,7 @@ namespace CrossCrease
 
         public static Color StateColor(LibraryItem item)
         {
-            if (item.State == GameState.Ready && item.Updates.Count > 0) return Blue;
+            if (item.State == GameState.Ready && (item.NeedsGameUpdate || item.Updates.Count > 0)) return Blue;
             switch (item.State)
             {
                 case GameState.Ready: return Green;
@@ -2272,6 +2277,14 @@ namespace CrossCrease
         // Set when started from a game shortcut ("--play <id>"): play that game and close again.
         readonly string shortcutGame;
 
+        // CROSSCREASE_DATA_DIRECTORY is for automated tests and portable developer setups only.
+        static string DataDirectory()
+        {
+            string over = Environment.GetEnvironmentVariable("CROSSCREASE_DATA_DIRECTORY");
+            return !string.IsNullOrWhiteSpace(over) ? Path.GetFullPath(over)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrossCrease");
+        }
+
         public MainForm() : this(null) { }
 
         public MainForm(string shortcutGame)
@@ -2279,10 +2292,7 @@ namespace CrossCrease
             this.shortcutGame = string.IsNullOrWhiteSpace(shortcutGame) ? null : shortcutGame.Trim();
             baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
             profilesDirectory = Path.Combine(baseDirectory, "profiles");
-            // CROSSCREASE_DATA_DIRECTORY is for automated tests and portable developer setups only.
-            string dataOverride = Environment.GetEnvironmentVariable("CROSSCREASE_DATA_DIRECTORY");
-            dataDirectory = !string.IsNullOrWhiteSpace(dataOverride) ? Path.GetFullPath(dataOverride)
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrossCrease");
+            dataDirectory = DataDirectory();
             locationsFile = Path.Combine(dataDirectory, "locations.json");
             coversDirectory = Path.Combine(dataDirectory, "covers");
             packages = new PackageStore(dataDirectory);
@@ -2450,41 +2460,26 @@ namespace CrossCrease
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            SingleInstance.Listen(this, HandleSecondStart);
             library.Focus();
             PrepareSpotlights();
             // "--page online" / "stats" / "leaderboards": open on that page (for a desktop shortcut).
             var args = Environment.GetCommandLineArgs();
             for (int i = 1; i + 1 < args.Length; i++)
-                if (args[i] == "--page")
-                {
-                    if (args[i + 1] == "online") ShowPage(LauncherPage.Online);
-                    else if (args[i + 1] == "stats") ShowPage(LauncherPage.Stats);
-                    else if (args[i + 1] == "leaderboards") ShowPage(LauncherPage.Leaderboards);
-                }
+                if (args[i] == "--page") ShowPageNamed(args[i + 1]);
             if (shortcutGame != null)
             {
                 var item = ItemById(shortcutGame);
                 if (item != null && item.State == GameState.Ready)
                 {
-                    // Start from a shortcut once the update check is in, so an available update is offered
-                    // first. Without an answer within a few seconds (slow or no connection) the game starts.
-                    bool started = false;
-                    var wait = new System.Windows.Forms.Timer { Interval = 6000 };
-                    MethodInvoker start = delegate
+                    PlayFromShortcut(shortcutGame, delegate
                     {
-                        if (started) return;
-                        started = true;
-                        wait.Stop();
-                        wait.Dispose();
-                        var ready = ItemById(shortcutGame);
-                        if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) { BeginInvoke(new MethodInvoker(CloseAfterLaunch)); return; }
+                        if (!openedByPlayer) BeginInvoke(new MethodInvoker(CloseAfterLaunch));
+                    }, delegate
+                    {
                         ShowFromShortcut();
                         OfferCrashReports(null);
-                    };
-                    wait.Tick += delegate { start(); };
-                    afterFeedCheck = start;
-                    BeginUpdateCheck();
-                    wait.Start();
+                    });
                     return;
                 }
                 ShowFromShortcut();
@@ -2492,6 +2487,60 @@ namespace CrossCrease
             BeginSupportFirstLook();
             BeginUpdateCheck();
             BeginInvoke(new MethodInvoker(delegate { OfferCrashReports(null); }));
+        }
+
+        // Starts a game from a shortcut once the update check is in, so an available update is offered
+        // first. Without an answer within a few seconds (slow or no connection) the game starts.
+        void PlayFromShortcut(string game, MethodInvoker launched, MethodInvoker notLaunched)
+        {
+            bool started = false;
+            var wait = new System.Windows.Forms.Timer { Interval = 6000 };
+            MethodInvoker start = delegate
+            {
+                if (started) return;
+                started = true;
+                wait.Stop();
+                wait.Dispose();
+                var ready = ItemById(game);
+                if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) launched();
+                else notLaunched();
+            };
+            wait.Tick += delegate { start(); };
+            afterFeedCheck = start;
+            BeginUpdateCheck();
+            wait.Start();
+        }
+
+        // Set when the launcher was started again while a shortcut's game was starting out of sight:
+        // the player wants the window, so it stays.
+        bool openedByPlayer;
+
+        // The launcher was started again while this one runs (SingleInstance.cs): "open", "play <id>" or "page <name>".
+        void HandleSecondStart(string request)
+        {
+            if (IsDisposed) return;
+            string game = request.StartsWith("play ", StringComparison.Ordinal) ? request.Substring(5).Trim() : null;
+            bool dialogOpen = Visible && !CanFocus;
+            if (game != null && !dialogOpen && installing == null)
+            {
+                var item = ItemById(game);
+                if (item != null && item.State == GameState.Ready)
+                {
+                    PlayFromShortcut(game, delegate { }, delegate { ShowFromTray(); });
+                    return;
+                }
+                if (item != null) LoadProfiles(game); // selects it, with its next step
+            }
+            openedByPlayer = true;
+            ShowFromTray();
+            if (!dialogOpen && request.StartsWith("page ", StringComparison.Ordinal)) ShowPageNamed(request.Substring(5));
+        }
+
+        void ShowPageNamed(string page)
+        {
+            if (page == "online") ShowPage(LauncherPage.Online);
+            else if (page == "stats") ShowPage(LauncherPage.Stats);
+            else if (page == "leaderboards") ShowPage(LauncherPage.Leaderboards);
         }
 
         void ShowFromShortcut()
@@ -2636,8 +2685,10 @@ namespace CrossCrease
                 return item;
             }
             item.Root = ProfileRoot(profile);
+            profile.HasOptionalUpdate = GameUpdate.IsOptionalRegion(profile, item.Root);
             item.Executable = ProfileExecutable(profile);
             item.GameFound = ProfileAvailable(profile);
+            item.NeedsGameUpdate = GameUpdate.Required(item);
             ApplyPackageState(item);
             if (item.MissingPackages.Count > 0) item.State = GameState.NeedsDownload;
             else item.State = item.GameFound ? GameState.Ready : GameState.Missing;
@@ -2711,7 +2762,7 @@ namespace CrossCrease
                     // Just the version: the folder is under Game settings, Game files.
                     hero.Detail = GameVersionText(item) ?? "";
                     var notes = ReleaseNotesFor(item);
-                    if (notes.Count > 0) hero.News = "What's new in " + notes[0].version;
+                    if (notes.Count > 0) hero.News = (item.Profile.app_install == null ? "Runtime notes " : "What's new in ") + notes[0].version;
                     var buttons = new List<FlatButton> { primary };
                     buttons.AddRange(LaunchOptionButtons(item));
                     if (UpdateRequired(item))
@@ -2721,10 +2772,18 @@ namespace CrossCrease
                         primary.Text = WithSize("Update…", updateSize);
                         hero.Detail = UpdateSummary(item);
                     }
+                    else if (item.NeedsGameUpdate)
+                    {
+                        var update = AvailableGameUpdate(item);
+                        primary.Text = update == null ? "Update required" : WithSize("Update and play", update.size);
+                        hero.Detail = update == null ? MissingGameUpdate(item) : "Installs " + update.version + " and starts the game";
+                    }
                     else
                     {
                         var update = UpdateButton(item);
                         if (update != null) { buttons.Add(update); hero.Detail = UpdateSummary(item); }
+                        var gameUpdate = GameUpdateButton(item);
+                        if (gameUpdate != null) buttons.Add(gameUpdate);
                     }
                     var look = LookButton(item);
                     if (look != null) buttons.Add(look);
@@ -2762,7 +2821,7 @@ namespace CrossCrease
             }
             if (item.State == GameState.Ready)
             {
-                var play = AddMenuItem(UpdateRequired(item) ? "Update " + item.Profile.name + "…"
+                var play = AddMenuItem(item.NeedsGameUpdate ? "Update and play " + item.Profile.name : UpdateRequired(item) ? "Update " + item.Profile.name + "…"
                     : string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play " + item.Profile.name : item.Profile.play_label,
                     delegate { LaunchGame(item, null); });
                 play.Font = new Font(menu.Font, FontStyle.Bold);
@@ -2778,7 +2837,7 @@ namespace CrossCrease
                 AddPackageMenuItems(item);
                 AddToggleMenuItems(item);
                 AddChoiceMenuItems(item);
-                if (HasReleaseNotes(item.Profile)) AddMenuItem("What's new…", delegate { ShowGameSettings(item, "news"); });
+                if (HasReleaseNotes(item.Profile)) AddMenuItem(item.Profile.app_install == null ? "Runtime notes…" : "What's new…", delegate { ShowGameSettings(item, "news"); });
                 AddMenuItem(ExistingShortcuts(item.Profile).Count > 0 ? "Update shortcut…" : "Create shortcut…", delegate { ShowShortcutDialog(item, false); });
                 AddMenuItem("Report a problem…", delegate { ShowReportDialog(item, null, null); });
                 menu.Items.Add(new ToolStripSeparator());
@@ -3160,6 +3219,13 @@ namespace CrossCrease
             // A crash from the last session is offered before its log is replaced by the new one.
             OfferCrashReports(item);
             if (!OfferUpdateBeforePlay(item)) return false;
+            if (GameUpdate.Required(item))
+            {
+                if (AvailableGameUpdate(item) != null) BeginGameUpdate(item, true, option);
+                else MessageBox.Show(DialogOwner, MissingGameUpdate(item), "CrossCrease game update",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
             if (option != null ? !PrepareLaunchOption(item, option) : !EnsureSettings(item, profile.play_settings, null)) return false;
             string executable = option != null && !string.IsNullOrWhiteSpace(option.executable)
                 ? ResolvePath(profile, option.executable) : ProfileExecutable(profile);
@@ -3180,6 +3246,15 @@ namespace CrossCrease
                     UseShellExecute = false
                 };
                 AddSecretEnvironment(profile, startInfo);
+                // Settings dialogs can stay open while the installation changes.
+                if (GameUpdate.Required(item))
+                {
+                    LoadProfiles(profile.id);
+                    return false;
+                }
+                var migration = GameUpdate.ForInstalledGame(item);
+                if (migration != null)
+                    migration.BackUpProfiles(packages.GameDirectory(profile.id), () => GameRunningFrom(profile));
                 var report = PrepareHardwareReport(profile.id);
                 Process.Start(startInfo);
                 if (report != null) report();
@@ -3260,9 +3335,11 @@ namespace CrossCrease
             Application.SetCompatibleTextRenderingDefault(false);
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) Ui.Scale = Math.Max(1f, g.DpiX / 96f);
             // "--play <game id>" comes from a game shortcut (see Shortcuts.cs).
-            string play = null;
+            string play = null, page = null;
             for (int i = 0; i + 1 < args.Length; i++)
                 if (string.Equals(args[i], PlayArgument, StringComparison.OrdinalIgnoreCase)) play = args[i + 1];
+                else if (args[i] == "--page") page = args[i + 1];
+            if (!SingleInstance.Claim(DataDirectory(), play != null ? "play " + play : page != null ? "page " + page : "open")) return;
             Application.Run(new MainForm(play));
         }
     }

@@ -1,0 +1,20 @@
+[Unit]
+Description=CrossCrease private game update links
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=crosscrease-game-updates
+RuntimeDirectoryMode=0700
+UMask=0077
+LoadCredential=token:/run/crosscrease-update-test.token
+LoadCredential=sources:/etc/crosscrease/game-update-sources.json
+ExecStart=/usr/bin/python3 -B /opt/crosscrease/game-updates/tools/update_service.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+LimitCORE=0
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

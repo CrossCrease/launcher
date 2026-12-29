@@ -104,7 +104,9 @@ namespace CrossCrease
             else if (launcherTooOld) primary.Text = "Get launcher update";
             else if (downloadProblem != null) { primary.Text = FeedUrl(item.Profile) == null ? "Download unavailable" : "Try again"; primary.Enabled = FeedUrl(item.Profile) != null; }
             else primary.Text = WithSize("Download runtime", size);
-            hero.SetButtons(primary, hero.SettingsButton);
+            var gameUpdate = GameUpdateButton(item);
+            if (gameUpdate == null) hero.SetButtons(primary, hero.SettingsButton);
+            else hero.SetButtons(primary, gameUpdate, hero.SettingsButton);
         }
 
         // Game files first (skipped when they were found automatically), then the downloads.
@@ -127,6 +129,8 @@ namespace CrossCrease
 
         IEnumerable<LaunchToggle> Toggles(GameProfile profile)
         {
+            if (profile.HasOptionalUpdate && profile.optional_update_toggle != null)
+                yield return profile.optional_update_toggle;
             if (profile.toggles == null) yield break;
             foreach (var toggle in profile.toggles)
                 if (toggle != null && !string.IsNullOrWhiteSpace(toggle.id)) yield return toggle;

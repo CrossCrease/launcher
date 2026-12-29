@@ -122,7 +122,7 @@ namespace CrossCrease
                             MessageBox.Show(DialogOwner, "The update is installed, but the new version could not be started: " + ex.Message +
                                 "\n\nStart CrossCrease again.", "Update launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         }
-                        Close();
+                        QuitLauncher(); // really quit: closing would keep the old version in the tray
                     }
                 });
             });
