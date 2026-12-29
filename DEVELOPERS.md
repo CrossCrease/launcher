@@ -32,6 +32,8 @@ To turn off cover downloads, create `launcher.json` there containing `{ "downloa
 
 ## Test overrides
 
+Only one launcher of the same build runs at a time; starting it again brings the running one back. For tests, another build runs beside it, and so does the same build with its own `CROSSCREASE_DATA_DIRECTORY` or `CROSSCREASE_ID_FILE`.
+
 | Setting | Effect |
 | --- | --- |
 | `%LOCALAPPDATA%\CrossCrease\feeds.json` | Points a game (or `"launcher"`) at another feed, for example `{ "nhl17": "file:///C:/path/to/crosscrease-nhl17-feed.json" }`. Delete the file to go back. |

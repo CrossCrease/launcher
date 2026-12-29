@@ -2272,6 +2272,14 @@ namespace CrossCrease
         // Set when started from a game shortcut ("--play <id>"): play that game and close again.
         readonly string shortcutGame;
 
+        // CROSSCREASE_DATA_DIRECTORY is for automated tests and portable developer setups only.
+        static string DataDirectory()
+        {
+            string over = Environment.GetEnvironmentVariable("CROSSCREASE_DATA_DIRECTORY");
+            return !string.IsNullOrWhiteSpace(over) ? Path.GetFullPath(over)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrossCrease");
+        }
+
         public MainForm() : this(null) { }
 
         public MainForm(string shortcutGame)
@@ -2279,10 +2287,7 @@ namespace CrossCrease
             this.shortcutGame = string.IsNullOrWhiteSpace(shortcutGame) ? null : shortcutGame.Trim();
             baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
             profilesDirectory = Path.Combine(baseDirectory, "profiles");
-            // CROSSCREASE_DATA_DIRECTORY is for automated tests and portable developer setups only.
-            string dataOverride = Environment.GetEnvironmentVariable("CROSSCREASE_DATA_DIRECTORY");
-            dataDirectory = !string.IsNullOrWhiteSpace(dataOverride) ? Path.GetFullPath(dataOverride)
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrossCrease");
+            dataDirectory = DataDirectory();
             locationsFile = Path.Combine(dataDirectory, "locations.json");
             coversDirectory = Path.Combine(dataDirectory, "covers");
             packages = new PackageStore(dataDirectory);
@@ -2450,41 +2455,26 @@ namespace CrossCrease
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            SingleInstance.Listen(this, HandleSecondStart);
             library.Focus();
             PrepareSpotlights();
             // "--page online" / "stats" / "leaderboards": open on that page (for a desktop shortcut).
             var args = Environment.GetCommandLineArgs();
             for (int i = 1; i + 1 < args.Length; i++)
-                if (args[i] == "--page")
-                {
-                    if (args[i + 1] == "online") ShowPage(LauncherPage.Online);
-                    else if (args[i + 1] == "stats") ShowPage(LauncherPage.Stats);
-                    else if (args[i + 1] == "leaderboards") ShowPage(LauncherPage.Leaderboards);
-                }
+                if (args[i] == "--page") ShowPageNamed(args[i + 1]);
             if (shortcutGame != null)
             {
                 var item = ItemById(shortcutGame);
                 if (item != null && item.State == GameState.Ready)
                 {
-                    // Start from a shortcut once the update check is in, so an available update is offered
-                    // first. Without an answer within a few seconds (slow or no connection) the game starts.
-                    bool started = false;
-                    var wait = new System.Windows.Forms.Timer { Interval = 6000 };
-                    MethodInvoker start = delegate
+                    PlayFromShortcut(shortcutGame, delegate
                     {
-                        if (started) return;
-                        started = true;
-                        wait.Stop();
-                        wait.Dispose();
-                        var ready = ItemById(shortcutGame);
-                        if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) { BeginInvoke(new MethodInvoker(CloseAfterLaunch)); return; }
+                        if (!openedByPlayer) BeginInvoke(new MethodInvoker(CloseAfterLaunch));
+                    }, delegate
+                    {
                         ShowFromShortcut();
                         OfferCrashReports(null);
-                    };
-                    wait.Tick += delegate { start(); };
-                    afterFeedCheck = start;
-                    BeginUpdateCheck();
-                    wait.Start();
+                    });
                     return;
                 }
                 ShowFromShortcut();
@@ -2492,6 +2482,60 @@ namespace CrossCrease
             BeginSupportFirstLook();
             BeginUpdateCheck();
             BeginInvoke(new MethodInvoker(delegate { OfferCrashReports(null); }));
+        }
+
+        // Starts a game from a shortcut once the update check is in, so an available update is offered
+        // first. Without an answer within a few seconds (slow or no connection) the game starts.
+        void PlayFromShortcut(string game, MethodInvoker launched, MethodInvoker notLaunched)
+        {
+            bool started = false;
+            var wait = new System.Windows.Forms.Timer { Interval = 6000 };
+            MethodInvoker start = delegate
+            {
+                if (started) return;
+                started = true;
+                wait.Stop();
+                wait.Dispose();
+                var ready = ItemById(game);
+                if (ready != null && ready.State == GameState.Ready && LaunchGame(ready, null)) launched();
+                else notLaunched();
+            };
+            wait.Tick += delegate { start(); };
+            afterFeedCheck = start;
+            BeginUpdateCheck();
+            wait.Start();
+        }
+
+        // Set when the launcher was started again while a shortcut's game was starting out of sight:
+        // the player wants the window, so it stays.
+        bool openedByPlayer;
+
+        // The launcher was started again while this one runs (SingleInstance.cs): "open", "play <id>" or "page <name>".
+        void HandleSecondStart(string request)
+        {
+            if (IsDisposed) return;
+            string game = request.StartsWith("play ", StringComparison.Ordinal) ? request.Substring(5).Trim() : null;
+            bool dialogOpen = Visible && !CanFocus;
+            if (game != null && !dialogOpen && installing == null)
+            {
+                var item = ItemById(game);
+                if (item != null && item.State == GameState.Ready)
+                {
+                    PlayFromShortcut(game, delegate { }, delegate { ShowFromTray(); });
+                    return;
+                }
+                if (item != null) LoadProfiles(game); // selects it, with its next step
+            }
+            openedByPlayer = true;
+            ShowFromTray();
+            if (!dialogOpen && request.StartsWith("page ", StringComparison.Ordinal)) ShowPageNamed(request.Substring(5));
+        }
+
+        void ShowPageNamed(string page)
+        {
+            if (page == "online") ShowPage(LauncherPage.Online);
+            else if (page == "stats") ShowPage(LauncherPage.Stats);
+            else if (page == "leaderboards") ShowPage(LauncherPage.Leaderboards);
         }
 
         void ShowFromShortcut()
@@ -3260,9 +3304,11 @@ namespace CrossCrease
             Application.SetCompatibleTextRenderingDefault(false);
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) Ui.Scale = Math.Max(1f, g.DpiX / 96f);
             // "--play <game id>" comes from a game shortcut (see Shortcuts.cs).
-            string play = null;
+            string play = null, page = null;
             for (int i = 0; i + 1 < args.Length; i++)
                 if (string.Equals(args[i], PlayArgument, StringComparison.OrdinalIgnoreCase)) play = args[i + 1];
+                else if (args[i] == "--page") page = args[i + 1];
+            if (!SingleInstance.Claim(DataDirectory(), play != null ? "play " + play : page != null ? "page " + page : "open")) return;
             Application.Run(new MainForm(play));
         }
     }

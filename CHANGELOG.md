@@ -4,6 +4,12 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- The tray icon's menu opens with the first right-click.
+
+- Starting CrossCrease while it is already running, also in the tray, brings the open launcher back instead of starting a second one. Game shortcuts use the running launcher too.
+
+- After a launcher update the old version really quits instead of staying in the tray.
+
 ## 0.23.0 - Display mode and voice chat choice
 
 - NHL 17 and NHL 20 start in borderless fullscreen. **Display mode** under Game options also offers a window. It needs NHL 17 runtime 0.4.26 or NHL 20 runtime 0.2.20.
