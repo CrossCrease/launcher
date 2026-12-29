@@ -85,9 +85,15 @@ namespace CrossCrease
         // Unpacks the package into destination (created if needed). progress receives (done, total) bytes.
         public static void Extract(string path, string destination, Action<long, long> progress, Func<bool> cancelled)
         {
-            using (var reader = new Reader(path))
+            Extract(path, destination, progress, cancelled, null);
+        }
+
+        internal static void Extract(string path, string destination, Action<long, long> progress, Func<bool> cancelled, GameUpdate update)
+        {
+            using (var reader = new Reader(path, update != null))
             {
-                reader.ReadHeader();
+                reader.ReadHeader(update != null);
+                if (update != null) update.ValidatePackage(reader.ContentId, reader.ParamSfo());
                 reader.ReadKeys();
                 reader.OpenImage();
                 var files = reader.ListFiles();
@@ -135,8 +141,8 @@ namespace CrossCrease
             readonly FileStream stream;
             readonly List<PkgEntry> entries = new List<PkgEntry>();
             public long FileLength;
-            public string ContentId = "";
             public uint ContentFlags;
+            public string ContentId = "";
             long pfsImageOffset, pfsImageSize;
             byte[] dk3;
             ICryptoTransform dataDecryptor, tweakEncryptor;
@@ -147,9 +153,10 @@ namespace CrossCrease
             readonly byte[] sectorTweaks = new byte[Sector];
             public readonly List<string> Folders = new List<string>();
 
-            public Reader(string path)
+            public Reader(string path, bool lockedDownload = false)
             {
-                stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
+                stream = new FileStream(path, FileMode.Open, FileAccess.Read, lockedDownload ? FileShare.ReadWrite : FileShare.Read,
+                    1 << 20, FileOptions.SequentialScan);
                 FileLength = stream.Length;
             }
 
@@ -178,7 +185,7 @@ namespace CrossCrease
             static uint Be32(byte[] b, int o) { return (uint)(b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]); }
             static long Be64(byte[] b, int o) { return (long)((ulong)Be32(b, o) << 32 | Be32(b, o + 4)); }
 
-            public void ReadHeader()
+            public void ReadHeader(bool approvedUpdate = false)
             {
                 if (FileLength < 0x1000) throw new Ps4PackageException("This file is too small to be a PS4 game package.");
                 var header = ReadAt(0, 0x1000);
@@ -186,6 +193,10 @@ namespace CrossCrease
                 uint entryCount = Be32(header, 0x10), tableOffset = Be32(header, 0x18);
                 ContentId = Encoding.ASCII.GetString(header, 0x40, 0x24).TrimEnd('\0');
                 ContentFlags = Be32(header, 0x78);
+                uint contentType = Be32(header, 0x74);
+                const uint patchFlag = 0x40000000;
+                if (approvedUpdate && (contentType != 0x1A || (ContentFlags & 0x41000000) != patchFlag))
+                    throw new Ps4PackageException("Expected a full game update.");
                 pfsImageOffset = Be64(header, 0x410);
                 pfsImageSize = Be64(header, 0x418);
                 long declared = Be64(header, 0x430);
@@ -236,7 +247,7 @@ namespace CrossCrease
                 var imageKey = AesCbcDecrypt(ivKey, ReadAt(image.Offset, 256));
                 byte[] ekpfs;
                 try { ekpfs = RsaDecrypt(Ps4PublicKeys.Fake, imageKey, 32); }
-                catch (CryptographicException) { throw new Ps4PackageException("This package uses protection CrossCrease can't unpack."); }
+                catch (CryptographicException) { throw new Ps4PackageException("CrossCrease can't unpack this protected package. Choose a base game fPKG."); }
 
                 var seed = ReadAt(pfsImageOffset + 0x370, 16);
                 var message = new byte[20];

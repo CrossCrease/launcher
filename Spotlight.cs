@@ -88,7 +88,17 @@ namespace CrossCrease
         int SpotHeight { get { return Math.Max(BaseHeight, spotHeight); } }
         int AboutTop { get { return PadY + Ui.S(118) + Ui.S(46) + Ui.S(18); } }
         int AboutWidth { get { return Math.Max(Ui.S(120), Math.Min(infoRight - infoX, Ui.S(640))); } }
-        string About { get { return Item == null ? null : Info != null && !string.IsNullOrWhiteSpace(Info.About) ? Info.About : Item.Profile.description; } }
+        string About
+        {
+            get
+            {
+                if (Item == null) return null;
+                // The live website may still describe a different release's game version.
+                if (!string.IsNullOrEmpty(Item.Profile.required_game_version) &&
+                    !string.IsNullOrWhiteSpace(Item.Profile.description)) return Item.Profile.description;
+                return Info != null && !string.IsNullOrWhiteSpace(Info.About) ? Info.About : Item.Profile.description;
+            }
+        }
         static Font aboutFont;
         static Font AboutFont { get { return aboutFont ?? (aboutFont = new Font("Segoe UI", 10.5f)); } }
 
