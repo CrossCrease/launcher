@@ -129,6 +129,8 @@ namespace CrossCrease
 
         IEnumerable<LaunchToggle> Toggles(GameProfile profile)
         {
+            if (profile.HasOptionalUpdate && profile.optional_update_toggle != null)
+                yield return profile.optional_update_toggle;
             if (profile.toggles == null) yield break;
             foreach (var toggle in profile.toggles)
                 if (toggle != null && !string.IsNullOrWhiteSpace(toggle.id)) yield return toggle;

@@ -56,6 +56,15 @@ namespace CrossCrease
                 sfo.ContainsKey("CATEGORY") && sfo["CATEGORY"] == category && sfo.ContainsKey("APP_VER");
         }
 
+        internal static bool IsOptionalRegion(GameProfile profile, string root)
+        {
+            if (profile.optional_update_regions == null || string.IsNullOrWhiteSpace(root)) return false;
+            var info = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
+            string id, cid, expected;
+            return info != null && info.TryGetValue("TITLE_ID", out id) && info.TryGetValue("CONTENT_ID", out cid)
+                && profile.optional_update_regions.TryGetValue(id, out expected) && expected == cid;
+        }
+
         internal static bool Required(LibraryItem item)
         {
             string target = item.Profile.required_game_version;
@@ -78,6 +87,9 @@ namespace CrossCrease
             var regions = item.Profile.optional_update_regions;
             bool optional = regions != null && regions.TryGetValue(id, out regionalContent);
             if (optional && cid != regionalContent) return true;
+            if (!optional && !Catalog.Any(u => u.game == item.Profile.id && u.title == id &&
+                u.content == cid && u.version == target)) return true;
+            if (Directory.Exists(root + "-UPDATE") && Directory.Exists(root + "-patch")) return true;
             string folder = Directory.Exists(root + "-UPDATE") ? root + "-UPDATE" : root + "-patch";
             if (!Directory.Exists(folder)) return !optional && installed != required;
             var patch = MainForm.ReadParamSfo(Path.Combine(folder, "sce_sys", "param.sfo"));
@@ -85,6 +97,68 @@ namespace CrossCrease
             if (!expected.Matches(patch, "gp") || !File.Exists(Path.Combine(folder, "eboot.bin")) ||
                 !Version.TryParse(patch["APP_VER"], out patched) || patched < installed) return true;
             return !optional && patch["APP_VER"] != target;
+        }
+
+        internal static GameUpdate ForInstalledGame(LibraryItem item)
+        {
+            if (!item.GameFound || string.IsNullOrWhiteSpace(item.Root)) return null;
+            foreach (var update in Catalog)
+            {
+                Version installed;
+                if (update.game == item.Profile.id && update.version == item.Profile.required_game_version &&
+                    update.ReadVersion(item.Root.TrimEnd(Path.DirectorySeparatorChar), out installed, true) &&
+                    installed == new Version(update.version)) return update;
+            }
+            return null;
+        }
+
+        // Keep this outside the runtime's rotating base-game backups. Only publish complete snapshots.
+        internal void BackUpProfiles(string data, Func<bool> running)
+        {
+            string home = Path.Combine(data, "user", "home");
+            if (!Directory.Exists(home)) return;
+            string archive = Path.Combine(data, "update-backups", title, version);
+            foreach (string user in Directory.GetDirectories(home))
+            {
+                string source = Path.Combine(user, "savedata", title);
+                string target = Path.Combine(archive, Path.GetFileName(user));
+                if (!Directory.Exists(source) || Directory.Exists(target)) continue;
+                if (running()) throw new PackageException("Close the game before backing up your saves.");
+                string stage = target + ".partial-" + Guid.NewGuid().ToString("N");
+                try
+                {
+                    if ((File.GetAttributes(user) & FileAttributes.ReparsePoint) != 0 ||
+                        (File.GetAttributes(Path.Combine(user, "savedata")) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException();
+                    CopySaveFolder(source, Path.Combine(stage, "savedata", title));
+                    if (running()) throw new IOException();
+                    Directory.Move(stage, target);
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    throw new PackageException("Could not back up your saves. Check free space and folder permissions, then try again.");
+                }
+                finally
+                {
+                    try { if (Directory.Exists(stage)) Directory.Delete(stage, true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+        }
+
+        static void CopySaveFolder(string source, string destination)
+        {
+            if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) throw new IOException();
+            Directory.CreateDirectory(destination);
+            foreach (string file in Directory.GetFiles(source))
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) throw new IOException();
+                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+            }
+            foreach (string child in Directory.GetDirectories(source))
+                CopySaveFolder(child, Path.Combine(destination, Path.GetFileName(child)));
         }
 
         internal bool CanInstall(string root)
@@ -96,8 +170,12 @@ namespace CrossCrease
         internal bool CanInstall(string root, out Version installed)
         {
             installed = null;
-            return !Directory.Exists(root + "-patch") && ReadVersion(root, out installed) &&
-                installed < new Version(version);
+            if (!ReadVersion(root, out installed)) return false;
+            var target = new Version(version);
+            if (installed < target) return true;
+            // A matching overlay can have valid metadata but be missing the executable.
+            Version verified;
+            return installed == target && !ReadVersion(root, out verified, verifyExecutable: true);
         }
 
         bool ReadVersion(string root, out Version installed, bool verifyExecutable = false)
@@ -106,6 +184,7 @@ namespace CrossCrease
             var current = MainForm.ReadParamSfo(Path.Combine(root, "sce_sys", "param.sfo"));
             if (!Matches(current, "gd") || !Version.TryParse(current["APP_VER"], out installed) ||
                 !File.Exists(Path.Combine(root, "eboot.bin"))) return false;
+            if (Directory.Exists(root + "-UPDATE") && Directory.Exists(root + "-patch")) return false;
             string folder = Directory.Exists(root + "-UPDATE") ? root + "-UPDATE" : root + "-patch";
             if (Directory.Exists(folder))
             {
@@ -186,15 +265,18 @@ namespace CrossCrease
                         Ps4Package.Extract(file, stage, (done, total) => progress(done, total, "Installing"), cancelled, this);
                     });
                 ValidatePackage(content, MainForm.ReadParamSfo(Path.Combine(stage, "sce_sys", "param.sfo")));
+                if (!File.Exists(Path.Combine(stage, "eboot.bin")))
+                    throw new PackageException("The update is incomplete. Your game was left unchanged.");
                 if (cancelled()) throw new OperationCanceledException();
                 if (running() || !CanInstall(root)) throw new PackageException("The game is running or its files have changed. Close it and retry.");
-                string backup = target + ".previous-" + Guid.NewGuid().ToString("N");
-                bool replace = Directory.Exists(target);
-                if (replace) Directory.Move(target, backup);
+                string previous = Directory.Exists(root + "-patch") ? root + "-patch" : target;
+                string backup = previous + ".previous-" + Guid.NewGuid().ToString("N");
+                bool replace = Directory.Exists(previous);
+                if (replace) Directory.Move(previous, backup);
                 try { Directory.Move(stage, target); }
                 catch
                 {
-                    if (replace && !Directory.Exists(target)) Directory.Move(backup, target);
+                    if (replace && !Directory.Exists(target)) Directory.Move(backup, previous);
                     throw;
                 }
             }
@@ -225,12 +307,12 @@ namespace CrossCrease
             if (!item.GameFound || !CanInstallFromPackage(item.Profile) || string.IsNullOrEmpty(item.Root)) return null;
             foreach (var update in GameUpdate.Catalog)
                 if (update.game == item.Profile.id &&
-                    (string.IsNullOrEmpty(item.Profile.required_game_version) || update.version == item.Profile.required_game_version) &&
+                    update.version == item.Profile.required_game_version &&
                     update.CanInstall(item.Root.TrimEnd(Path.DirectorySeparatorChar), out installed)) return update;
             return null;
         }
 
-        bool BeginGameUpdate(LibraryItem item)
+        bool BeginGameUpdate(LibraryItem item, bool playAfter = false, LaunchOption option = null)
         {
             Version installed;
             var update = AvailableGameUpdate(item, out installed);
@@ -240,8 +322,11 @@ namespace CrossCrease
             string summary = GameVersionText(item) + " → " + update.version + " (" + PackageStore.FormatSize(update.size) +
                 "). Your base game, saves and launch settings will stay in place.";
             if (!string.IsNullOrWhiteSpace(update.notice)) summary += Environment.NewLine + update.notice;
-            using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, update, installed, item.Accent, string.IsNullOrEmpty(item.Profile.required_game_version)))
-                if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
+            if (!playAfter)
+            {
+                using (var dialog = new UpdateBeforePlayDialog(item.Profile.name, summary, update, installed, item.Accent, false))
+                    if (dialog.ShowDialog(DialogOwner) != DialogResult.OK) return false;
+            }
             var job = new InstallJob { ProfileId = item.Profile.id, CanCancel = true, Phase = "Checking game update…" };
             installing = job;
             UpdateHero();
@@ -252,6 +337,7 @@ namespace CrossCrease
                 var last = DateTime.MinValue;
                 try
                 {
+                    update.BackUpProfiles(packages.GameDirectory(item.Profile.id), () => GameRunningFrom(item.Profile));
                     update.Install(root, delegate(long done, long total, string phase)
                     {
                         if (job.CancelRequested) throw new OperationCanceledException();
@@ -273,7 +359,17 @@ namespace CrossCrease
                     installing = null;
                     playVersions.Remove(item.Profile.id + "|" + item.Root);
                     LoadProfiles(item.Profile.id);
-                    if (!stopped) MessageBox.Show(DialogOwner, error ?? (caption + (UpdateToggle(item.Profile) == null ? " installed." : " installed. Check Game settings to enable it.")),
+                    if (stopped) return;
+                    if (playAfter && error == null)
+                    {
+                        var ready = ItemById(item.Profile.id);
+                        if (ready != null && ready.Root != null &&
+                            string.Equals(root, ready.Root.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) &&
+                            !GameUpdate.Required(ready) && !GameRunningFrom(ready.Profile))
+                            LaunchGame(ready, option);
+                        return;
+                    }
+                    MessageBox.Show(DialogOwner, error ?? (caption + (UpdateToggle(item.Profile) == null ? " installed." : " installed. Check Game settings to enable it.")),
                         "CrossCrease game update", MessageBoxButtons.OK, error == null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 });
             });

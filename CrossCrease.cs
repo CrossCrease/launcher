@@ -36,6 +36,8 @@ namespace CrossCrease
     {
         public string required_game_version { get; set; }
         public Dictionary<string, string> optional_update_regions { get; set; }
+        public LaunchToggle optional_update_toggle { get; set; }
+        internal bool HasOptionalUpdate;
         public string id { get; set; }
         public string name { get; set; }
         public string system { get; set; }
@@ -2683,6 +2685,7 @@ namespace CrossCrease
                 return item;
             }
             item.Root = ProfileRoot(profile);
+            profile.HasOptionalUpdate = GameUpdate.IsOptionalRegion(profile, item.Root);
             item.Executable = ProfileExecutable(profile);
             item.GameFound = ProfileAvailable(profile);
             item.NeedsGameUpdate = GameUpdate.Required(item);
@@ -2772,8 +2775,8 @@ namespace CrossCrease
                     else if (item.NeedsGameUpdate)
                     {
                         var update = AvailableGameUpdate(item);
-                        primary.Text = update == null ? "Update required" : WithSize("Update game…", update.size);
-                        hero.Detail = update == null ? MissingGameUpdate(item) : "Version " + update.version + " required to play";
+                        primary.Text = update == null ? "Update required" : WithSize("Update and play", update.size);
+                        hero.Detail = update == null ? MissingGameUpdate(item) : "Installs " + update.version + " and starts the game";
                     }
                     else
                     {
@@ -2818,7 +2821,7 @@ namespace CrossCrease
             }
             if (item.State == GameState.Ready)
             {
-                var play = AddMenuItem((UpdateRequired(item) || item.NeedsGameUpdate) ? "Update " + item.Profile.name + "…"
+                var play = AddMenuItem(item.NeedsGameUpdate ? "Update and play " + item.Profile.name : UpdateRequired(item) ? "Update " + item.Profile.name + "…"
                     : string.IsNullOrWhiteSpace(item.Profile.play_label) ? "Play " + item.Profile.name : item.Profile.play_label,
                     delegate { LaunchGame(item, null); });
                 play.Font = new Font(menu.Font, FontStyle.Bold);
@@ -3218,7 +3221,7 @@ namespace CrossCrease
             if (!OfferUpdateBeforePlay(item)) return false;
             if (GameUpdate.Required(item))
             {
-                if (AvailableGameUpdate(item) != null) BeginGameUpdate(item);
+                if (AvailableGameUpdate(item) != null) BeginGameUpdate(item, true, option);
                 else MessageBox.Show(DialogOwner, MissingGameUpdate(item), "CrossCrease game update",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
@@ -3249,6 +3252,9 @@ namespace CrossCrease
                     LoadProfiles(profile.id);
                     return false;
                 }
+                var migration = GameUpdate.ForInstalledGame(item);
+                if (migration != null)
+                    migration.BackUpProfiles(packages.GameDirectory(profile.id), () => GameRunningFrom(profile));
                 var report = PrepareHardwareReport(profile.id);
                 Process.Start(startInfo);
                 if (report != null) report();

@@ -7,7 +7,7 @@ A Windows launcher for CrossCrease's NHL games. It downloads and updates what ea
 | Game | Support |
 | --- | --- |
 | NHL 17 (PS4) | Supported, with online play |
-| NHL 20 (PS4) | Early support for CUSA15447 01.20. Online play is unsupported. |
+| NHL 20 (PS4) | Early: may not run properly yet; online play on the base game |
 | NHL 27 | Through [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) by [Puck Peak](https://gg.puckpeak.com), with online play |
 
 **You need your own copy of each base game.** CrossCrease does not provide base games, firmware, console keys or saves.
@@ -24,19 +24,17 @@ Needs Windows 10 or 11. The launcher updates itself.
 
 **NHL 17 and NHL 20:** select the cover, then **Set up**.
 
-1. Choose **Install from .pkg files** and select your base game fPKG, or select an unpacked `eboot.bin`. CrossCrease does not install local game updates, retail packages or DLC.
+1. Add your game: **Install from .pkg files** (select the update's `.pkg` too, if you have it) or select an unpacked `eboot.bin`. Only PC/homebrew packages (fPKG) work, not PlayStation Store packages; DLC and delta updates are not supported.
 2. The CrossCrease runtime downloads.
 3. Press **Play**. The first time, choose an online ID and password, and leave the server at `default`.
 
 When a runtime update is available, select **Update…**. Choose **Update only** to install it. The game stays closed until you select **Play** or use the shortcut again.
 
-**NHL 17 US (CUSA04326)** requires 01.08. **NHL 17 EU (CUSA04330)** can keep playing without this download. Play and shortcuts automatically use a matching installed update. Never put a US update in an EU game folder.
+**NHL 17 US (CUSA04326)** uses 01.08. Select **Update and play** or use an existing shortcut. CrossCrease downloads about 5.12 GB once, verifies the files, installs beside the base game and continues into Play. Allow about 11 GB free on the game drive. If you already have 01.08, the launcher uses it even if the old update switch was off. To install without playing, use **Game settings → Downloads**.
 
-**NHL 20** requires 01.20 for CUSA15447. Play and shortcuts automatically use the update. Online play is unsupported. Resolution controls are unavailable because the current patches target 01.00.
+Before the first updated launch, CrossCrease copies existing saves for each local player to `update-backups/CUSA04326/01.08` in the game's data folder. Use **Game settings → Downloads → Open saves & data folder** to find them. Keep these copies if you ever go back to 1.00. The base game may reject profiles saved with a newer version.
 
-**Game update preview** — In the preview build, select NHL 17 US (CUSA04326) and choose **Update game…** in the library or **Game settings → Downloads**. Review the version, size and PS4 patch notes, then choose **Update only**. The launcher shows every available entry newer than your installed version through the offered update, newest first. The newest version opens by default. Select any version to expand or collapse its notes. Long notes scroll above the update buttons. **View patch on ORBISPatches** opens the matching version in your browser. CrossCrease checks the download and installs it beside your base game. You can cancel while it runs. Select **Play** when installation finishes. NHL 20 downloads are available only in private testing.
-
-**NHL 27:** select the cover, install Faceoff or point to your `Faceoff.exe`, then press **Open Faceoff**.
+**NHL 17 EU (CUSA04330)** keeps its **Start with the game update** setting. Use only a matching European update. **NHL 20** still defaults to the base game for online play.
 
 ## Features
 
@@ -69,11 +67,11 @@ With runtime 0.4.20 or newer, try **120 fps + recovery** for offline frame drops
 | Problem | Fix |
 | --- | --- |
 | Cover still says **Set up** | Select it; the bar above the library names the missing step. |
-| Local package rejected | Choose a PC/homebrew base game fPKG. The launcher accepts game updates only from CrossCrease. |
+| Local package rejected | Select a supported base fPKG and, optionally, a matching full update. Retail packages, DLC and delta updates are unsupported. |
 | Not enough space | Free up space (about the size of the `.pkg` files) or choose another drive. |
-| Cannot reach the download server | Check your connection and press **F5**. Installed games still start. |
+| Cannot reach the download server | Check your connection and press **F5**. An installed matching game update works offline. A missing required update needs a connection. |
 | Failed integrity check | Nothing was installed. Try again. |
-| Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with matching game and region. |
+| Update is ignored | Its folder must sit next to the game, named `<game folder>-UPDATE` (or `-patch`), with matching game and region. Keep only one active update folder. |
 | NHL 17 does not start | Right-click the cover and choose **Report a problem…**. Logs are in `%LOCALAPPDATA%\CrossCrease\games\nhl17`. |
 
 ## Developers

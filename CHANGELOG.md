@@ -4,50 +4,9 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
-- Shortened the confirmation after installing an automatically enabled game update.
-
-- NHL 17 US 01.08 can be downloaded from the launcher. EU players can keep their existing game version without installing the US patch.
-
-- Recorded the NHL 17 simulated EU startup checks and the separate title ID the game supplies to network services.
-
-- Documented how to compare NHL 17 base data across regions and why the launcher still requires matching regional updates.
-
-- Automatic GoFile checks now compare changes with the regional game catalog and group numbered package parts. Operators can review the saved inventory offline.
-
-- Added a read-only GoFile scan for operators to find new and changed package files between checks.
-
-- Expand or collapse each official game patch in the update dialog. The newest upcoming version opens first, and the update buttons stay visible while you scroll.
-
-- Expand individual versions under Official patch notes in Game settings. The newest installed entry opens automatically. CrossCrease changes are listed separately under Runtime notes.
-
-- Reread installed game updates under Game settings → Official patch notes. The settings menu adapts to shorter windows so every page stays accessible.
-
-- Game updates now show a scrollable history of all available PS4 patch notes since your installed version, newest first.
-
-- NHL 17 and NHL 20 show PS4 patch notes and a link to the matching ORBISPatches page before the download begins.
-
-- The library now shows the required game version from the launcher profile even when the website describes an older release.
-
-- NHL 20 (CUSA15447) requires 01.20 and enables it automatically. The launcher warns that online play is unsupported and hides resolution options that only work on 01.00.
-
-- Added reusable encrypted GoFile credentials and a read-only package inventory for Windows operators.
-
-- NHL 17 requires 01.08 and uses it automatically on Play and shortcuts, including for players who previously disabled updates.
-
-- Added a private game update endpoint with automatic GoFile link generation and renewal, plus an isolated launcher build for testing it over SSH.
-- Optional game updates appear in the library and Downloads alongside runtime updates, with the same Update only dialog and progress display.
-
-- Added an in-launcher game update preview for NHL 17 US 01.08 with download progress, cancellation and package verification. The live GoFile transfer passed an isolated installation test. Public delivery is pending.
-
-- Local .pkg installation now accepts only the base game. Existing update folders remain available. CrossCrease game update downloads are still in development.
-
-- Documented the available NHL 17 US delta sequence from 01.06 to 01.08 and the missing route from the base game.
-
-- Confirmed from NHL 17 US package metadata that the 01.08 delta targets 01.07, excluding a direct upgrade from 01.00.
-
-- Recorded the separate NHL 17 US 01.08 Delta PKG test and the launcher's rejection before base version checks.
-
-- Documented why the official NHL 17 US 01.08 update fails the launcher’s package check even after both pieces are joined.
+- NHL 17 US now downloads and verifies 01.08 on Play and from existing shortcuts. CrossCrease backs up local saves and starts the updated game automatically. The EU update preference and NHL 20 launch choices are preserved.
+- Game settings offers a separate install-only action and expandable official patch notes. Runtime notes stay separate.
+- Added the regional update catalog, link renewal service and operator inventory tools.
 
 - The tray icon's menu opens with the first right-click.
 

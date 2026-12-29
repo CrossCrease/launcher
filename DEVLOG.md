@@ -1,5 +1,32 @@
 # CrossCrease launcher development log
 
+## 2026-12-29 UTC — NHL 17 US 01.08 migration
+
+Integrated main 887112e into game-updates. The pilot also required NHL 20
+01.20. Restored the released NHL 20 profile and local package selection.
+Only a profile with a matching version pin and catalog entry can download.
+US Play and shortcuts continue automatically after staging and verification.
+EU retains its previous toggle and revision. Both folder conventions are
+recognized. A duplicate overlay blocks launch, and a matching update without
+its executable can be repaired. Keep each user's initial save snapshot outside
+the runtime's rotating backups. Never restore an old snapshot automatically.
+
+On Windows, a muted isolated launcher shortcut using runtime 0.4.24, a local
+test address and an offline runtime feed downloaded the full update from the
+production descriptor. Compared all 49 base and 41 installed update files
+with local SHA-256 references. All matched. All ten copied Profile0 and
+RosterOnline0 files matched the migration backup. The December 16 test
+client launch record confirmed the source session ignored the game patch.
+The profile loaded on 01.08 without a damage warning. A separate copy saved
+a different favorite team on 01.08 and retained it after a restart and in
+the released 0.4.26 runtime. An empty home on 0.4.26 reached first-run terms
+with the old update preference set to false. No terms accepted. No online
+match, long-running career or real EU profile was tested.
+
+Run tools/test_game_version.py against a build for synthetic regional,
+overlay and two-user backup checks. The GoFile suite covers discovery and
+link renewal. The endpoint returned a valid renewed link on December 29.
+
 ## 2026-12-30 - Tray menu and one launcher per build
 
 The tray menu was filled in its `Opening` event. WinForms cancels a menu that is
