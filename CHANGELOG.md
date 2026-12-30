@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.25.0 - Optional anonymous play statistics
+
 - Share anonymous play statistics if you choose. This helps CrossCrease compare crash rates across games and runtime versions. You can turn sharing off in the profile menu.
 
 ## 0.24.0 - Automatic NHL 17 US game update
