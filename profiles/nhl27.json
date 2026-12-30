@@ -1,6 +1,7 @@
 {
   "id": "nhl27",
   "name": "NHL 27",
+  "session_process": "kyty_emulator.exe",
   "system": "PlayStation 5",
   "description": "NHL 27 through Faceoff, Puck Peak's NHL 27 launcher and runtime, with online play on the CrossCrease server. CrossCrease finds your Faceoff or installs the official release, and Open Faceoff starts it as Puck Peak made it. Faceoff sets up your own copy of the game (PPSA34063), keeps itself up to date, and its Multiplayer tab plays online through CrossCrease.",
   "play_label": "Open Faceoff",

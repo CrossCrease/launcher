@@ -24,7 +24,7 @@ namespace CrossCrease
     public static class BuildInfo
     {
         // Version source of truth for the launcher. Keep CHANGELOG.md in sync.
-        public const string Version = "0.24.0";
+        public const string Version = "0.25.0";
         // Launcher release feed (same format as game package feeds) checked at startup.
         public const string UpdateFeed = "https://github.com/CrossCrease/launcher/releases/latest/download/crosscrease-launcher-feed.json";
         public const string ReleasesPage = "https://github.com/CrossCrease/launcher/releases/latest";
@@ -34,6 +34,8 @@ namespace CrossCrease
 
     public sealed class GameProfile
     {
+        public string session_process { get; set; }
+        public string session_pid { get; set; }
         public string required_game_version { get; set; }
         public Dictionary<string, string> optional_update_regions { get; set; }
         public LaunchToggle optional_update_toggle { get; set; }
@@ -3256,7 +3258,9 @@ namespace CrossCrease
                 if (migration != null)
                     migration.BackUpProfiles(packages.GameDirectory(profile.id), () => GameRunningFrom(profile));
                 var report = PrepareHardwareReport(profile.id);
-                Process.Start(startInfo);
+                var watch = PrepareSession(item, executable);
+                using (var process = Process.Start(startInfo))
+                    if (watch != null) watch.Start(process);
                 if (report != null) report();
                 WindowState = FormWindowState.Minimized;
                 return true;
@@ -3330,6 +3334,7 @@ namespace CrossCrease
         [STAThread]
         public static void Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--watch-session") { SessionMonitor.Run(); return; }
             try { SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -3340,6 +3345,7 @@ namespace CrossCrease
                 if (string.Equals(args[i], PlayArgument, StringComparison.OrdinalIgnoreCase)) play = args[i + 1];
                 else if (args[i] == "--page") page = args[i + 1];
             if (!SingleInstance.Claim(DataDirectory(), play != null ? "play " + play : page != null ? "page " + page : "open")) return;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate { SessionMonitor.Flush(DataDirectory()); });
             Application.Run(new MainForm(play));
         }
     }
