@@ -542,6 +542,7 @@ namespace CrossCrease
             }
             target.Items.Add(notices);
             AddHardwareSetting(target);
+            AddSessionSetting(target);
         }
 
         // ----- the tray ----------------------------------------------------------------------------

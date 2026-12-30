@@ -2,6 +2,14 @@
 
 Build, release and file formats. Players only need the [README](README.md).
 
+### Optional session measurement
+
+Existing profiles without `session_process` do nothing. For packaged profiles supply the runtime executable relative to the first package and the tokenized `session_pid` path to the wrapper's PID file. The monitor validates the running binary against that exact installed package. The optional startup fallback requires matching fresh process metadata and a child exit record. For partner profiles omit the PID file and supply the emulator filename. The watcher requires a versioned builds/rcN folder with matching build.json id and tag. New games must also be enabled in the service allowlist after checking these contracts.
+
+The anonymous_sessions preference belongs to this Windows profile. Only an affirmative choice enables the helper. Its local generation invalidates active watchers when sharing stops. It is never part of a submission. The session-outbox retries on start and on completion for up to seven UTC dates. One receipt per completion makes retries idempotent. Nonzero exit codes without a known fatal status or fresh exception/assert marker are unclassified. Forced shutdown, unsupported builds and missing completions can bias the sample.
+
+Test with `./build.ps1 -PrivateUpdateTest -Out artifacts/check` then `python tools/test_sessions.py artifacts/check/CrossCrease.exe`. The test build sends session counts only to loopback. Never distribute it.
+
 ## Game updates
 
 The build embeds `game-updates.json`. Add one approved full update per game
