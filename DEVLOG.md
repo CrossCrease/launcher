@@ -1,5 +1,25 @@
 # CrossCrease launcher development log
 
+## 2026-12-30 UTC — Opt-in runtime statistics
+
+Based on main bd54d44. Checked both packaged games' startup programs at
+Process.Start, online.pid, online.run.json and the explicit child exit line.
+Both can mask a failed runtime with a successful wrapper exit. Verified the
+exception and assert markers in each game's signals.cpp and assert.cpp.
+Faceoff can run an older build. Checked the local build folders and their
+build.json id/tag fields, including rc16. Count only the emulator under the
+chosen installation, never a visit to Faceoff. No runtime patch required.
+
+The private loopback test uses synthetic Windows processes. Checked no consent,
+normal and fatal exits, an assertion, an unclassified exit, consent revocation,
+offline resubmission, early crash evidence and partner build selection. Runtime
+lifetime includes menus. OS shutdown, missed short processes, unrecognized
+builds, starts outside this launcher and offline expiry can leave gaps.
+Ran both packaged profiles with two-second synthetic processes through
+PrepareSession and the background sender against an isolated website service.
+Each game produced one completion at the selected version with two seconds.
+No actual game or player was used for these tests.
+
 ## 2026-12-29 UTC — NHL 17 US 01.08 migration
 
 Integrated main 887112e into game-updates. The pilot also required NHL 20

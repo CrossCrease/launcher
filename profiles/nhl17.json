@@ -1,6 +1,8 @@
 {
   "id": "nhl17",
   "name": "NHL 17",
+  "session_process": "runtime\\shadPS4.exe",
+  "session_pid": "{data}\\logs\\online.pid",
   "system": "PlayStation 4",
   "description": "Supply your own NHL 17 base game. Play installs 01.08 automatically on US copies. EU copies keep their existing version.",
   "required_game_version": "01.08",
