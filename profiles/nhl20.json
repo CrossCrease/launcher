@@ -1,6 +1,8 @@
 {
   "id": "nhl20",
   "name": "NHL 20",
+  "session_process": "runtime\\shadPS4.exe",
+  "session_pid": "{data}\\logs\\online.pid",
   "system": "PlayStation 4",
   "description": "CrossCrease NHL 20, early support. Set up installs the game from your own .pkg files; the launcher downloads the CrossCrease NHL 20 runtime, which includes the online connection files. Play starts the base game (1.00) on the CrossCrease server, so you can play Online Versus. NHL 20 is new to CrossCrease and may not run properly yet.",
   "package_feed": "https://github.com/CrossCrease/nhl20/releases/latest/download/crosscrease-nhl20-feed.json",
