@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- Looking for a match: NHL 20 posts for Unranked Online Versus are named "Unranked".
+
 ## 0.25.0 - Optional anonymous play statistics
 
 - Share anonymous play statistics if you choose. This helps CrossCrease compare crash rates across games and runtime versions. You can turn sharing off in the profile menu.
