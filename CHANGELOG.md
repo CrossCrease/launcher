@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- **Do not disturb and invite settings.** Your CrossCrease ID page has two new switches under "Invites to play": "Players who are not my friends can invite me" and "Do not disturb". In Do not disturb nobody can invite you to play, friends included, and players who try are told why. A player in Do not disturb has a red status dot and "Do not disturb" in front of their status in the friends list. The tray menu's old "Do not disturb" is now called "Mute launcher notices", because it only silences this launcher's notices. Needs the ID service's `dnd`; with an older service the Do not disturb switch is not shown.
+
 ## 0.25.0 - Optional anonymous play statistics
 
 - Share anonymous play statistics if you choose. This helps CrossCrease compare crash rates across games and runtime versions. You can turn sharing off in the profile menu.

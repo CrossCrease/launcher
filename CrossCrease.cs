@@ -241,6 +241,7 @@ namespace CrossCrease
         public static readonly Color Brand = Color.FromArgb(39, 201, 179);
         public static readonly Color Green = Color.FromArgb(78, 210, 138);
         public static readonly Color Amber = Color.FromArgb(245, 176, 70);
+        public static readonly Color Red = Color.FromArgb(229, 72, 79);
         public static readonly Color Grey = Color.FromArgb(96, 103, 115);
         public static readonly Color GreyCaption = Color.FromArgb(25, 27, 32);
 

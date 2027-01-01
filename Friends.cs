@@ -26,6 +26,8 @@ namespace CrossCrease
         // list): shown so the list is complete, but nobody can add them until they join.
         public bool NoId;
         public bool Self; // this player (their own "looking for a match" post)
+        // In Do not disturb: takes no invites to play from anyone. Shown with a red status dot.
+        public bool Dnd;
         // When they were last online, and the game whose server saw them last (empty: not known).
         public DateTime? LastSeen;
         public string LastGame = "";
@@ -322,6 +324,8 @@ namespace CrossCrease
                 Relation = relation ?? CrossCreaseId.Str(item, "relation")
             };
             if (p.Status.Length == 0) p.Status = "offline";
+            object dnd;
+            p.Dnd = item.TryGetValue("dnd", out dnd) && dnd is bool && (bool)dnd;
             object where;
             if (item.TryGetValue("where", out where)) p.Where = WhereText(where as Dictionary<string, object>);
             foreach (var link in Items(item, "links")) p.Links[CrossCreaseId.Str(link, "game")] = CrossCreaseId.Str(link, "name");
@@ -385,6 +389,12 @@ namespace CrossCrease
         static string StatusText(FriendPerson p)
         {
             if (!p.Online) return p.LastSeen.HasValue ? LastOn(p) : "Offline";
+            if (p.Dnd) return "Do not disturb · " + Doing(p);
+            return Doing(p);
+        }
+
+        static string Doing(FriendPerson p)
+        {
             if (p.Status == "launcher") return "In the launcher";
             string activity = p.Where.Length > 0 ? p.Where
                 : p.Status == "match" ? "In a match"
@@ -432,6 +442,7 @@ namespace CrossCrease
         static Color StatusColor(FriendPerson p)
         {
             if (!p.Online) return Ui.Grey;
+            if (p.Dnd) return Ui.Red; // Do not disturb, whatever they are doing
             if (p.Status == "match") return Ui.Amber;
             if (p.Status == "searching" || p.Status == "versus") return Crease;
             return Ui.Green;

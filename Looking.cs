@@ -603,7 +603,7 @@ namespace CrossCrease
                 }
                 trayMenu.Items.Add(look);
             }
-            trayMenu.Items.Add(new ToolStripMenuItem("Do not disturb", null, delegate { doNotDisturb = !doNotDisturb; }) { ForeColor = Ui.Text, Checked = doNotDisturb });
+            trayMenu.Items.Add(new ToolStripMenuItem("Mute launcher notices", null, delegate { doNotDisturb = !doNotDisturb; }) { ForeColor = Ui.Text, Checked = doNotDisturb });
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("Quit CrossCrease", null, delegate { QuitLauncher(); });
         }

@@ -276,6 +276,11 @@ namespace CrossCrease
         bool? openChat;
         Label messagesTitle;
         CheckBox openChatBox;
+        // Invites to play: from players who are not friends (on by default), and Do not disturb
+        // (nobody can invite; everyone sees a red status). Null like openChat.
+        bool? openInvites, dnd;
+        Label invitesTitle, dndHint;
+        CheckBox openInvitesBox, dndBox;
         Label warning, codeText, codeHint, passwordTitle, passwordHint, accountMessage, oldLabel;
         FlatButton makeCode, savePassword, done, signOut;
         SettingTextBox oldBox, newBox, repeatBox;
@@ -399,6 +404,17 @@ namespace CrossCrease
             openChatBox = new CheckBox { Text = "Players who are not my friends can message me", AutoSize = true, FlatStyle = FlatStyle.Flat, Visible = false };
             openChatBox.CheckedChanged += delegate { SaveOpenChat(); };
             Controls.Add(openChatBox);
+            invitesTitle = new Label { Text = "Invites to play", Font = Ui.HeavyFont(11f), AutoSize = true, Visible = false };
+            Controls.Add(invitesTitle);
+            openInvitesBox = new CheckBox { Text = "Players who are not my friends can invite me", AutoSize = true, FlatStyle = FlatStyle.Flat, Visible = false };
+            openInvitesBox.CheckedChanged += delegate { SaveInviteSetting(false); };
+            Controls.Add(openInvitesBox);
+            dndBox = new CheckBox { Text = "Do not disturb", AutoSize = true, FlatStyle = FlatStyle.Flat, Visible = false };
+            dndBox.CheckedChanged += delegate { SaveInviteSetting(true); };
+            Controls.Add(dndBox);
+            dndHint = new Label { Text = "Stops every invite to play, from friends too. Players see a red dot on you and are told why.",
+                                  ForeColor = Ui.Muted, MaximumSize = new Size(width, 0), AutoSize = true, Visible = false };
+            Controls.Add(dndHint);
 
             passwordTitle = new Label { Font = Ui.HeavyFont(11f), AutoSize = true };
             Controls.Add(passwordTitle);
@@ -447,6 +463,8 @@ namespace CrossCrease
                     hasPassword = !((Dictionary<string, object>)self).TryGetValue("hasPassword", out value) || !(value is bool) || (bool)value;
                     discordName = CrossCreaseId.Str((Dictionary<string, object>)self, "discord");
                     if (((Dictionary<string, object>)self).TryGetValue("openChat", out value) && value is bool) openChat = (bool)value;
+                    if (((Dictionary<string, object>)self).TryGetValue("openInvites", out value) && value is bool) openInvites = (bool)value;
+                    if (((Dictionary<string, object>)self).TryGetValue("dnd", out value) && value is bool) dnd = (bool)value;
                 }
                 return null;
             }, delegate(string error)
@@ -502,6 +520,28 @@ namespace CrossCrease
                 openChatBox.Location = new Point(pad, y); y += openChatBox.PreferredSize.Height + Ui.S(18);
             }
 
+            invitesTitle.Visible = openInvites.HasValue || dnd.HasValue;
+            openInvitesBox.Visible = openInvites.HasValue;
+            dndBox.Visible = dndHint.Visible = dnd.HasValue;
+            if (invitesTitle.Visible)
+            {
+                invitesTitle.Location = new Point(pad, y); y += invitesTitle.PreferredHeight + Ui.S(6);
+                loadingInvites = true;
+                if (openInvites.HasValue)
+                {
+                    openInvitesBox.Checked = openInvites.Value;
+                    openInvitesBox.Location = new Point(pad, y); y += openInvitesBox.PreferredSize.Height + Ui.S(4);
+                }
+                if (dnd.HasValue)
+                {
+                    dndBox.Checked = dnd.Value;
+                    dndBox.Location = new Point(pad, y); y += dndBox.PreferredSize.Height + Ui.S(2);
+                    dndHint.Location = new Point(pad, y); y += dndHint.PreferredHeight;
+                }
+                loadingInvites = false;
+                y += Ui.S(14);
+            }
+
             bool known = hasPassword.HasValue, has = hasPassword == true;
             passwordTitle.Text = has ? "Change password" : "Add a password";
             passwordHint.Text = has ? "Changing it signs out your other PCs." : "Then you can also sign in with your name and password.";
@@ -531,7 +571,49 @@ namespace CrossCrease
         }
 
         MethodInvoker relayout;
-        bool loadingOpenChat;
+        bool loadingOpenChat, loadingInvites;
+
+        // The two "Invites to play" boxes, saved on the ID service at once like the box above:
+        // invites from players who are not friends, or Do not disturb (no invites from anyone).
+        void SaveInviteSetting(bool forDnd)
+        {
+            CheckBox box = forDnd ? dndBox : openInvitesBox;
+            bool? known = forDnd ? dnd : openInvites;
+            if (loadingInvites || !known.HasValue) return;
+            bool wanted = box.Checked;
+            if (wanted == known.Value) return;
+            box.Enabled = false;
+            var me = current;
+            var worker = new Thread(delegate()
+            {
+                Dictionary<string, object> answer = null;
+                int status = 0;
+                try { status = me.Call(new Dictionary<string, object> { { "op", "invite_settings" }, { forDnd ? "dnd" : "open", wanted } }, out answer); }
+                catch { }
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        box.Enabled = true;
+                        if (status == 200)
+                        {
+                            if (forDnd) dnd = wanted; else openInvites = wanted;
+                            accountMessage.ForeColor = Ui.Muted;
+                            accountMessage.Text = forDnd ? (wanted ? "Do not disturb is on. Nobody can invite you to play." : "Do not disturb is off.")
+                                : wanted ? "Players who are not your friends can invite you to play." : "Only your friends can invite you to play now.";
+                        }
+                        else
+                        {
+                            accountMessage.ForeColor = Amber;
+                            accountMessage.Text = CrossCreaseId.Problem(status, answer);
+                        }
+                        relayout();
+                    });
+                }
+                catch (InvalidOperationException) { } // dialog closed meanwhile
+            }) { IsBackground = true };
+            worker.Start();
+        }
 
         // The "messages from players who are not friends" box: saved on the ID service at once (every
         // PC and game panel follows it). Friends can always write.
