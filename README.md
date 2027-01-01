@@ -2,6 +2,8 @@
 
 # CrossCrease Launcher
 
+For roster comments, open CrossCreaseNet in the signed-in launcher and select **Make website code**. Use that code only on crosscrease.com within five minutes. Keep PC codes for signing in on another computer.
+
 A Windows launcher for CrossCrease's NHL games. It downloads and updates what each game needs, finds your copy of the game and starts it.
 
 | Game | Support |

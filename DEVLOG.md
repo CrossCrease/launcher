@@ -1,5 +1,14 @@
 # CrossCrease launcher development log
 
+## 2027-01-01 - Website sign-in codes
+
+Added Make website code beside Make PC code in CrossCreaseNet. The signed request
+is make_web_code. Built with build.ps1 and inspected the dialog at 125% with a
+synthetic account. An isolated launcher request returned a five-minute website
+grant. Verified sign-in, replay refusal and logout using the local website and ID
+services. Ship only after the new ID operation is available.
+
+
 ## 2026-12-30 UTC — Opt-in runtime statistics
 
 Based on main bd54d44. Checked both packaged games' startup programs at

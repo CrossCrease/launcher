@@ -282,7 +282,7 @@ namespace CrossCrease
         Label invitesTitle, dndHint;
         CheckBox openInvitesBox, dndBox;
         Label warning, codeText, codeHint, passwordTitle, passwordHint, accountMessage, oldLabel;
-        FlatButton makeCode, savePassword, done, signOut;
+        FlatButton makeCode, makeWebCode, savePassword, done, signOut;
         SettingTextBox oldBox, newBox, repeatBox;
         Control afterCode;
 
@@ -378,15 +378,18 @@ namespace CrossCrease
             warning = AddText(y, "No password or Discord yet. Your ID lives on this PC: connect Discord, add a password or sign in on another PC, so you keep it if this PC is lost.", Amber);
             warning.Visible = false;
 
-            var codeTitle = new Label { Text = "Sign in on another PC", Font = Ui.HeavyFont(11f), AutoSize = true };
+            var codeTitle = new Label { Text = "One-time sign-in codes", Font = Ui.HeavyFont(11f), AutoSize = true };
             Controls.Add(codeTitle);
-            codeHint = new Label { Text = "Make a code here, then choose Sign in on the other PC (in the launcher or in any CrossCrease game). It works once, for 10 minutes.", ForeColor = Ui.Muted, MaximumSize = new Size(width, 0), AutoSize = true };
+            codeHint = new Label { Text = "Use a website code for crosscrease.com. Only use a PC code to sign in on another computer. Never share either code.", ForeColor = Ui.Muted, MaximumSize = new Size(width, 0), AutoSize = true };
             Controls.Add(codeHint);
             codeText = new Label { Font = Ui.HeavyFont(20f), AutoSize = true, Visible = false };
             Controls.Add(codeText);
-            makeCode = new FlatButton { Kind = ButtonKind.Secondary, Text = "Make a sign-in code" };
-            makeCode.Click += delegate { MakeCode(); };
+            makeCode = new FlatButton { Kind = ButtonKind.Secondary, Text = "Make PC code" };
+            makeCode.Click += delegate { MakeCode(false); };
             Controls.Add(makeCode);
+            makeWebCode = new FlatButton { Kind = ButtonKind.Secondary, Text = "Make website code" };
+            makeWebCode.Click += delegate { MakeCode(true); };
+            Controls.Add(makeWebCode);
 
             discordLabel = new Label { Text = "Discord", Font = Ui.HeavyFont(11f), AutoSize = true };
             Controls.Add(discordLabel);
@@ -484,7 +487,10 @@ namespace CrossCrease
             codeTitle.Location = new Point(pad, y); y += codeTitle.PreferredHeight + Ui.S(4);
             codeHint.Location = new Point(pad, y); y += codeHint.PreferredHeight + Ui.S(8);
             if (codeText.Text.Length > 0) { codeText.Location = new Point(pad - Ui.S(2), y); y += codeText.PreferredHeight + Ui.S(6); }
-            makeCode.SetBounds(pad, y, width, Ui.S(34)); y += Ui.S(34) + Ui.S(18);
+            int codeWidth = (width - Ui.S(10)) / 2;
+            makeCode.SetBounds(pad, y, codeWidth, Ui.S(34));
+            makeWebCode.SetBounds(pad + width - codeWidth, y, codeWidth, Ui.S(34));
+            y += Ui.S(34) + Ui.S(18);
 
             bool waiting = discordState != null;
             discordLabel.Visible = discordText.Visible = hasPassword.HasValue;
@@ -700,30 +706,32 @@ namespace CrossCrease
             });
         }
 
-        void MakeCode()
+        void MakeCode(bool website)
         {
             if (busy) return;
-            makeCode.Enabled = false;
+            makeCode.Enabled = makeWebCode.Enabled = false;
+            codeText.Text = "";
+            codeText.Visible = false;
             accountMessage.ForeColor = Amber;
             accountMessage.Text = "";
             string code = null;
             Run(delegate
             {
                 Dictionary<string, object> answer;
-                int status = current.Call(new Dictionary<string, object> { { "op", "make_code" } }, out answer);
+                int status = current.Call(new Dictionary<string, object> { { "op", website ? "make_web_code" : "make_code" } }, out answer);
                 if (status != 200) return CrossCreaseId.Problem(status, answer);
                 code = CrossCreaseId.Str(answer, "code");
                 return null;
             }, delegate(string error)
             {
-                makeCode.Enabled = true;
+                makeCode.Enabled = makeWebCode.Enabled = true;
                 if (error == null)
                 {
                     codeText.Text = code;
                     codeText.Visible = true;
-                    codeHint.Text = "Type this code under Sign in on the other PC. It works once, for 10 minutes.";
-                    makeCode.Text = "Make a new code";
-                    makeCode.Kind = ButtonKind.Ghost;
+                    codeHint.Text = website
+                        ? "Enter this code only on crosscrease.com to comment. It works once and expires in 5 minutes."
+                        : "Use this code on the other PC only. It works once and expires in 10 minutes. Never type it into a website.";
                 }
                 else accountMessage.Text = error;
                 relayout();

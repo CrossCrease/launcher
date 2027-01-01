@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- CrossCreaseNet can make a five-minute website code for comments independently of PC sign-in.
+
 ## 0.26.0 - Do not disturb, and times in the chats
 
 - **Times in the chats.** Every CrossCreaseNet message now shows when it was sent: the time today, "Yesterday" and the time, and the date for older messages.
