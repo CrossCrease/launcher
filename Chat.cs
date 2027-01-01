@@ -61,11 +61,13 @@ namespace CrossCrease
         readonly Dictionary<string, long> lastHeard = new Dictionary<string, long>();
         bool heardOnce;
 
-        enum ChatItemKind { Note, Time, Bubble, State }
+        enum ChatItemKind { Note, Bubble, State }
         sealed class ChatItem
         {
             public ChatItemKind Kind;
             public string Text = "";
+            public string When = "";  // a bubble's time, and its size
+            public Size WhenSize;
             public ChatLine Line;
             public Rectangle Box;     // content coordinates (y from 0)
             public Color Color;
@@ -377,7 +379,7 @@ namespace CrossCrease
             compose.SetBounds(field.X + Ui.S(14), field.Y + (field.Height - h) / 2, field.Width - Ui.S(14) - Ui.S(46), h);
         }
 
-        // Measures every message into bubbles, notes and time labels (content coordinates).
+        // Measures every message into bubbles (with their time) and notes (content coordinates).
         void LayoutChat()
         {
             chatItems.Clear();
@@ -406,20 +408,20 @@ namespace CrossCrease
                 ChatLine previous = null;
                 foreach (var line in lines)
                 {
-                    if (previous == null || (line.Time - previous.Time).TotalMinutes >= 15)
-                    {
-                        string label = TimeLabel(line.Time);
-                        chatItems.Add(new ChatItem { Kind = ChatItemKind.Time, Text = label, Color = Ui.Dim, Box = new Rectangle(Pad, y + Ui.S(4), width, small.Height) });
-                        y += small.Height + Ui.S(12);
-                    }
-                    else if (previous.Mine != line.Mine) y += Ui.S(6);
+                    if (previous != null && previous.Mine != line.Mine) y += Ui.S(6);
                     // Width first, then the height at exactly the width it is drawn with (so the wrap
                     // measured is the wrap drawn).
                     var text = TextRenderer.MeasureText(g, line.Text, font, new Size(maxBubble - padX * 2, 0), BubbleFlags);
                     int bw = Math.Min(maxBubble, text.Width + padX * 2 + Ui.S(4));
-                    int bh = TextRenderer.MeasureText(g, line.Text, font, new Size(bw - padX * 2, 0), BubbleFlags).Height + padY * 2;
+                    int th = TextRenderer.MeasureText(g, line.Text, font, new Size(bw - padX * 2, 0), BubbleFlags).Height;
+                    // The time, small in the lower right corner: next to a short message, else below the text.
+                    string when = TimeLabel(line.Time);
+                    var stamp = TextRenderer.MeasureText(g, when, small, Size.Empty, BubbleFlags | TextFormatFlags.SingleLine);
+                    bool beside = th < font.Height * 3 / 2 && bw + Ui.S(8) + stamp.Width <= maxBubble;
+                    bw = beside ? bw + Ui.S(8) + stamp.Width : Math.Max(bw, Math.Min(maxBubble, stamp.Width + padX * 2));
+                    int bh = th + padY * 2 + (beside ? 0 : stamp.Height + Ui.S(1));
                     int bx = line.Mine ? Pad + width - bw : Pad;
-                    chatItems.Add(new ChatItem { Kind = ChatItemKind.Bubble, Text = line.Text, Line = line, Box = new Rectangle(bx, y, bw, bh) });
+                    chatItems.Add(new ChatItem { Kind = ChatItemKind.Bubble, Text = line.Text, When = when, WhenSize = stamp, Line = line, Box = new Rectangle(bx, y, bw, bh) });
                     y += bh + Ui.S(4);
                     string state = line.Pending ? "Sending..." : line.Failed ? (line.Error.Length > 0 ? line.Error + " " : "Not sent. ") + "Click to try again." : "";
                     if (state.Length > 0)
@@ -441,13 +443,14 @@ namespace CrossCrease
             Invalidate();
         }
 
+        // The time alone today, "Yesterday 21:40", and with the date before that.
         static string TimeLabel(DateTime t)
         {
             var today = DateTime.Now.Date;
             string clock = t.ToString("t");
-            if (t.Date == today) return "Today " + clock;
+            if (t.Date >= today) return clock;
             if (t.Date == today.AddDays(-1)) return "Yesterday " + clock;
-            return t.ToString("d MMM") + " " + clock;
+            return t.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture) + " " + clock;
         }
 
         void ClampChatScroll()
@@ -511,9 +514,6 @@ namespace CrossCrease
                         case ChatItemKind.Note:
                             TextRenderer.DrawText(g, item.Text, small, box, item.Color, flags | TextFormatFlags.HorizontalCenter);
                             break;
-                        case ChatItemKind.Time:
-                            TextRenderer.DrawText(g, item.Text, small, box, item.Color, flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
-                            break;
                         case ChatItemKind.State:
                             TextRenderer.DrawText(g, item.Text, small, box, item.Color, flags);
                             break;
@@ -529,6 +529,8 @@ namespace CrossCrease
                             // fit its rectangle entirely.
                             var inner = new Rectangle(box.X + Ui.S(12), box.Y + Ui.S(7), box.Width - Ui.S(24), box.Height - Ui.S(14) + Ui.S(8));
                             TextRenderer.DrawText(g, item.Text, font, inner, line.Pending ? Ui.Muted : Ui.Text, flags);
+                            TextRenderer.DrawText(g, item.When, small, new Rectangle(box.Right - Ui.S(12) - item.WhenSize.Width, box.Bottom - Ui.S(7) - item.WhenSize.Height,
+                                item.WhenSize.Width + Ui.S(2), item.WhenSize.Height + Ui.S(4)), Ui.Muted, flags | TextFormatFlags.SingleLine);
                             break;
                     }
                 }
