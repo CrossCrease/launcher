@@ -730,7 +730,7 @@ namespace CrossCrease
                     codeText.Text = code;
                     codeText.Visible = true;
                     codeHint.Text = website
-                        ? "Enter this code only on crosscrease.com to comment. It works once and expires in 5 minutes."
+                        ? "Enter this code only on crosscrease.com to comment. It works once and expires in 15 minutes."
                         : "Use this code on the other PC only. It works once and expires in 10 minutes. Never type it into a website.";
                 }
                 else accountMessage.Text = error;

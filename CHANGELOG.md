@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+- CrossCreaseNet website codes last 15 minutes. PC sign-in codes still last 10 minutes.
+
 ## 0.27.0 - Website codes for roster comments
 
 - CrossCreaseNet can make a five-minute website code for comments independently of PC sign-in.

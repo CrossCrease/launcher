@@ -1,5 +1,11 @@
 # CrossCrease launcher development log
 
+## 2027-01-02 - Next release website sign-in hint
+
+The launcher builds with the upcoming 15-minute website code hint. The ID
+service sets the actual deadline. Ship this with the corresponding service
+update. The 10-minute PC sign-in hint and operation are unchanged.
+
 ## 2027-01-02 - Launcher 0.27.0
 
 Website codes use the signed make_web_code operation on CrossCreaseNet. The
