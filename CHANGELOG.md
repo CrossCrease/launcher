@@ -5,6 +5,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 ## Unreleased
 
 - CrossCreaseNet can make a five-minute website code for comments independently of PC sign-in.
+- Friends who play NHL 24 on ICEHOUSE show as "NHL 24 (ICEHOUSE)" instead of "NHL 24-icehouse", and the Join
+  CrossCreaseNet page names the game.
 
 ## 0.26.0 - Do not disturb, and times in the chats
 
