@@ -380,11 +380,6 @@ namespace CrossCrease
             return label;
         }
 
-        static string GameLabel(string game)
-        {
-            return game.StartsWith("nhl", StringComparison.Ordinal) && game.Length > 3 ? "NHL " + game.Substring(3) : game;
-        }
-
         // "In the launcher", "NHL 17 as IceQueen · Be A Pro", "Offline".
         static string StatusText(FriendPerson p)
         {
@@ -402,7 +397,7 @@ namespace CrossCrease
                 : p.Status == "versus" ? "In Online Versus"
                 : p.Status == "chel" ? (p.Game == "nhl27" ? "In World of CHEL" : "In EASHL")
                 : "Online";
-            string text = GameLabel(p.Game);
+            string text = Games.Name(p.Game);
             if (p.GameName.Length > 0 && !string.Equals(p.GameName, p.Name, StringComparison.Ordinal)) text += (text.Length == 0 ? "As " : " as ") + p.GameName;
             return text.Length == 0 ? activity : text + " · " + activity;
         }
@@ -411,7 +406,7 @@ namespace CrossCrease
         static string LastOn(FriendPerson p)
         {
             string game = p.NoId ? p.Game : p.LastGame, ago = p.LastSeen.HasValue ? "last on " + Web.Ago(p.LastSeen) : "";
-            if (game.Length > 0) return GameLabel(game) + (ago.Length > 0 ? " \u00B7 " + ago : "");
+            if (game.Length > 0) return Games.Name(game) + (ago.Length > 0 ? " \u00B7 " + ago : "");
             return ago.Length > 0 ? "L" + ago.Substring(1) : "";
         }
 
