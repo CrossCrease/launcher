@@ -214,6 +214,7 @@ namespace CrossCrease
         {
             Tuple<string, Color> g;
             if (id != null && known.TryGetValue(id, out g) && !string.IsNullOrEmpty(g.Item1)) return g.Item1;
+            if (string.Equals(id, "nhl24-icehouse", StringComparison.OrdinalIgnoreCase)) return "NHL 24 (ICEHOUSE)"; // made outside CrossCrease, no profile
             return id != null && id.StartsWith("nhl", StringComparison.OrdinalIgnoreCase) && id.Length > 3 ? "NHL " + id.Substring(3) : (id ?? "");
         }
 

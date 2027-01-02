@@ -771,7 +771,7 @@ namespace CrossCrease
         void BuildJoin()
         {
             int y = Title("Join CrossCreaseNet", pad);
-            var about = AddText(y, "One friends list for every CrossCrease game. See who plays NHL 17, NHL 20 and NHL 27, chat and challenge them. Your ID works here and in every game (F3).", Ui.Muted);
+            var about = AddText(y, "One friends list for every NHL game on CrossCreaseNet. See who plays NHL 17, NHL 20, NHL 24 (ICEHOUSE) and NHL 27, chat and challenge them. Your ID works here and in every game (F3).", Ui.Muted);
             y += about.PreferredHeight + Ui.S(14);
 
             int half = (width - Ui.S(6)) / 2, h = Ui.S(34);
