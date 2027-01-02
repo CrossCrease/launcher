@@ -4,6 +4,8 @@ All notable changes to the CrossCrease launcher are documented here. The launche
 
 ## Unreleased
 
+## 0.27.0 - Website codes for roster comments
+
 - CrossCreaseNet can make a five-minute website code for comments independently of PC sign-in.
 - Friends who play NHL 24 on ICEHOUSE show as "NHL 24 (ICEHOUSE)" instead of "NHL 24-icehouse", and the Join
   CrossCreaseNet page names the game.

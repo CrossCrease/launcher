@@ -1,5 +1,12 @@
 # CrossCrease launcher development log
 
+## 2027-01-02 - Launcher 0.27.0
+
+Website codes use the signed make_web_code operation on CrossCreaseNet. The
+deployed ID service and staged website passed a disposable account check for
+one-time login, moderated comments and logout. PC sign-in remains separate.
+The release also carries the merged NHL 24 ICEHOUSE display name correction.
+
 ## 2027-01-01 - Website sign-in codes
 
 Added Make website code beside Make PC code in CrossCreaseNet. The signed request
